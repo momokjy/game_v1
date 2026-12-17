@@ -22,6 +22,7 @@ import { WorldEngine } from '../src/world/worldEngine.mjs';
 import { BattleEngine } from '../src/combat/battleEngine.mjs';
 import { BattleUI } from '../src/ui/battleUI.mjs';
 import { GameApp } from '../src/main.mjs';
+import { MobileOverlayController } from '../src/ui/mobileOverlay.mjs';
 import { createMockCanvas, installMockSurfaces, uninstallMockSurfaces } from './helpers/mockCanvas.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -153,8 +154,14 @@ test('index.html exposes mobile viewport, touch gamepad DOM controls, and respon
     'id="btn-pad-toggle"',
     'id="btn-screen-mode"',
     'id="btn-fullscreen"',
+    'id="btn-install-app"',
+    'id="pwa-install-banner"',
+    'id="btn-pwa-banner-action"',
+    'id="btn-pwa-banner-close"',
     'id="ios-fs-modal"',
     'manifest.webmanifest',
+    './sw.js',
+    'beforeinstallprompt',
     'touch-action: none',
   ]) {
     assert.ok(html.includes(token), `index.html missing required mobile feature: ${token}`);
@@ -164,7 +171,17 @@ test('index.html exposes mobile viewport, touch gamepad DOM controls, and respon
   assert.ok(fs.existsSync(manifestPath), 'manifest.webmanifest must exist for iOS/Android Home Screen fullscreen');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   assert.equal(manifest.display, 'fullscreen');
+  assert.ok(manifest.icons.some((ic) => ic.sizes === '192x192'));
+  assert.ok(manifest.icons.some((ic) => ic.sizes === '512x512'));
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'assets', 'pwa_icon.png')), 'assets/pwa_icon.png must exist');
+  assert.ok(fs.existsSync(path.join(ROOT_DIR, 'assets', 'pwa_icon_512.png')), 'assets/pwa_icon_512.png must exist');
+
+  const swPath = path.join(ROOT_DIR, 'sw.js');
+  assert.ok(fs.existsSync(swPath), 'sw.js service worker must exist for PWA install & offline cache');
+  const swSrc = fs.readFileSync(swPath, 'utf8');
+  for (const cached of ['./index.html', './manifest.webmanifest', './dist/assets.bundle.js', './dist/game.bundle.js']) {
+    assert.ok(swSrc.includes(cached), `sw.js should precache ${cached}`);
+  }
 });
 
 test('Dynamic full-bleed widescreen & zoom modes render cleanly and align touch coordinates on iOS Safari aspect ratios', () => {
@@ -225,5 +242,174 @@ test('Dynamic full-bleed widescreen & zoom modes render cleanly and align touch 
     assert.equal(fitLayout.fieldViewHeight, 360);
   } finally {
     uninstallMockSurfaces();
+  }
+});
+
+test('MobileOverlayController handles Android auto-fullscreen/install prompt and iOS guide banner cleanly', async () => {
+  const prevWin = globalThis.window;
+  const prevDoc = globalThis.document;
+
+  const makeEl = (id) => {
+    const handlers = new Map();
+    const classes = new Set();
+    return {
+      id,
+      hidden: false,
+      textContent: '',
+      style: {},
+      classList: {
+        add(c) { classes.add(c); },
+        remove(c) { classes.delete(c); },
+        toggle(c, force) {
+          if (force === undefined) {
+            if (classes.has(c)) classes.delete(c);
+            else classes.add(c);
+          } else if (force) classes.add(c);
+          else classes.delete(c);
+        },
+        contains(c) { return classes.has(c); },
+      },
+      querySelectorAll() { return []; },
+      getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 360 }; },
+      addEventListener(type, fn) {
+        if (!handlers.has(type)) handlers.set(type, new Set());
+        handlers.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        handlers.get(type)?.delete(fn);
+      },
+      dispatch(type, evt = { preventDefault() {} }) {
+        for (const fn of handlers.get(type) || []) fn(evt);
+      },
+    };
+  };
+
+  try {
+    const storageMap = new Map();
+    const ids = new Map([
+      'app-shell',
+      'game-canvas',
+      'vpad-stick',
+      'vpad-knob',
+      'btn-confirm',
+      'btn-cancel',
+      'btn-confirm-sub',
+      'btn-cancel-sub',
+      'btn-sprint',
+      'btn-map',
+      'btn-pad-toggle',
+      'btn-legend-pad',
+      'btn-screen-mode',
+      'btn-legend-screen',
+      'btn-fullscreen',
+      'btn-install-app',
+      'pwa-install-banner',
+      'pwa-banner-text',
+      'btn-pwa-banner-action',
+      'btn-pwa-banner-close',
+      'ios-fs-modal',
+      'btn-ios-fs-close',
+    ].map((k) => [k, makeEl(k)]));
+    ids.get('ios-fs-modal').hidden = true;
+    ids.get('pwa-install-banner').hidden = true;
+    ids.get('btn-install-app').hidden = true;
+    ids.set('mobile-deck', makeEl('mobile-deck'));
+
+    const docListeners = new Map();
+    let reqFsCount = 0;
+    const rootEl = {
+      style: { setProperty() {} },
+      requestFullscreen: async () => { reqFsCount += 1; },
+    };
+    globalThis.document = {
+      body: makeEl('body'),
+      documentElement: rootEl,
+      fullscreenEnabled: true,
+      fullscreenElement: null,
+      getElementById: (id) => ids.get(id) || null,
+      addEventListener(type, fn) {
+        if (!docListeners.has(type)) docListeners.set(type, new Set());
+        docListeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        docListeners.get(type)?.delete(fn);
+      },
+    };
+
+    const winListeners = new Map();
+    globalThis.window = {
+      innerWidth: 852,
+      innerHeight: 360,
+      navigator: {
+        userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/126.0 Mobile Safari/537.36',
+        standalone: false,
+      },
+      matchMedia: (q) => ({ matches: q.includes('coarse') }),
+      getComputedStyle: () => ({ display: 'flex' }),
+      localStorage: {
+        getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+        setItem: (k, v) => storageMap.set(k, String(v)),
+      },
+      addEventListener(type, fn) {
+        if (!winListeners.has(type)) winListeners.set(type, new Set());
+        winListeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+
+    // 1. Android Chrome: deferred install prompt + first tap auto-fullscreen
+    let promptedCount = 0;
+    globalThis.window.__DEFERRED_INSTALL_PROMPT__ = {
+      prompt: async () => { promptedCount += 1; },
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    };
+
+    const input = new InputManager(null);
+    const ctrl = new MobileOverlayController(input);
+    ctrl.attach();
+
+    assert.equal(ids.get('btn-install-app').hidden, false);
+    assert.equal(ids.get('pwa-install-banner').hidden, false);
+
+    // First tap triggers auto-fullscreen once
+    ids.get('game-canvas').dispatch('touchend', { preventDefault() {} });
+    assert.equal(reqFsCount, 1);
+    ids.get('game-canvas').dispatch('touchend', { preventDefault() {} });
+    assert.equal(reqFsCount, 1);
+
+    const resAndroid = await ctrl.triggerInstall();
+    assert.equal(resAndroid, 'prompted');
+    assert.equal(promptedCount, 1);
+    assert.equal(ids.get('pwa-install-banner').hidden, true);
+    ctrl.detach();
+
+    // 2. iOS Safari tab: opens guide modal, hides cleanly in standalone mode
+    storageMap.clear();
+    globalThis.document.fullscreenEnabled = false;
+    rootEl.requestFullscreen = undefined;
+    globalThis.window.navigator = {
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',
+      standalone: false,
+    };
+    const iosCtrl = new MobileOverlayController(input);
+    iosCtrl.attach();
+    assert.equal(ids.get('pwa-install-banner').hidden, false);
+    const resIos = await iosCtrl.triggerInstall();
+    assert.equal(resIos, 'ios_guide');
+    assert.equal(ids.get('ios-fs-modal').hidden, false);
+    iosCtrl.detach();
+
+    // Standalone home screen mode hides install banner & button automatically
+    globalThis.window.navigator.standalone = true;
+    const standaloneCtrl = new MobileOverlayController(input);
+    standaloneCtrl.attach();
+    assert.equal(ids.get('btn-install-app').hidden, true);
+    assert.equal(ids.get('pwa-install-banner').hidden, true);
+    standaloneCtrl.detach();
+  } finally {
+    globalThis.window = prevWin;
+    globalThis.document = prevDoc;
   }
 });

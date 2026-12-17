@@ -18,6 +18,7 @@ const SCREEN_MODE_LABELS = Object.freeze({
   fit: '화면: 16:9',
 });
 const STORAGE_KEY_SCREEN_MODE = 'estellia_screen_mode';
+const STORAGE_KEY_BANNER_DISMISSED = 'estellia_pwa_banner_dismissed';
 
 export class MobileOverlayController {
   constructor(input, options = {}) {
@@ -29,9 +30,19 @@ export class MobileOverlayController {
     this.sprintOn = false;
     this.screenMode = 'fit';
     this._lastTouchMs = 0;
+    this._deferredPrompt = null;
+    this._autoFsAttempted = false;
+    this._bannerDismissed = false;
     this._cleanups = [];
     this._resizeTimers = [];
     this.els = {};
+  }
+
+  _isMobileViewport() {
+    if (typeof window === 'undefined') return false;
+    const isCoarse = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+    const isCompact = (window.innerWidth || 1280) <= 960 || (window.innerHeight || 720) <= 560;
+    return isCoarse || isCompact;
   }
 
   _detectInitialScreenMode() {
@@ -44,9 +55,7 @@ export class MobileOverlayController {
     } catch {
       // Ignore storage access errors in private browsing
     }
-    const isCoarse = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
-    const isCompact = (window.innerWidth || 1280) <= 960 || (window.innerHeight || 720) <= 560;
-    return isCoarse || isCompact ? 'wide' : 'fit';
+    return this._isMobileViewport() ? 'wide' : 'fit';
   }
 
   _isStandaloneApp() {
@@ -56,6 +65,88 @@ export class MobileOverlayController {
       window.matchMedia?.('(display-mode: standalone)')?.matches ||
       window.matchMedia?.('(display-mode: fullscreen)')?.matches
     );
+  }
+
+  _isIosDevice() {
+    if (typeof window === 'undefined') return false;
+    const ua = window.navigator?.userAgent || '';
+    const platform = window.navigator?.platform || '';
+    const maxTouch = window.navigator?.maxTouchPoints || 0;
+    return /iPad|iPhone|iPod/.test(ua) || (platform === 'MacIntel' && maxTouch > 1);
+  }
+
+  _canNativeFullscreen() {
+    if (typeof document === 'undefined') return false;
+    const root = document.documentElement;
+    if (!root) return false;
+    return Boolean(
+      (document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+      (typeof root.requestFullscreen === 'function' || typeof root.webkitRequestFullscreen === 'function')
+    );
+  }
+
+  async _tryEnterFullscreen() {
+    if (typeof document === 'undefined') return false;
+    const root = document.documentElement;
+    if (!root || !this._canNativeFullscreen()) return false;
+    try {
+      if (root.requestFullscreen) await root.requestFullscreen();
+      else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+      window.screen?.orientation?.lock?.('landscape')?.catch?.(() => {});
+      this._scheduleViewportSync();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  _readBannerDismissed() {
+    if (this._bannerDismissed) return true;
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage?.getItem(STORAGE_KEY_BANNER_DISMISSED) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  _dismissBanner() {
+    this._bannerDismissed = true;
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage?.setItem(STORAGE_KEY_BANNER_DISMISSED, '1');
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+    this._syncInstallUi();
+  }
+
+  async triggerInstall() {
+    if (this._deferredPrompt && typeof this._deferredPrompt.prompt === 'function') {
+      const promptEvent = this._deferredPrompt;
+      this._deferredPrompt = null;
+      if (typeof window !== 'undefined') {
+        window.__DEFERRED_INSTALL_PROMPT__ = null;
+      }
+      try {
+        await promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice?.outcome === 'accepted') {
+          this._dismissBanner();
+        }
+      } catch {
+        // Ignore user prompt cancellations
+      }
+      this._syncInstallUi();
+      return 'prompted';
+    }
+
+    if (this._isIosDevice() && this.els.iosModal) {
+      this.els.iosModal.hidden = false;
+      return 'ios_guide';
+    }
+    return 'unavailable';
   }
 
   attach() {
@@ -84,11 +175,19 @@ export class MobileOverlayController {
       btnScreenMode: document.getElementById('btn-screen-mode'),
       btnLegendScreen: document.getElementById('btn-legend-screen'),
       btnFullscreen: document.getElementById('btn-fullscreen'),
+      btnInstallApp: document.getElementById('btn-install-app'),
+      pwaBanner: document.getElementById('pwa-install-banner'),
+      pwaBannerText: document.getElementById('pwa-banner-text'),
+      pwaBannerAction: document.getElementById('btn-pwa-banner-action'),
+      pwaBannerClose: document.getElementById('btn-pwa-banner-close'),
       iosModal: document.getElementById('ios-fs-modal'),
       iosModalClose: document.getElementById('btn-ios-fs-close'),
     };
 
     this.screenMode = this._detectInitialScreenMode();
+    if (typeof window !== 'undefined' && window.__DEFERRED_INSTALL_PROMPT__) {
+      this._deferredPrompt = window.__DEFERRED_INSTALL_PROMPT__;
+    }
 
     const on = (el, evt, fn, opts) => {
       if (!el) return;
@@ -207,6 +306,20 @@ export class MobileOverlayController {
       this.input?.setVirtualSprint?.(this.sprintOn);
     });
 
+    // Android Chrome / Samsung Internet: enter true fullscreen automatically on first gameplay tap
+    const maybeAutoFullscreen = () => {
+      if (this._autoFsAttempted) return;
+      this._autoFsAttempted = true;
+      if (!this._isMobileViewport() || this._isStandaloneApp()) return;
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      if (!this._canNativeFullscreen()) return;
+      this._tryEnterFullscreen();
+    };
+    on(this.els.canvas, 'touchend', maybeAutoFullscreen);
+    on(this.els.canvas, 'click', maybeAutoFullscreen);
+    on(btnA, 'touchend', maybeAutoFullscreen);
+    on(btnA, 'click', maybeAutoFullscreen);
+
     const togglePad = (e) => {
       e?.preventDefault?.();
       const body = document.body;
@@ -238,6 +351,19 @@ export class MobileOverlayController {
     on(this.els.btnScreenMode, 'click', cycleScreenMode);
     on(this.els.btnLegendScreen, 'click', cycleScreenMode);
 
+    on(this.els.btnInstallApp, 'click', (e) => {
+      e?.preventDefault?.();
+      this.triggerInstall();
+    });
+    on(this.els.pwaBannerAction, 'click', (e) => {
+      e?.preventDefault?.();
+      this.triggerInstall();
+    });
+    on(this.els.pwaBannerClose, 'click', (e) => {
+      e?.preventDefault?.();
+      this._dismissBanner();
+    });
+
     const closeIosModal = (e) => {
       e?.preventDefault?.();
       if (this.els.iosModal) {
@@ -252,7 +378,6 @@ export class MobileOverlayController {
     on(this.els.btnFullscreen, 'click', async (e) => {
       e?.preventDefault?.();
       const doc = document;
-      const root = doc.documentElement;
       const activeFs = doc.fullscreenElement || doc.webkitFullscreenElement;
       if (activeFs) {
         try {
@@ -265,21 +390,8 @@ export class MobileOverlayController {
         return;
       }
 
-      const canNativeFs = Boolean(
-        (doc.fullscreenEnabled || doc.webkitFullscreenEnabled) &&
-        (typeof root.requestFullscreen === 'function' || typeof root.webkitRequestFullscreen === 'function')
-      );
-
-      if (canNativeFs) {
-        try {
-          if (root.requestFullscreen) await root.requestFullscreen();
-          else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
-          window.screen?.orientation?.lock?.('landscape')?.catch?.(() => {});
-          this._scheduleViewportSync();
-          return;
-        } catch {
-          // Fall through to iOS Safari guide modal
-        }
+      if (await this._tryEnterFullscreen()) {
+        return;
       }
 
       // iPhone Safari disables Fullscreen API in browser tabs -> show 2-second guide
@@ -297,10 +409,57 @@ export class MobileOverlayController {
       if (window.visualViewport) {
         on(window.visualViewport, 'resize', handleResize);
       }
+
+      on(window, 'beforeinstallprompt', (e) => {
+        e.preventDefault?.();
+        this._deferredPrompt = e;
+        window.__DEFERRED_INSTALL_PROMPT__ = e;
+        this._syncInstallUi();
+      });
+      on(window, 'estellia:installable', () => {
+        if (window.__DEFERRED_INSTALL_PROMPT__) {
+          this._deferredPrompt = window.__DEFERRED_INSTALL_PROMPT__;
+        }
+        this._syncInstallUi();
+      });
+      on(window, 'appinstalled', () => {
+        this._deferredPrompt = null;
+        window.__DEFERRED_INSTALL_PROMPT__ = null;
+        this._dismissBanner();
+      });
     }
 
     this._applyViewportLayout();
     this._syncPadToggleLabel();
+    this._syncInstallUi();
+  }
+
+  _syncInstallUi() {
+    if (typeof document === 'undefined') return;
+    const standalone = this._isStandaloneApp();
+    const isIos = this._isIosDevice();
+    const hasPrompt = Boolean(this._deferredPrompt);
+    const mobile = this._isMobileViewport();
+    const showInstallPill = !standalone && (hasPrompt || (isIos && mobile));
+    const showBanner = showInstallPill && mobile && !this._readBannerDismissed();
+
+    if (this.els.btnInstallApp) {
+      this.els.btnInstallApp.hidden = !showInstallPill;
+      this.els.btnInstallApp.textContent = hasPrompt ? '앱 설치' : '전체화면 앱';
+    }
+
+    if (this.els.pwaBanner) {
+      this.els.pwaBanner.hidden = !showBanner;
+    }
+    if (showBanner && this.els.pwaBannerText && this.els.pwaBannerAction) {
+      if (hasPrompt) {
+        this.els.pwaBannerText.textContent = '앱으로 설치하면 주소창 없이 전체화면 · 오프라인으로 실행됩니다.';
+        this.els.pwaBannerAction.textContent = '앱 설치';
+      } else {
+        this.els.pwaBannerText.textContent = '브라우저 바 없이 100% 전체화면으로 실행하려면 홈 화면에 추가하세요.';
+        this.els.pwaBannerAction.textContent = '설치 방법';
+      }
+    }
   }
 
   setScreenMode(mode) {
@@ -359,6 +518,8 @@ export class MobileOverlayController {
       this.els.btnFullscreen.textContent = inFs ? '창모드' : '전체화면';
       this.els.btnFullscreen.style.display = this._isStandaloneApp() ? 'none' : '';
     }
+
+    this._syncInstallUi();
 
     const canvas = this.els.canvas || document.getElementById('game-canvas');
     const rect = canvas?.getBoundingClientRect?.();

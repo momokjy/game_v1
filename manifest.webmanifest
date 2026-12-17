@@ -1,10 +1,12 @@
 {
+  "id": "./",
   "name": "홍연의 성흔: 에스텔리아 연대기",
   "short_name": "홍연의 성흔",
   "description": "영웅전설 4 · 어스토니시아 스토리 R 감성 32비트 전술 스토리 JRPG",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
   "background_color": "#0d0705",
   "theme_color": "#120b09",
@@ -12,6 +14,12 @@
     {
       "src": "./assets/pwa_icon.png",
       "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/pwa_icon_512.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
     }
