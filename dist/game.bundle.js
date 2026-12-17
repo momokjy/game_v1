@@ -527,6 +527,9 @@ const BLOCKED_KEYS = new Set([
 class InputManager {
   constructor(canvas = null) {
     this.canvas = canvas;
+    this.displayWidth = DISPLAY_WIDTH;
+    this.displayHeight = DISPLAY_HEIGHT;
+    this.uiOffsetX = 0;
     this.heldKeys = new Set();
     this.justPressedKeys = new Set();
     this.mouse = {
@@ -631,6 +634,12 @@ class InputManager {
     this.heldKeys.delete(code);
   }
 
+  setViewportMetrics(displayWidth = DISPLAY_WIDTH, displayHeight = DISPLAY_HEIGHT, uiOffsetX = 0) {
+    this.displayWidth = Number.isFinite(displayWidth) && displayWidth > 0 ? displayWidth : DISPLAY_WIDTH;
+    this.displayHeight = Number.isFinite(displayHeight) && displayHeight > 0 ? displayHeight : DISPLAY_HEIGHT;
+    this.uiOffsetX = Number.isFinite(uiOffsetX) ? uiOffsetX : 0;
+  }
+
   _mapClientToCanvas(clientX, clientY) {
     if (!this.canvas || typeof this.canvas.getBoundingClientRect !== 'function') {
       return { x: clientX, y: clientY };
@@ -639,11 +648,14 @@ class InputManager {
     if (!rect || rect.width <= 0 || rect.height <= 0) {
       return { x: clientX, y: clientY };
     }
-    const x = ((clientX - rect.left) / rect.width) * DISPLAY_WIDTH;
-    const y = ((clientY - rect.top) / rect.height) * DISPLAY_HEIGHT;
+    const rawX = ((clientX - rect.left) / rect.width) * this.displayWidth;
+    const rawY = ((clientY - rect.top) / rect.height) * this.displayHeight;
+    const x = rawX - this.uiOffsetX;
+    const minX = -this.uiOffsetX;
+    const maxX = this.displayWidth - this.uiOffsetX;
     return {
-      x: Math.max(0, Math.min(DISPLAY_WIDTH, x)),
-      y: Math.max(0, Math.min(DISPLAY_HEIGHT, y)),
+      x: Math.max(minX, Math.min(maxX, x)),
+      y: Math.max(0, Math.min(this.displayHeight, rawY)),
     };
   }
 
@@ -5614,9 +5626,11 @@ class ParticleSystem {
   /**
    * Spawns ambient leaves (woods) or glowing embers (ruins/sanctum) within viewport bounds.
    */
-  spawnAmbient(kind = 'leaves', camX = 0, camY = 0) {
+  spawnAmbient(kind = 'leaves', camX = 0, camY = 0, viewW = VIRTUAL_WIDTH, viewH = VIRTUAL_HEIGHT) {
     const cx = safeNum(camX, 0);
     const cy = safeNum(camY, 0);
+    const vw = Math.max(160, safeNum(viewW, VIRTUAL_WIDTH));
+    const vh = Math.max(120, safeNum(viewH, VIRTUAL_HEIGHT));
     const ambientCount = this.particles.reduce((acc, p) => acc + (p.ambient ? 1 : 0), 0);
     if (ambientCount >= MAX_AMBIENT) return;
 
@@ -5625,8 +5639,8 @@ class ParticleSystem {
       this.particles.push({
         ambient: true,
         kind: 'embers',
-        x: cx + this._rand() * VIRTUAL_WIDTH,
-        y: cy + VIRTUAL_HEIGHT * (0.4 + this._rand() * 0.65),
+        x: cx + this._rand() * vw,
+        y: cy + vh * (0.4 + this._rand() * 0.65),
         vx: (this._rand() - 0.5) * 14,
         vy: -(16 + this._rand() * 24),
         size: this._rand() > 0.65 ? 2 : 1,
@@ -5641,7 +5655,7 @@ class ParticleSystem {
       this.particles.push({
         ambient: true,
         kind: 'leaves',
-        x: cx + this._rand() * (VIRTUAL_WIDTH + 60),
+        x: cx + this._rand() * (vw + 60),
         y: cy - 8 + this._rand() * 40,
         vx: -(12 + this._rand() * 18),
         vy: 14 + this._rand() * 18,
@@ -6169,12 +6183,14 @@ class ParticleSystem {
     }
 
     // 5. General particles (sparks, leaves, embers, magic motes)
+    const cullW = safeNum(ctx.canvas?.width, VIRTUAL_WIDTH);
+    const cullH = safeNum(ctx.canvas?.height, VIRTUAL_HEIGHT);
     for (const p of this.particles) {
       const t = p.life / p.maxLife;
       const alpha = p.ambient ? Math.sin(Math.min(1, t) * Math.PI) * 0.85 : Math.max(0, 1 - t);
       const px0 = safeInt(p.x - ox, 0);
       const py0 = safeInt(p.y - oy, 0);
-      if (px0 < -16 || px0 > VIRTUAL_WIDTH + 16 || py0 < -16 || py0 > VIRTUAL_HEIGHT + 16) continue;
+      if (px0 < -16 || px0 > cullW + 16 || py0 < -16 || py0 > cullH + 16) continue;
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
       ctx.fillStyle = p.color;
       ctx.fillRect(px0, py0, p.size, p.size);
@@ -6215,7 +6231,7 @@ class ParticleSystem {
 
     const canvasW = safeNum(ctx.canvas?.width, VIRTUAL_WIDTH);
     const scale = canvasW >= DISPLAY_WIDTH ? 2 : 1;
-    const width = VIRTUAL_WIDTH * scale;
+    const width = canvasW;
 
     if (typeof ctx.save === 'function') ctx.save();
 
@@ -6446,6 +6462,16 @@ class Renderer {
         ? this.virtualSurface.getContext('2d')
         : null;
 
+    this.displayWidth = DISPLAY_WIDTH;
+    this.displayHeight = DISPLAY_HEIGHT;
+    this.uiOffsetX = 0;
+    this.fieldViewWidth = VIRTUAL_WIDTH;
+    this.fieldViewHeight = VIRTUAL_HEIGHT;
+    this.fieldSurface = this.virtualSurface;
+    this.fieldCtx = this.virtualCtx;
+    this._lastRenderKind = 'field';
+    this._lastBattleTheme = 'road';
+
     if (this.displayCtx && 'imageSmoothingEnabled' in this.displayCtx) {
       this.displayCtx.imageSmoothingEnabled = false;
     }
@@ -6457,6 +6483,59 @@ class Renderer {
     this.particles = new ParticleSystem();
     this._imageCache = new Map();
     this._backdropCache = new Map();
+  }
+
+  setViewportLayout({
+    displayWidth = DISPLAY_WIDTH,
+    displayHeight = DISPLAY_HEIGHT,
+    fieldViewWidth = VIRTUAL_WIDTH,
+    fieldViewHeight = VIRTUAL_HEIGHT,
+  } = {}) {
+    const dw = Math.max(DISPLAY_WIDTH, safeInt(displayWidth, DISPLAY_WIDTH));
+    const dh = Math.max(DISPLAY_HEIGHT, safeInt(displayHeight, DISPLAY_HEIGHT));
+    const fvw = Math.max(320, Math.min(896, safeInt(fieldViewWidth, VIRTUAL_WIDTH)));
+    const fvh = Math.max(180, Math.min(540, safeInt(fieldViewHeight, VIRTUAL_HEIGHT)));
+
+    this.displayWidth = dw;
+    this.displayHeight = dh;
+    this.uiOffsetX = Math.floor((dw - DISPLAY_WIDTH) * 0.5);
+    this.fieldViewWidth = fvw;
+    this.fieldViewHeight = fvh;
+
+    if (this.displayCanvas && (this.displayCanvas.width !== dw || this.displayCanvas.height !== dh)) {
+      this.displayCanvas.width = dw;
+      this.displayCanvas.height = dh;
+      if (this.displayCtx && 'imageSmoothingEnabled' in this.displayCtx) {
+        this.displayCtx.imageSmoothingEnabled = false;
+      }
+    }
+
+    if (fvw === VIRTUAL_WIDTH && fvh === VIRTUAL_HEIGHT) {
+      this.fieldSurface = this.virtualSurface;
+      this.fieldCtx = this.virtualCtx;
+    } else if (
+      !this.fieldSurface ||
+      this.fieldSurface === this.virtualSurface ||
+      this.fieldSurface.width !== fvw ||
+      this.fieldSurface.height !== fvh
+    ) {
+      this.fieldSurface = createSurface(fvw, fvh);
+      this.fieldCtx =
+        this.fieldSurface && typeof this.fieldSurface.getContext === 'function'
+          ? this.fieldSurface.getContext('2d')
+          : null;
+      if (this.fieldCtx && 'imageSmoothingEnabled' in this.fieldCtx) {
+        this.fieldCtx.imageSmoothingEnabled = false;
+      }
+    }
+
+    return {
+      displayWidth: dw,
+      displayHeight: dh,
+      uiOffsetX: this.uiOffsetX,
+      fieldViewWidth: fvw,
+      fieldViewHeight: fvh,
+    };
   }
 
   getDisplayContext() {
@@ -6620,21 +6699,31 @@ class Renderer {
         this.virtualCtx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
       }
     }
+    if (this.fieldCtx && this.fieldCtx !== this.virtualCtx) {
+      if ('imageSmoothingEnabled' in this.fieldCtx) {
+        this.fieldCtx.imageSmoothingEnabled = false;
+      }
+      if (typeof this.fieldCtx.clearRect === 'function') {
+        this.fieldCtx.clearRect(0, 0, this.fieldViewWidth, this.fieldViewHeight);
+      }
+    }
     if (this.displayCtx) {
       if ('imageSmoothingEnabled' in this.displayCtx) {
         this.displayCtx.imageSmoothingEnabled = false;
       }
       if (typeof this.displayCtx.clearRect === 'function') {
-        this.displayCtx.clearRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+        this.displayCtx.clearRect(0, 0, this.displayWidth, this.displayHeight);
       }
     }
   }
 
   // ---------- Field Renderer ----------
 
-  _resolveFieldCamera(worldEngine, gameState, mapCols, mapRows) {
-    const worldW = Math.max(VIRTUAL_WIDTH, mapCols * TILE_SIZE);
-    const worldH = Math.max(VIRTUAL_HEIGHT, mapRows * TILE_SIZE);
+  _resolveFieldCamera(worldEngine, gameState, mapCols, mapRows, viewW = this.fieldViewWidth, viewH = this.fieldViewHeight) {
+    const vw = Math.max(160, safeInt(viewW, VIRTUAL_WIDTH));
+    const vh = Math.max(120, safeInt(viewH, VIRTUAL_HEIGHT));
+    const worldW = Math.max(vw, mapCols * TILE_SIZE);
+    const worldH = Math.max(vh, mapRows * TILE_SIZE);
     const camFromEngine =
       typeof worldEngine?.getCamera === 'function'
         ? worldEngine.getCamera()
@@ -6646,13 +6735,13 @@ class Renderer {
     if (!Number.isFinite(camX) || !Number.isFinite(camY)) {
       const px = safeNum(gameState?.world?.x, 0);
       const py = safeNum(gameState?.world?.y, 0);
-      camX = px + TILE_SIZE * 0.5 - VIRTUAL_WIDTH * 0.5;
-      camY = py + TILE_SIZE * 0.5 - VIRTUAL_HEIGHT * 0.5;
+      camX = px + TILE_SIZE * 0.5 - vw * 0.5;
+      camY = py + TILE_SIZE * 0.5 - vh * 0.5;
     }
 
     const shake = this.particles.getShakeOffset();
-    camX = Math.max(0, Math.min(worldW - VIRTUAL_WIDTH, Math.round(camX))) + shake.x;
-    camY = Math.max(0, Math.min(worldH - VIRTUAL_HEIGHT, Math.round(camY))) + shake.y;
+    camX = Math.max(0, Math.min(worldW - vw, Math.round(camX))) + shake.x;
+    camY = Math.max(0, Math.min(worldH - vh, Math.round(camY))) + shake.y;
     return { camX: safeInt(camX, 0), camY: safeInt(camY, 0) };
   }
 
@@ -6860,9 +6949,12 @@ class Renderer {
   }
 
   renderField(worldEngine, gameState, time = 0) {
-    const ctx = this.virtualCtx;
+    this._lastRenderKind = 'field';
+    const ctx = this.fieldCtx || this.virtualCtx;
     if (!ctx) return;
 
+    const viewW = this.fieldViewWidth;
+    const viewH = this.fieldViewHeight;
     const safeTime = safeNum(time, 0);
     const map =
       (typeof worldEngine?.getMapForState === 'function' ? worldEngine.getMapForState(gameState) : null) ||
@@ -6875,7 +6967,7 @@ class Renderer {
 
     if (!map) {
       ctx.fillStyle = PALETTE.navy[4];
-      ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+      ctx.fillRect(0, 0, viewW, viewH);
       this.particles.render(ctx, 0, 0);
       this.particles.renderScreenOverlays(ctx);
       return;
@@ -6891,16 +6983,16 @@ class Renderer {
       Array.isArray(groundLayer[0]) ? groundLayer[0].length : 20
     );
 
-    const { camX, camY } = this._resolveFieldCamera(worldEngine, gameState, mapCols, mapRows);
+    const { camX, camY } = this._resolveFieldCamera(worldEngine, gameState, mapCols, mapRows, viewW, viewH);
     const animFrame = Math.floor(safeTime * 4) % 3;
 
     const startCol = Math.max(0, Math.floor(camX / TILE_SIZE));
-    const endCol = Math.min(mapCols - 1, Math.floor((camX + VIRTUAL_WIDTH - 1) / TILE_SIZE));
+    const endCol = Math.min(mapCols - 1, Math.floor((camX + viewW - 1) / TILE_SIZE));
     const startRow = Math.max(0, Math.floor(camY / TILE_SIZE));
-    const endRow = Math.min(mapRows - 1, Math.floor((camY + VIRTUAL_HEIGHT - 1) / TILE_SIZE));
+    const endRow = Math.min(mapRows - 1, Math.floor((camY + viewH - 1) / TILE_SIZE));
 
     ctx.fillStyle = PALETTE.slate[4];
-    ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+    ctx.fillRect(0, 0, viewW, viewH);
 
     const cellAt = (tx, ty) =>
       this._getEffectiveCell(
@@ -7284,13 +7376,13 @@ class Renderer {
       if (typeof ctx.beginPath === 'function' && typeof ctx.moveTo === 'function') {
         ctx.save();
         ctx.fillStyle = 'rgba(210, 255, 175, 0.08)';
-        for (const baseX of [90, 290, 480]) {
+        for (let baseX = 90; baseX < viewW; baseX += 195) {
           const bx = safeInt(baseX + drift, 0);
           ctx.beginPath();
           ctx.moveTo(bx, 0);
           ctx.lineTo(bx + 54, 0);
-          ctx.lineTo(bx + 150, VIRTUAL_HEIGHT);
-          ctx.lineTo(bx + 84, VIRTUAL_HEIGHT);
+          ctx.lineTo(bx + 150, viewH);
+          ctx.lineTo(bx + 84, viewH);
           ctx.closePath();
           ctx.fill();
         }
@@ -7298,7 +7390,7 @@ class Renderer {
       }
     } else if (isRuins || isSanctum) {
       ctx.fillStyle = isSanctum ? 'rgba(18, 4, 22, 0.28)' : 'rgba(10, 8, 22, 0.24)';
-      ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+      ctx.fillRect(0, 0, viewW, viewH);
 
       const extraLights = map.torches || map.lights || [];
       for (const l of extraLights) {
@@ -7313,7 +7405,7 @@ class Renderer {
       for (const tp of torchPositions) {
         const lx = tp.x - camX;
         const ly = tp.y - camY;
-        if (lx < -80 || lx > VIRTUAL_WIDTH + 80 || ly < -80 || ly > VIRTUAL_HEIGHT + 80) continue;
+        if (lx < -80 || lx > viewW + 80 || ly < -80 || ly > viewH + 80) continue;
         this._drawRadialLight(
           ctx,
           lx,
@@ -7335,11 +7427,11 @@ class Renderer {
     } else {
       // Warm golden sunlight wash + glowing streetlamps in town / road
       ctx.fillStyle = 'rgba(255, 224, 148, 0.04)';
-      ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+      ctx.fillRect(0, 0, viewW, viewH);
       for (const lp of lampPositions) {
         const lx = lp.x - camX;
         const ly = lp.y - camY;
-        if (lx < -60 || lx > VIRTUAL_WIDTH + 60 || ly < -60 || ly > VIRTUAL_HEIGHT + 60) continue;
+        if (lx < -60 || lx > viewW + 60 || ly < -60 || ly > viewH + 60) continue;
         this._drawRadialLight(
           ctx,
           lx,
@@ -7675,6 +7767,7 @@ class Renderer {
   }
 
   renderBattle(battleEngine, hoverState = null, time = 0) {
+    this._lastRenderKind = 'battle';
     const ctx = this.virtualCtx;
     if (!ctx) return;
 
@@ -7682,6 +7775,7 @@ class Renderer {
     const theme = normalizeBattleTheme(
       battleEngine?.theme || battleEngine?.backdrop || battleEngine?.mapTheme
     );
+    this._lastBattleTheme = theme;
     const shake = this.particles.getShakeOffset();
 
     if (typeof ctx.save === 'function') ctx.save();
@@ -7946,24 +8040,70 @@ class Renderer {
 
   // ---------- 2x Nearest-Neighbor Display Blit ----------
 
+  drawWidescreenBackdrop(bgDrawable = null) {
+    if (!this.displayCtx || this.uiOffsetX <= 0) return;
+    const ctx = this.displayCtx;
+    const dw = this.displayWidth;
+    const dh = this.displayHeight;
+    const ox = this.uiOffsetX;
+
+    ctx.fillStyle = '#120a09';
+    ctx.fillRect(0, 0, dw, dh);
+
+    if (bgDrawable && typeof ctx.drawImage === 'function') {
+      try {
+        ctx.drawImage(bgDrawable, 0, 0, dw, dh);
+      } catch {
+        // Ignore incomplete drawable
+      }
+    }
+
+    ctx.fillStyle = 'rgba(10, 6, 5, 0.56)';
+    ctx.fillRect(0, 0, ox, dh);
+    ctx.fillRect(ox + DISPLAY_WIDTH, 0, Math.max(0, dw - (ox + DISPLAY_WIDTH)), dh);
+
+    ctx.fillStyle = 'rgba(179, 136, 68, 0.35)';
+    ctx.fillRect(Math.max(0, ox - 1), 0, 1, dh);
+    ctx.fillRect(Math.min(dw - 1, ox + DISPLAY_WIDTH), 0, 1, dh);
+  }
+
   blitToDisplay() {
     if (!this.displayCtx || !this.virtualSurface) return;
     if ('imageSmoothingEnabled' in this.displayCtx) {
       this.displayCtx.imageSmoothingEnabled = false;
     }
-    if (typeof this.displayCtx.drawImage === 'function') {
+    if (typeof this.displayCtx.drawImage !== 'function') return;
+
+    if (this._lastRenderKind === 'field') {
+      const src = this.fieldSurface || this.virtualSurface;
       this.displayCtx.drawImage(
-        this.virtualSurface,
+        src,
         0,
         0,
-        VIRTUAL_WIDTH,
-        VIRTUAL_HEIGHT,
+        this.fieldViewWidth,
+        this.fieldViewHeight,
         0,
         0,
-        DISPLAY_WIDTH,
-        DISPLAY_HEIGHT
+        this.displayWidth,
+        this.displayHeight
       );
+      return;
     }
+
+    if (this.uiOffsetX > 0) {
+      this.drawWidescreenBackdrop(this._getBattleBackdrop(this._lastBattleTheme));
+    }
+    this.displayCtx.drawImage(
+      this.virtualSurface,
+      0,
+      0,
+      VIRTUAL_WIDTH,
+      VIRTUAL_HEIGHT,
+      this.uiOffsetX,
+      0,
+      DISPLAY_WIDTH,
+      DISPLAY_HEIGHT
+    );
   }
 }
 
@@ -20235,16 +20375,51 @@ const SCENE_HINTS = Object.freeze({
   [SCENES.ENDING]: ['결정', '확인'],
 });
 
+const SCREEN_MODE_ORDER = ['wide', 'zoom', 'fit'];
+const SCREEN_MODE_LABELS = Object.freeze({
+  wide: '화면: 채움',
+  zoom: '화면: 확대',
+  fit: '화면: 16:9',
+});
+const STORAGE_KEY_SCREEN_MODE = 'estellia_screen_mode';
+
 class MobileOverlayController {
-  constructor(input) {
+  constructor(input, options = {}) {
     this.input = input;
+    this.onSyncViewport = typeof options.onSyncViewport === 'function' ? options.onSyncViewport : null;
     this.attached = false;
     this.stickTouchId = null;
     this.stickMouseDown = false;
     this.sprintOn = false;
+    this.screenMode = 'fit';
     this._lastTouchMs = 0;
     this._cleanups = [];
+    this._resizeTimers = [];
     this.els = {};
+  }
+
+  _detectInitialScreenMode() {
+    if (typeof window === 'undefined') return 'fit';
+    try {
+      const saved = window.localStorage?.getItem(STORAGE_KEY_SCREEN_MODE);
+      if (saved === 'wide' || saved === 'zoom' || saved === 'fit') {
+        return saved;
+      }
+    } catch {
+      // Ignore storage access errors in private browsing
+    }
+    const isCoarse = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+    const isCompact = (window.innerWidth || 1280) <= 960 || (window.innerHeight || 720) <= 560;
+    return isCoarse || isCompact ? 'wide' : 'fit';
+  }
+
+  _isStandaloneApp() {
+    if (typeof window === 'undefined') return false;
+    return Boolean(
+      window.navigator?.standalone ||
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.matchMedia?.('(display-mode: fullscreen)')?.matches
+    );
   }
 
   attach() {
@@ -20258,6 +20433,7 @@ class MobileOverlayController {
     this.attached = true;
     this.els = {
       shell: document.getElementById('app-shell') || document.body,
+      canvas: document.getElementById('game-canvas'),
       stick,
       knob,
       arrows: Array.from(stick.querySelectorAll('[data-dir]')),
@@ -20269,8 +20445,14 @@ class MobileOverlayController {
       btnMap: document.getElementById('btn-map'),
       btnPadToggle: document.getElementById('btn-pad-toggle'),
       btnLegendPad: document.getElementById('btn-legend-pad'),
+      btnScreenMode: document.getElementById('btn-screen-mode'),
+      btnLegendScreen: document.getElementById('btn-legend-screen'),
       btnFullscreen: document.getElementById('btn-fullscreen'),
+      iosModal: document.getElementById('ios-fs-modal'),
+      iosModalClose: document.getElementById('btn-ios-fs-close'),
     };
+
+    this.screenMode = this._detectInitialScreenMode();
 
     const on = (el, evt, fn, opts) => {
       if (!el) return;
@@ -20404,26 +20586,149 @@ class MobileOverlayController {
         body.classList.add('pad-visible');
       }
       this._syncPadToggleLabel();
+      this._scheduleViewportSync();
     };
 
     on(this.els.btnPadToggle, 'click', togglePad);
     on(this.els.btnLegendPad, 'click', togglePad);
 
-    on(this.els.btnFullscreen, 'click', async () => {
-      try {
-        if (!document.fullscreenElement) {
-          const root = document.documentElement;
+    const cycleScreenMode = (e) => {
+      e?.preventDefault?.();
+      const idx = SCREEN_MODE_ORDER.indexOf(this.screenMode);
+      const nextMode = SCREEN_MODE_ORDER[(idx + 1) % SCREEN_MODE_ORDER.length];
+      this.setScreenMode(nextMode);
+    };
+
+    on(this.els.btnScreenMode, 'click', cycleScreenMode);
+    on(this.els.btnLegendScreen, 'click', cycleScreenMode);
+
+    const closeIosModal = (e) => {
+      e?.preventDefault?.();
+      if (this.els.iosModal) {
+        this.els.iosModal.hidden = true;
+      }
+    };
+    on(this.els.iosModalClose, 'click', closeIosModal);
+    on(this.els.iosModal, 'click', (e) => {
+      if (e.target === this.els.iosModal) closeIosModal(e);
+    });
+
+    on(this.els.btnFullscreen, 'click', async (e) => {
+      e?.preventDefault?.();
+      const doc = document;
+      const root = doc.documentElement;
+      const activeFs = doc.fullscreenElement || doc.webkitFullscreenElement;
+      if (activeFs) {
+        try {
+          if (doc.exitFullscreen) await doc.exitFullscreen();
+          else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+        } catch {
+          // Ignore exit errors
+        }
+        this._scheduleViewportSync();
+        return;
+      }
+
+      const canNativeFs = Boolean(
+        (doc.fullscreenEnabled || doc.webkitFullscreenEnabled) &&
+        (typeof root.requestFullscreen === 'function' || typeof root.webkitRequestFullscreen === 'function')
+      );
+
+      if (canNativeFs) {
+        try {
           if (root.requestFullscreen) await root.requestFullscreen();
           else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
-        } else if (document.exitFullscreen) {
-          await document.exitFullscreen();
+          window.screen?.orientation?.lock?.('landscape')?.catch?.(() => {});
+          this._scheduleViewportSync();
+          return;
+        } catch {
+          // Fall through to iOS Safari guide modal
         }
-      } catch {
-        // Ignore fullscreen API restrictions on iOS Safari
+      }
+
+      // iPhone Safari disables Fullscreen API in browser tabs -> show 2-second guide
+      if (this.els.iosModal) {
+        this.els.iosModal.hidden = false;
       }
     });
 
+    if (typeof window !== 'undefined') {
+      const handleResize = () => this._scheduleViewportSync();
+      on(window, 'resize', handleResize);
+      on(window, 'orientationchange', handleResize);
+      on(document, 'fullscreenchange', handleResize);
+      on(document, 'webkitfullscreenchange', handleResize);
+      if (window.visualViewport) {
+        on(window.visualViewport, 'resize', handleResize);
+      }
+    }
+
+    this._applyViewportLayout();
     this._syncPadToggleLabel();
+  }
+
+  setScreenMode(mode) {
+    const valid = mode === 'wide' || mode === 'zoom' || mode === 'fit' ? mode : 'wide';
+    this.screenMode = valid;
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage?.setItem(STORAGE_KEY_SCREEN_MODE, valid);
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+    this._applyViewportLayout();
+    this._scheduleViewportSync();
+  }
+
+  _scheduleViewportSync() {
+    this._applyViewportLayout();
+    if (typeof setTimeout !== 'function') return;
+    while (this._resizeTimers.length > 0) {
+      clearTimeout(this._resizeTimers.pop());
+    }
+    for (const delay of [80, 260]) {
+      this._resizeTimers.push(
+        setTimeout(() => {
+          if (this.attached) this._applyViewportLayout();
+        }, delay)
+      );
+    }
+  }
+
+  _applyViewportLayout() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const vw = Math.max(240, Math.round(window.visualViewport?.width || window.innerWidth || 1280));
+    const vh = Math.max(180, Math.round(window.visualViewport?.height || window.innerHeight || 720));
+    const rootStyle = document.documentElement?.style;
+    if (rootStyle) {
+      rootStyle.setProperty('--app-w', `${vw}px`);
+      rootStyle.setProperty('--app-h', `${vh}px`);
+    }
+
+    const body = document.body;
+    if (body) {
+      body.classList.toggle('screen-wide', this.screenMode === 'wide');
+      body.classList.toggle('screen-zoom', this.screenMode === 'zoom');
+      body.classList.toggle('screen-fit', this.screenMode === 'fit');
+      body.classList.toggle('is-standalone', this._isStandaloneApp());
+    }
+
+    const label = SCREEN_MODE_LABELS[this.screenMode] || SCREEN_MODE_LABELS.wide;
+    if (this.els.btnScreenMode) this.els.btnScreenMode.textContent = label;
+    if (this.els.btnLegendScreen) this.els.btnLegendScreen.textContent = label;
+
+    if (this.els.btnFullscreen) {
+      const inFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      this.els.btnFullscreen.textContent = inFs ? '창모드' : '전체화면';
+      this.els.btnFullscreen.style.display = this._isStandaloneApp() ? 'none' : '';
+    }
+
+    const canvas = this.els.canvas || document.getElementById('game-canvas');
+    const rect = canvas?.getBoundingClientRect?.();
+    const cssW = rect && rect.width > 0 ? rect.width : vw;
+    const cssH = rect && rect.height > 0 ? rect.height : vh;
+    this.onSyncViewport?.(this.screenMode, cssW, cssH);
   }
 
   _syncPadToggleLabel() {
@@ -20462,6 +20767,9 @@ class MobileOverlayController {
   }
 
   detach() {
+    while (this._resizeTimers.length > 0) {
+      clearTimeout(this._resizeTimers.pop());
+    }
     while (this._cleanups.length > 0) {
       const fn = this._cleanups.pop();
       fn();
@@ -20514,7 +20822,10 @@ class GameApp {
     this.dialogueUI = options.dialogueUI || new DialogueUI(this.soundEngine);
     this.battleUI = options.battleUI || new BattleUI(this.soundEngine);
     this.menuUI = options.menuUI || new MenuUI(this.soundEngine);
-    this.mobileOverlay = options.mobileOverlay || new MobileOverlayController(this.input);
+    this.screenMode = 'fit';
+    this.mobileOverlay = options.mobileOverlay || new MobileOverlayController(this.input, {
+      onSyncViewport: (mode, cssW, cssH) => this.syncViewportLayout(mode, cssW, cssH),
+    });
 
     this.gameState = createInitialGameState(getStarterParty());
     this.battleEngine = null;
@@ -20575,6 +20886,67 @@ class GameApp {
   showNotice(text, duration = 2.6) {
     this.noticeText = text;
     this.noticeTimer = duration;
+  }
+
+  syncViewportLayout(mode = 'fit', cssWidth = DISPLAY_WIDTH, cssHeight = DISPLAY_HEIGHT) {
+    const normalizedMode = mode === 'wide' || mode === 'zoom' ? mode : 'fit';
+    this.screenMode = normalizedMode;
+    const w = Number.isFinite(cssWidth) && cssWidth > 0 ? cssWidth : DISPLAY_WIDTH;
+    const h = Number.isFinite(cssHeight) && cssHeight > 0 ? cssHeight : DISPLAY_HEIGHT;
+    const aspect = Math.max(0.5, Math.min(4.0, w / h));
+
+    if (normalizedMode === 'fit') {
+      const layout = this.renderer.setViewportLayout({
+        displayWidth: DISPLAY_WIDTH,
+        displayHeight: DISPLAY_HEIGHT,
+        fieldViewWidth: DISPLAY_WIDTH / PIXEL_SCALE,
+        fieldViewHeight: DISPLAY_HEIGHT / PIXEL_SCALE,
+      });
+      this.input.setViewportMetrics(layout.displayWidth, layout.displayHeight, layout.uiOffsetX);
+      return layout;
+    }
+
+    let rawDW = Math.max(DISPLAY_WIDTH, Math.min(2560, Math.round(DISPLAY_HEIGHT * aspect)));
+    if (rawDW % 2 !== 0) rawDW += 1;
+
+    let fvw = DISPLAY_WIDTH / PIXEL_SCALE;
+    let fvh = DISPLAY_HEIGHT / PIXEL_SCALE;
+
+    if (normalizedMode === 'wide') {
+      if (aspect >= 1.78) {
+        fvh = aspect > 2.45 ? 264 : aspect > 1.95 ? 308 : 340;
+        fvw = Math.round(fvh * aspect);
+        if (fvw > 864) {
+          fvw = 864;
+          fvh = Math.max(216, Math.round(fvw / aspect));
+        }
+      } else {
+        fvw = 544;
+        fvh = 306;
+      }
+    } else {
+      // 'zoom': Extra comfort zoom so characters & tiles fill the mobile screen boldly
+      if (aspect >= 1.78) {
+        fvh = aspect > 2.45 ? 220 : 252;
+        fvw = Math.round(fvh * aspect);
+        if (fvw > 864) {
+          fvw = 864;
+          fvh = Math.max(200, Math.round(fvw / aspect));
+        }
+      } else {
+        fvw = 448;
+        fvh = 252;
+      }
+    }
+
+    const layout = this.renderer.setViewportLayout({
+      displayWidth: rawDW,
+      displayHeight: DISPLAY_HEIGHT,
+      fieldViewWidth: fvw,
+      fieldViewHeight: fvh,
+    });
+    this.input.setViewportMetrics(layout.displayWidth, layout.displayHeight, layout.uiOffsetX);
+    return layout;
   }
 
   _playMapBgm() {
@@ -20856,7 +21228,7 @@ class GameApp {
         if (this._ambientAccum >= 0.35) {
           this._ambientAccum = 0;
           const cam = this.renderer._resolveFieldCamera(this.worldEngine, this.gameState, map.width, map.height);
-          particles.spawnAmbient(map.ambient, cam.camX, cam.camY);
+          particles.spawnAmbient(map.ambient, cam.camX, cam.camY, this.renderer.fieldViewWidth, this.renderer.fieldViewHeight);
         }
       }
 
@@ -20946,48 +21318,80 @@ class GameApp {
 
     this.renderer.beginFrame();
     const scene = this.gameState.scene;
+    const uiOffsetX = this.renderer.uiOffsetX || 0;
+    const withUiOffset = (fn) => {
+      if (uiOffsetX !== 0 && typeof displayCtx.save === 'function' && typeof displayCtx.translate === 'function') {
+        displayCtx.save();
+        displayCtx.translate(uiOffsetX, 0);
+        try {
+          fn();
+        } finally {
+          displayCtx.restore();
+        }
+      } else {
+        fn();
+      }
+    };
 
     if (scene === SCENES.TITLE) {
-      this.menuUI.renderTitle(displayCtx, this.gameState, this.renderer, this.saveManager, this.elapsedTime);
+      if (uiOffsetX > 0) {
+        const titleUri = this.renderer._getAssetStore()?.portraits?.title_bg;
+        const titleImg = titleUri ? this.renderer._loadCachedImage('portrait:title_bg', titleUri) : null;
+        this.renderer.drawWidescreenBackdrop(titleImg && titleImg.complete ? titleImg : null);
+      }
+      withUiOffset(() => {
+        this.menuUI.renderTitle(displayCtx, this.gameState, this.renderer, this.saveManager, this.elapsedTime);
+      });
     } else if (scene === SCENES.ENDING) {
-      this.menuUI.renderEnding(displayCtx, this.gameState, this.renderer, this.elapsedTime);
+      if (uiOffsetX > 0) {
+        this.renderer.drawWidescreenBackdrop(null);
+      }
+      withUiOffset(() => {
+        this.menuUI.renderEnding(displayCtx, this.gameState, this.renderer, this.elapsedTime);
+      });
     } else if (scene === SCENES.BATTLE || (scene === SCENES.DIALOGUE && this.battleEngine && this.returnSceneAfterDialogue === SCENES.BATTLE)) {
       const hoverState = this.battleUI.getHoverState();
       this.renderer.renderBattle(this.battleEngine, hoverState, this.elapsedTime);
       this.renderer.blitToDisplay();
-      this.battleUI.render(displayCtx, this.battleEngine, this.renderer, this.elapsedTime);
-      if (scene === SCENES.DIALOGUE) {
-        this.dialogueUI.render(displayCtx, this.renderer);
-      }
+      withUiOffset(() => {
+        this.battleUI.render(displayCtx, this.battleEngine, this.renderer, this.elapsedTime);
+        if (scene === SCENES.DIALOGUE) {
+          this.dialogueUI.render(displayCtx, this.renderer);
+        }
+      });
     } else {
       this.renderer.renderField(this.worldEngine, this.gameState, this.elapsedTime);
       this.renderer.blitToDisplay();
 
-      if (scene === SCENES.FIELD) {
-        this.menuUI.renderFieldHud(displayCtx, this.worldEngine, this.gameState, this.elapsedTime);
-      } else if (scene === SCENES.DIALOGUE) {
-        this.menuUI.renderFieldHud(displayCtx, this.worldEngine, this.gameState, this.elapsedTime);
-        this.dialogueUI.render(displayCtx, this.renderer);
-      } else if (scene === SCENES.MENU) {
-        this.menuUI.renderPauseMenu(displayCtx, this.gameState, this.saveManager, this.renderer);
-      } else if (scene === SCENES.SHOP) {
-        this.menuUI.renderShop(displayCtx, this.gameState, this.activeShopType, this.renderer);
-      } else if (scene === SCENES.GUILD) {
-        this.menuUI.renderGuild(displayCtx, this.gameState, this.worldEngine, this.renderer);
-      }
+      withUiOffset(() => {
+        if (scene === SCENES.FIELD) {
+          this.menuUI.renderFieldHud(displayCtx, this.worldEngine, this.gameState, this.elapsedTime);
+        } else if (scene === SCENES.DIALOGUE) {
+          this.menuUI.renderFieldHud(displayCtx, this.worldEngine, this.gameState, this.elapsedTime);
+          this.dialogueUI.render(displayCtx, this.renderer);
+        } else if (scene === SCENES.MENU) {
+          this.menuUI.renderPauseMenu(displayCtx, this.gameState, this.saveManager, this.renderer);
+        } else if (scene === SCENES.SHOP) {
+          this.menuUI.renderShop(displayCtx, this.gameState, this.activeShopType, this.renderer);
+        } else if (scene === SCENES.GUILD) {
+          this.menuUI.renderGuild(displayCtx, this.gameState, this.worldEngine, this.renderer);
+        }
+      });
     }
 
     if (this.noticeTimer > 0 && this.noticeText && scene === SCENES.FIELD) {
-      displayCtx.save();
-      displayCtx.font = `bold 16px ${FONT_FAMILY}`;
-      drawBadgePill(displayCtx, 390, 114, 500, 38, this.noticeText, {
-        bgTop: '#1c3c6e',
-        bgBot: '#0e1d3d',
-        borderColor: THEME_COLORS.goldBright,
-        textColor: '#fff7d6',
-        fontSize: 16,
+      withUiOffset(() => {
+        displayCtx.save();
+        displayCtx.font = `bold 16px ${FONT_FAMILY}`;
+        drawBadgePill(displayCtx, 390, 114, 500, 38, this.noticeText, {
+          bgTop: '#1c3c6e',
+          bgBot: '#0e1d3d',
+          borderColor: THEME_COLORS.goldBright,
+          textColor: '#fff7d6',
+          fontSize: 16,
+        });
+        displayCtx.restore();
       });
-      displayCtx.restore();
     }
   }
 

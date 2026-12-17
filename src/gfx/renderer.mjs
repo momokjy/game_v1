@@ -184,6 +184,16 @@ export class Renderer {
         ? this.virtualSurface.getContext('2d')
         : null;
 
+    this.displayWidth = DISPLAY_WIDTH;
+    this.displayHeight = DISPLAY_HEIGHT;
+    this.uiOffsetX = 0;
+    this.fieldViewWidth = VIRTUAL_WIDTH;
+    this.fieldViewHeight = VIRTUAL_HEIGHT;
+    this.fieldSurface = this.virtualSurface;
+    this.fieldCtx = this.virtualCtx;
+    this._lastRenderKind = 'field';
+    this._lastBattleTheme = 'road';
+
     if (this.displayCtx && 'imageSmoothingEnabled' in this.displayCtx) {
       this.displayCtx.imageSmoothingEnabled = false;
     }
@@ -195,6 +205,59 @@ export class Renderer {
     this.particles = new ParticleSystem();
     this._imageCache = new Map();
     this._backdropCache = new Map();
+  }
+
+  setViewportLayout({
+    displayWidth = DISPLAY_WIDTH,
+    displayHeight = DISPLAY_HEIGHT,
+    fieldViewWidth = VIRTUAL_WIDTH,
+    fieldViewHeight = VIRTUAL_HEIGHT,
+  } = {}) {
+    const dw = Math.max(DISPLAY_WIDTH, safeInt(displayWidth, DISPLAY_WIDTH));
+    const dh = Math.max(DISPLAY_HEIGHT, safeInt(displayHeight, DISPLAY_HEIGHT));
+    const fvw = Math.max(320, Math.min(896, safeInt(fieldViewWidth, VIRTUAL_WIDTH)));
+    const fvh = Math.max(180, Math.min(540, safeInt(fieldViewHeight, VIRTUAL_HEIGHT)));
+
+    this.displayWidth = dw;
+    this.displayHeight = dh;
+    this.uiOffsetX = Math.floor((dw - DISPLAY_WIDTH) * 0.5);
+    this.fieldViewWidth = fvw;
+    this.fieldViewHeight = fvh;
+
+    if (this.displayCanvas && (this.displayCanvas.width !== dw || this.displayCanvas.height !== dh)) {
+      this.displayCanvas.width = dw;
+      this.displayCanvas.height = dh;
+      if (this.displayCtx && 'imageSmoothingEnabled' in this.displayCtx) {
+        this.displayCtx.imageSmoothingEnabled = false;
+      }
+    }
+
+    if (fvw === VIRTUAL_WIDTH && fvh === VIRTUAL_HEIGHT) {
+      this.fieldSurface = this.virtualSurface;
+      this.fieldCtx = this.virtualCtx;
+    } else if (
+      !this.fieldSurface ||
+      this.fieldSurface === this.virtualSurface ||
+      this.fieldSurface.width !== fvw ||
+      this.fieldSurface.height !== fvh
+    ) {
+      this.fieldSurface = createSurface(fvw, fvh);
+      this.fieldCtx =
+        this.fieldSurface && typeof this.fieldSurface.getContext === 'function'
+          ? this.fieldSurface.getContext('2d')
+          : null;
+      if (this.fieldCtx && 'imageSmoothingEnabled' in this.fieldCtx) {
+        this.fieldCtx.imageSmoothingEnabled = false;
+      }
+    }
+
+    return {
+      displayWidth: dw,
+      displayHeight: dh,
+      uiOffsetX: this.uiOffsetX,
+      fieldViewWidth: fvw,
+      fieldViewHeight: fvh,
+    };
   }
 
   getDisplayContext() {
@@ -358,21 +421,31 @@ export class Renderer {
         this.virtualCtx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
       }
     }
+    if (this.fieldCtx && this.fieldCtx !== this.virtualCtx) {
+      if ('imageSmoothingEnabled' in this.fieldCtx) {
+        this.fieldCtx.imageSmoothingEnabled = false;
+      }
+      if (typeof this.fieldCtx.clearRect === 'function') {
+        this.fieldCtx.clearRect(0, 0, this.fieldViewWidth, this.fieldViewHeight);
+      }
+    }
     if (this.displayCtx) {
       if ('imageSmoothingEnabled' in this.displayCtx) {
         this.displayCtx.imageSmoothingEnabled = false;
       }
       if (typeof this.displayCtx.clearRect === 'function') {
-        this.displayCtx.clearRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+        this.displayCtx.clearRect(0, 0, this.displayWidth, this.displayHeight);
       }
     }
   }
 
   // ---------- Field Renderer ----------
 
-  _resolveFieldCamera(worldEngine, gameState, mapCols, mapRows) {
-    const worldW = Math.max(VIRTUAL_WIDTH, mapCols * TILE_SIZE);
-    const worldH = Math.max(VIRTUAL_HEIGHT, mapRows * TILE_SIZE);
+  _resolveFieldCamera(worldEngine, gameState, mapCols, mapRows, viewW = this.fieldViewWidth, viewH = this.fieldViewHeight) {
+    const vw = Math.max(160, safeInt(viewW, VIRTUAL_WIDTH));
+    const vh = Math.max(120, safeInt(viewH, VIRTUAL_HEIGHT));
+    const worldW = Math.max(vw, mapCols * TILE_SIZE);
+    const worldH = Math.max(vh, mapRows * TILE_SIZE);
     const camFromEngine =
       typeof worldEngine?.getCamera === 'function'
         ? worldEngine.getCamera()
@@ -384,13 +457,13 @@ export class Renderer {
     if (!Number.isFinite(camX) || !Number.isFinite(camY)) {
       const px = safeNum(gameState?.world?.x, 0);
       const py = safeNum(gameState?.world?.y, 0);
-      camX = px + TILE_SIZE * 0.5 - VIRTUAL_WIDTH * 0.5;
-      camY = py + TILE_SIZE * 0.5 - VIRTUAL_HEIGHT * 0.5;
+      camX = px + TILE_SIZE * 0.5 - vw * 0.5;
+      camY = py + TILE_SIZE * 0.5 - vh * 0.5;
     }
 
     const shake = this.particles.getShakeOffset();
-    camX = Math.max(0, Math.min(worldW - VIRTUAL_WIDTH, Math.round(camX))) + shake.x;
-    camY = Math.max(0, Math.min(worldH - VIRTUAL_HEIGHT, Math.round(camY))) + shake.y;
+    camX = Math.max(0, Math.min(worldW - vw, Math.round(camX))) + shake.x;
+    camY = Math.max(0, Math.min(worldH - vh, Math.round(camY))) + shake.y;
     return { camX: safeInt(camX, 0), camY: safeInt(camY, 0) };
   }
 
@@ -598,9 +671,12 @@ export class Renderer {
   }
 
   renderField(worldEngine, gameState, time = 0) {
-    const ctx = this.virtualCtx;
+    this._lastRenderKind = 'field';
+    const ctx = this.fieldCtx || this.virtualCtx;
     if (!ctx) return;
 
+    const viewW = this.fieldViewWidth;
+    const viewH = this.fieldViewHeight;
     const safeTime = safeNum(time, 0);
     const map =
       (typeof worldEngine?.getMapForState === 'function' ? worldEngine.getMapForState(gameState) : null) ||
@@ -613,7 +689,7 @@ export class Renderer {
 
     if (!map) {
       ctx.fillStyle = PALETTE.navy[4];
-      ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+      ctx.fillRect(0, 0, viewW, viewH);
       this.particles.render(ctx, 0, 0);
       this.particles.renderScreenOverlays(ctx);
       return;
@@ -629,16 +705,16 @@ export class Renderer {
       Array.isArray(groundLayer[0]) ? groundLayer[0].length : 20
     );
 
-    const { camX, camY } = this._resolveFieldCamera(worldEngine, gameState, mapCols, mapRows);
+    const { camX, camY } = this._resolveFieldCamera(worldEngine, gameState, mapCols, mapRows, viewW, viewH);
     const animFrame = Math.floor(safeTime * 4) % 3;
 
     const startCol = Math.max(0, Math.floor(camX / TILE_SIZE));
-    const endCol = Math.min(mapCols - 1, Math.floor((camX + VIRTUAL_WIDTH - 1) / TILE_SIZE));
+    const endCol = Math.min(mapCols - 1, Math.floor((camX + viewW - 1) / TILE_SIZE));
     const startRow = Math.max(0, Math.floor(camY / TILE_SIZE));
-    const endRow = Math.min(mapRows - 1, Math.floor((camY + VIRTUAL_HEIGHT - 1) / TILE_SIZE));
+    const endRow = Math.min(mapRows - 1, Math.floor((camY + viewH - 1) / TILE_SIZE));
 
     ctx.fillStyle = PALETTE.slate[4];
-    ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+    ctx.fillRect(0, 0, viewW, viewH);
 
     const cellAt = (tx, ty) =>
       this._getEffectiveCell(
@@ -1022,13 +1098,13 @@ export class Renderer {
       if (typeof ctx.beginPath === 'function' && typeof ctx.moveTo === 'function') {
         ctx.save();
         ctx.fillStyle = 'rgba(210, 255, 175, 0.08)';
-        for (const baseX of [90, 290, 480]) {
+        for (let baseX = 90; baseX < viewW; baseX += 195) {
           const bx = safeInt(baseX + drift, 0);
           ctx.beginPath();
           ctx.moveTo(bx, 0);
           ctx.lineTo(bx + 54, 0);
-          ctx.lineTo(bx + 150, VIRTUAL_HEIGHT);
-          ctx.lineTo(bx + 84, VIRTUAL_HEIGHT);
+          ctx.lineTo(bx + 150, viewH);
+          ctx.lineTo(bx + 84, viewH);
           ctx.closePath();
           ctx.fill();
         }
@@ -1036,7 +1112,7 @@ export class Renderer {
       }
     } else if (isRuins || isSanctum) {
       ctx.fillStyle = isSanctum ? 'rgba(18, 4, 22, 0.28)' : 'rgba(10, 8, 22, 0.24)';
-      ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+      ctx.fillRect(0, 0, viewW, viewH);
 
       const extraLights = map.torches || map.lights || [];
       for (const l of extraLights) {
@@ -1051,7 +1127,7 @@ export class Renderer {
       for (const tp of torchPositions) {
         const lx = tp.x - camX;
         const ly = tp.y - camY;
-        if (lx < -80 || lx > VIRTUAL_WIDTH + 80 || ly < -80 || ly > VIRTUAL_HEIGHT + 80) continue;
+        if (lx < -80 || lx > viewW + 80 || ly < -80 || ly > viewH + 80) continue;
         this._drawRadialLight(
           ctx,
           lx,
@@ -1073,11 +1149,11 @@ export class Renderer {
     } else {
       // Warm golden sunlight wash + glowing streetlamps in town / road
       ctx.fillStyle = 'rgba(255, 224, 148, 0.04)';
-      ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+      ctx.fillRect(0, 0, viewW, viewH);
       for (const lp of lampPositions) {
         const lx = lp.x - camX;
         const ly = lp.y - camY;
-        if (lx < -60 || lx > VIRTUAL_WIDTH + 60 || ly < -60 || ly > VIRTUAL_HEIGHT + 60) continue;
+        if (lx < -60 || lx > viewW + 60 || ly < -60 || ly > viewH + 60) continue;
         this._drawRadialLight(
           ctx,
           lx,
@@ -1413,6 +1489,7 @@ export class Renderer {
   }
 
   renderBattle(battleEngine, hoverState = null, time = 0) {
+    this._lastRenderKind = 'battle';
     const ctx = this.virtualCtx;
     if (!ctx) return;
 
@@ -1420,6 +1497,7 @@ export class Renderer {
     const theme = normalizeBattleTheme(
       battleEngine?.theme || battleEngine?.backdrop || battleEngine?.mapTheme
     );
+    this._lastBattleTheme = theme;
     const shake = this.particles.getShakeOffset();
 
     if (typeof ctx.save === 'function') ctx.save();
@@ -1684,23 +1762,69 @@ export class Renderer {
 
   // ---------- 2x Nearest-Neighbor Display Blit ----------
 
+  drawWidescreenBackdrop(bgDrawable = null) {
+    if (!this.displayCtx || this.uiOffsetX <= 0) return;
+    const ctx = this.displayCtx;
+    const dw = this.displayWidth;
+    const dh = this.displayHeight;
+    const ox = this.uiOffsetX;
+
+    ctx.fillStyle = '#120a09';
+    ctx.fillRect(0, 0, dw, dh);
+
+    if (bgDrawable && typeof ctx.drawImage === 'function') {
+      try {
+        ctx.drawImage(bgDrawable, 0, 0, dw, dh);
+      } catch {
+        // Ignore incomplete drawable
+      }
+    }
+
+    ctx.fillStyle = 'rgba(10, 6, 5, 0.56)';
+    ctx.fillRect(0, 0, ox, dh);
+    ctx.fillRect(ox + DISPLAY_WIDTH, 0, Math.max(0, dw - (ox + DISPLAY_WIDTH)), dh);
+
+    ctx.fillStyle = 'rgba(179, 136, 68, 0.35)';
+    ctx.fillRect(Math.max(0, ox - 1), 0, 1, dh);
+    ctx.fillRect(Math.min(dw - 1, ox + DISPLAY_WIDTH), 0, 1, dh);
+  }
+
   blitToDisplay() {
     if (!this.displayCtx || !this.virtualSurface) return;
     if ('imageSmoothingEnabled' in this.displayCtx) {
       this.displayCtx.imageSmoothingEnabled = false;
     }
-    if (typeof this.displayCtx.drawImage === 'function') {
+    if (typeof this.displayCtx.drawImage !== 'function') return;
+
+    if (this._lastRenderKind === 'field') {
+      const src = this.fieldSurface || this.virtualSurface;
       this.displayCtx.drawImage(
-        this.virtualSurface,
+        src,
         0,
         0,
-        VIRTUAL_WIDTH,
-        VIRTUAL_HEIGHT,
+        this.fieldViewWidth,
+        this.fieldViewHeight,
         0,
         0,
-        DISPLAY_WIDTH,
-        DISPLAY_HEIGHT
+        this.displayWidth,
+        this.displayHeight
       );
+      return;
     }
+
+    if (this.uiOffsetX > 0) {
+      this.drawWidescreenBackdrop(this._getBattleBackdrop(this._lastBattleTheme));
+    }
+    this.displayCtx.drawImage(
+      this.virtualSurface,
+      0,
+      0,
+      VIRTUAL_WIDTH,
+      VIRTUAL_HEIGHT,
+      this.uiOffsetX,
+      0,
+      DISPLAY_WIDTH,
+      DISPLAY_HEIGHT
+    );
   }
 }

@@ -36,7 +36,10 @@ export class GameApp {
     this.dialogueUI = options.dialogueUI || new DialogueUI(this.soundEngine);
     this.battleUI = options.battleUI || new BattleUI(this.soundEngine);
     this.menuUI = options.menuUI || new MenuUI(this.soundEngine);
-    this.mobileOverlay = options.mobileOverlay || new MobileOverlayController(this.input);
+    this.screenMode = 'fit';
+    this.mobileOverlay = options.mobileOverlay || new MobileOverlayController(this.input, {
+      onSyncViewport: (mode, cssW, cssH) => this.syncViewportLayout(mode, cssW, cssH),
+    });
 
     this.gameState = createInitialGameState(getStarterParty());
     this.battleEngine = null;
@@ -97,6 +100,67 @@ export class GameApp {
   showNotice(text, duration = 2.6) {
     this.noticeText = text;
     this.noticeTimer = duration;
+  }
+
+  syncViewportLayout(mode = 'fit', cssWidth = DISPLAY_WIDTH, cssHeight = DISPLAY_HEIGHT) {
+    const normalizedMode = mode === 'wide' || mode === 'zoom' ? mode : 'fit';
+    this.screenMode = normalizedMode;
+    const w = Number.isFinite(cssWidth) && cssWidth > 0 ? cssWidth : DISPLAY_WIDTH;
+    const h = Number.isFinite(cssHeight) && cssHeight > 0 ? cssHeight : DISPLAY_HEIGHT;
+    const aspect = Math.max(0.5, Math.min(4.0, w / h));
+
+    if (normalizedMode === 'fit') {
+      const layout = this.renderer.setViewportLayout({
+        displayWidth: DISPLAY_WIDTH,
+        displayHeight: DISPLAY_HEIGHT,
+        fieldViewWidth: DISPLAY_WIDTH / PIXEL_SCALE,
+        fieldViewHeight: DISPLAY_HEIGHT / PIXEL_SCALE,
+      });
+      this.input.setViewportMetrics(layout.displayWidth, layout.displayHeight, layout.uiOffsetX);
+      return layout;
+    }
+
+    let rawDW = Math.max(DISPLAY_WIDTH, Math.min(2560, Math.round(DISPLAY_HEIGHT * aspect)));
+    if (rawDW % 2 !== 0) rawDW += 1;
+
+    let fvw = DISPLAY_WIDTH / PIXEL_SCALE;
+    let fvh = DISPLAY_HEIGHT / PIXEL_SCALE;
+
+    if (normalizedMode === 'wide') {
+      if (aspect >= 1.78) {
+        fvh = aspect > 2.45 ? 264 : aspect > 1.95 ? 308 : 340;
+        fvw = Math.round(fvh * aspect);
+        if (fvw > 864) {
+          fvw = 864;
+          fvh = Math.max(216, Math.round(fvw / aspect));
+        }
+      } else {
+        fvw = 544;
+        fvh = 306;
+      }
+    } else {
+      // 'zoom': Extra comfort zoom so characters & tiles fill the mobile screen boldly
+      if (aspect >= 1.78) {
+        fvh = aspect > 2.45 ? 220 : 252;
+        fvw = Math.round(fvh * aspect);
+        if (fvw > 864) {
+          fvw = 864;
+          fvh = Math.max(200, Math.round(fvw / aspect));
+        }
+      } else {
+        fvw = 448;
+        fvh = 252;
+      }
+    }
+
+    const layout = this.renderer.setViewportLayout({
+      displayWidth: rawDW,
+      displayHeight: DISPLAY_HEIGHT,
+      fieldViewWidth: fvw,
+      fieldViewHeight: fvh,
+    });
+    this.input.setViewportMetrics(layout.displayWidth, layout.displayHeight, layout.uiOffsetX);
+    return layout;
   }
 
   _playMapBgm() {
@@ -378,7 +442,7 @@ export class GameApp {
         if (this._ambientAccum >= 0.35) {
           this._ambientAccum = 0;
           const cam = this.renderer._resolveFieldCamera(this.worldEngine, this.gameState, map.width, map.height);
-          particles.spawnAmbient(map.ambient, cam.camX, cam.camY);
+          particles.spawnAmbient(map.ambient, cam.camX, cam.camY, this.renderer.fieldViewWidth, this.renderer.fieldViewHeight);
         }
       }
 
@@ -468,48 +532,80 @@ export class GameApp {
 
     this.renderer.beginFrame();
     const scene = this.gameState.scene;
+    const uiOffsetX = this.renderer.uiOffsetX || 0;
+    const withUiOffset = (fn) => {
+      if (uiOffsetX !== 0 && typeof displayCtx.save === 'function' && typeof displayCtx.translate === 'function') {
+        displayCtx.save();
+        displayCtx.translate(uiOffsetX, 0);
+        try {
+          fn();
+        } finally {
+          displayCtx.restore();
+        }
+      } else {
+        fn();
+      }
+    };
 
     if (scene === SCENES.TITLE) {
-      this.menuUI.renderTitle(displayCtx, this.gameState, this.renderer, this.saveManager, this.elapsedTime);
+      if (uiOffsetX > 0) {
+        const titleUri = this.renderer._getAssetStore()?.portraits?.title_bg;
+        const titleImg = titleUri ? this.renderer._loadCachedImage('portrait:title_bg', titleUri) : null;
+        this.renderer.drawWidescreenBackdrop(titleImg && titleImg.complete ? titleImg : null);
+      }
+      withUiOffset(() => {
+        this.menuUI.renderTitle(displayCtx, this.gameState, this.renderer, this.saveManager, this.elapsedTime);
+      });
     } else if (scene === SCENES.ENDING) {
-      this.menuUI.renderEnding(displayCtx, this.gameState, this.renderer, this.elapsedTime);
+      if (uiOffsetX > 0) {
+        this.renderer.drawWidescreenBackdrop(null);
+      }
+      withUiOffset(() => {
+        this.menuUI.renderEnding(displayCtx, this.gameState, this.renderer, this.elapsedTime);
+      });
     } else if (scene === SCENES.BATTLE || (scene === SCENES.DIALOGUE && this.battleEngine && this.returnSceneAfterDialogue === SCENES.BATTLE)) {
       const hoverState = this.battleUI.getHoverState();
       this.renderer.renderBattle(this.battleEngine, hoverState, this.elapsedTime);
       this.renderer.blitToDisplay();
-      this.battleUI.render(displayCtx, this.battleEngine, this.renderer, this.elapsedTime);
-      if (scene === SCENES.DIALOGUE) {
-        this.dialogueUI.render(displayCtx, this.renderer);
-      }
+      withUiOffset(() => {
+        this.battleUI.render(displayCtx, this.battleEngine, this.renderer, this.elapsedTime);
+        if (scene === SCENES.DIALOGUE) {
+          this.dialogueUI.render(displayCtx, this.renderer);
+        }
+      });
     } else {
       this.renderer.renderField(this.worldEngine, this.gameState, this.elapsedTime);
       this.renderer.blitToDisplay();
 
-      if (scene === SCENES.FIELD) {
-        this.menuUI.renderFieldHud(displayCtx, this.worldEngine, this.gameState, this.elapsedTime);
-      } else if (scene === SCENES.DIALOGUE) {
-        this.menuUI.renderFieldHud(displayCtx, this.worldEngine, this.gameState, this.elapsedTime);
-        this.dialogueUI.render(displayCtx, this.renderer);
-      } else if (scene === SCENES.MENU) {
-        this.menuUI.renderPauseMenu(displayCtx, this.gameState, this.saveManager, this.renderer);
-      } else if (scene === SCENES.SHOP) {
-        this.menuUI.renderShop(displayCtx, this.gameState, this.activeShopType, this.renderer);
-      } else if (scene === SCENES.GUILD) {
-        this.menuUI.renderGuild(displayCtx, this.gameState, this.worldEngine, this.renderer);
-      }
+      withUiOffset(() => {
+        if (scene === SCENES.FIELD) {
+          this.menuUI.renderFieldHud(displayCtx, this.worldEngine, this.gameState, this.elapsedTime);
+        } else if (scene === SCENES.DIALOGUE) {
+          this.menuUI.renderFieldHud(displayCtx, this.worldEngine, this.gameState, this.elapsedTime);
+          this.dialogueUI.render(displayCtx, this.renderer);
+        } else if (scene === SCENES.MENU) {
+          this.menuUI.renderPauseMenu(displayCtx, this.gameState, this.saveManager, this.renderer);
+        } else if (scene === SCENES.SHOP) {
+          this.menuUI.renderShop(displayCtx, this.gameState, this.activeShopType, this.renderer);
+        } else if (scene === SCENES.GUILD) {
+          this.menuUI.renderGuild(displayCtx, this.gameState, this.worldEngine, this.renderer);
+        }
+      });
     }
 
     if (this.noticeTimer > 0 && this.noticeText && scene === SCENES.FIELD) {
-      displayCtx.save();
-      displayCtx.font = `bold 16px ${FONT_FAMILY}`;
-      drawBadgePill(displayCtx, 390, 114, 500, 38, this.noticeText, {
-        bgTop: '#1c3c6e',
-        bgBot: '#0e1d3d',
-        borderColor: THEME_COLORS.goldBright,
-        textColor: '#fff7d6',
-        fontSize: 16,
+      withUiOffset(() => {
+        displayCtx.save();
+        displayCtx.font = `bold 16px ${FONT_FAMILY}`;
+        drawBadgePill(displayCtx, 390, 114, 500, 38, this.noticeText, {
+          bgTop: '#1c3c6e',
+          bgBot: '#0e1d3d',
+          borderColor: THEME_COLORS.goldBright,
+          textColor: '#fff7d6',
+          fontSize: 16,
+        });
+        displayCtx.restore();
       });
-      displayCtx.restore();
     }
   }
 

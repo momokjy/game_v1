@@ -12,6 +12,9 @@ const BLOCKED_KEYS = new Set([
 export class InputManager {
   constructor(canvas = null) {
     this.canvas = canvas;
+    this.displayWidth = DISPLAY_WIDTH;
+    this.displayHeight = DISPLAY_HEIGHT;
+    this.uiOffsetX = 0;
     this.heldKeys = new Set();
     this.justPressedKeys = new Set();
     this.mouse = {
@@ -116,6 +119,12 @@ export class InputManager {
     this.heldKeys.delete(code);
   }
 
+  setViewportMetrics(displayWidth = DISPLAY_WIDTH, displayHeight = DISPLAY_HEIGHT, uiOffsetX = 0) {
+    this.displayWidth = Number.isFinite(displayWidth) && displayWidth > 0 ? displayWidth : DISPLAY_WIDTH;
+    this.displayHeight = Number.isFinite(displayHeight) && displayHeight > 0 ? displayHeight : DISPLAY_HEIGHT;
+    this.uiOffsetX = Number.isFinite(uiOffsetX) ? uiOffsetX : 0;
+  }
+
   _mapClientToCanvas(clientX, clientY) {
     if (!this.canvas || typeof this.canvas.getBoundingClientRect !== 'function') {
       return { x: clientX, y: clientY };
@@ -124,11 +133,14 @@ export class InputManager {
     if (!rect || rect.width <= 0 || rect.height <= 0) {
       return { x: clientX, y: clientY };
     }
-    const x = ((clientX - rect.left) / rect.width) * DISPLAY_WIDTH;
-    const y = ((clientY - rect.top) / rect.height) * DISPLAY_HEIGHT;
+    const rawX = ((clientX - rect.left) / rect.width) * this.displayWidth;
+    const rawY = ((clientY - rect.top) / rect.height) * this.displayHeight;
+    const x = rawX - this.uiOffsetX;
+    const minX = -this.uiOffsetX;
+    const maxX = this.displayWidth - this.uiOffsetX;
     return {
-      x: Math.max(0, Math.min(DISPLAY_WIDTH, x)),
-      y: Math.max(0, Math.min(DISPLAY_HEIGHT, y)),
+      x: Math.max(minX, Math.min(maxX, x)),
+      y: Math.max(0, Math.min(this.displayHeight, rawY)),
     };
   }
 

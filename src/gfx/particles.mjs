@@ -48,9 +48,11 @@ export class ParticleSystem {
   /**
    * Spawns ambient leaves (woods) or glowing embers (ruins/sanctum) within viewport bounds.
    */
-  spawnAmbient(kind = 'leaves', camX = 0, camY = 0) {
+  spawnAmbient(kind = 'leaves', camX = 0, camY = 0, viewW = VIRTUAL_WIDTH, viewH = VIRTUAL_HEIGHT) {
     const cx = safeNum(camX, 0);
     const cy = safeNum(camY, 0);
+    const vw = Math.max(160, safeNum(viewW, VIRTUAL_WIDTH));
+    const vh = Math.max(120, safeNum(viewH, VIRTUAL_HEIGHT));
     const ambientCount = this.particles.reduce((acc, p) => acc + (p.ambient ? 1 : 0), 0);
     if (ambientCount >= MAX_AMBIENT) return;
 
@@ -59,8 +61,8 @@ export class ParticleSystem {
       this.particles.push({
         ambient: true,
         kind: 'embers',
-        x: cx + this._rand() * VIRTUAL_WIDTH,
-        y: cy + VIRTUAL_HEIGHT * (0.4 + this._rand() * 0.65),
+        x: cx + this._rand() * vw,
+        y: cy + vh * (0.4 + this._rand() * 0.65),
         vx: (this._rand() - 0.5) * 14,
         vy: -(16 + this._rand() * 24),
         size: this._rand() > 0.65 ? 2 : 1,
@@ -75,7 +77,7 @@ export class ParticleSystem {
       this.particles.push({
         ambient: true,
         kind: 'leaves',
-        x: cx + this._rand() * (VIRTUAL_WIDTH + 60),
+        x: cx + this._rand() * (vw + 60),
         y: cy - 8 + this._rand() * 40,
         vx: -(12 + this._rand() * 18),
         vy: 14 + this._rand() * 18,
@@ -603,12 +605,14 @@ export class ParticleSystem {
     }
 
     // 5. General particles (sparks, leaves, embers, magic motes)
+    const cullW = safeNum(ctx.canvas?.width, VIRTUAL_WIDTH);
+    const cullH = safeNum(ctx.canvas?.height, VIRTUAL_HEIGHT);
     for (const p of this.particles) {
       const t = p.life / p.maxLife;
       const alpha = p.ambient ? Math.sin(Math.min(1, t) * Math.PI) * 0.85 : Math.max(0, 1 - t);
       const px0 = safeInt(p.x - ox, 0);
       const py0 = safeInt(p.y - oy, 0);
-      if (px0 < -16 || px0 > VIRTUAL_WIDTH + 16 || py0 < -16 || py0 > VIRTUAL_HEIGHT + 16) continue;
+      if (px0 < -16 || px0 > cullW + 16 || py0 < -16 || py0 > cullH + 16) continue;
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
       ctx.fillStyle = p.color;
       ctx.fillRect(px0, py0, p.size, p.size);
@@ -649,7 +653,7 @@ export class ParticleSystem {
 
     const canvasW = safeNum(ctx.canvas?.width, VIRTUAL_WIDTH);
     const scale = canvasW >= DISPLAY_WIDTH ? 2 : 1;
-    const width = VIRTUAL_WIDTH * scale;
+    const width = canvasW;
 
     if (typeof ctx.save === 'function') ctx.save();
 

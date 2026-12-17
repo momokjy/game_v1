@@ -16,6 +16,7 @@ const MIME_TYPES = {
   '.jpeg': 'image/jpeg',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
 export function createAppServer(rootDir = ROOT_DIR) {

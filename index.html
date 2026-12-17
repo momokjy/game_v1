@@ -7,6 +7,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#120b09" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./assets/pwa_icon.png" />
+  <link rel="icon" type="image/png" href="./assets/pwa_icon.png" />
   <title>홍연의 성흔: 에스텔리아 연대기 | Crimson Stigma: Chronicles of Estellia</title>
   <style>
     * {
@@ -19,9 +22,10 @@
       margin: 0;
       padding: 0;
       width: 100%;
+      width: var(--app-w, 100vw);
       height: 100vh;
-      height: 100dvh;
-      background: radial-gradient(circle at 50% 30%, #241611 0%, #120b09 70%, #090504 100%);
+      height: var(--app-h, 100dvh);
+      background: #0d0705;
       color: #f7eedc;
       font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
       overflow: hidden;
@@ -378,52 +382,126 @@
       }
     }
 
-    /* Portrait Phone: Console upper 16:9 screen + ergonomic lower control dock */
+    /* Desktop full-window stretch when user selects wide/zoom on PC */
+    body.screen-wide .stage-frame,
+    body.screen-zoom .stage-frame {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+    }
+
+    body.screen-wide #game-canvas,
+    body.screen-zoom #game-canvas {
+      width: 100%;
+      height: 100%;
+      aspect-ratio: auto;
+    }
+
+    /* Portrait Phone: Edge-to-edge 100vw upper screen + ergonomic lower control dock */
     @media ((pointer: coarse) or (max-width: 920px)) and (max-aspect-ratio: 11/10) {
       .viewport-shell {
         justify-content: flex-start;
+        padding: max(4px, env(safe-area-inset-top)) 0 max(8px, env(safe-area-inset-bottom)) 0;
+        gap: 6px;
       }
 
-      #game-canvas {
-        width: min(720px, calc(100vw - 18px), calc((100dvh - 220px) * 16 / 9));
+      .mobile-topbar {
+        max-width: none;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+        padding: 3px 10px;
+      }
+
+      .stage-frame {
+        width: 100%;
+        flex: 0 0 auto;
+        padding: 0;
+        border-left: none;
+        border-right: none;
+        border-radius: 0;
+        box-shadow: none;
+      }
+
+      #game-canvas,
+      body.screen-wide #game-canvas,
+      body.screen-zoom #game-canvas,
+      body.screen-fit #game-canvas {
+        width: 100%;
+        height: auto;
+        max-height: calc(var(--app-h, 100dvh) - 196px);
+        aspect-ratio: 16 / 9;
+        border-radius: 0;
       }
 
       .mobile-deck {
         flex: 1;
         align-items: center;
-        padding: 10px 6px max(12px, env(safe-area-inset-bottom));
+        padding: 8px 12px max(10px, env(safe-area-inset-bottom));
       }
     }
 
-    /* Landscape Phone / Compact Tablet: Maximum 16:9 canvas + translucent corner overlay controls */
+    /* Landscape Phone / Compact Tablet: 100% Edge-to-Edge Full-Bleed Canvas + Translucent Overlay */
     @media ((pointer: coarse) or (max-height: 560px)) and (min-aspect-ratio: 11/10) {
       .viewport-shell {
+        width: var(--app-w, 100vw);
+        height: var(--app-h, 100dvh);
         justify-content: center;
-        padding: 2px;
-        gap: 2px;
+        padding: 0;
+        gap: 0;
       }
 
       .mobile-topbar {
         position: fixed;
-        top: max(4px, env(safe-area-inset-top));
+        top: max(2px, env(safe-area-inset-top));
         left: 50%;
         transform: translateX(-50%);
         width: auto;
-        background: rgba(18, 11, 9, 0.72);
-        padding: 2px 8px;
+        background: rgba(18, 11, 9, 0.62);
+        border: 1px solid rgba(179, 136, 68, 0.52);
+        border-radius: 999px;
+        padding: 2px 6px;
+        opacity: 0.86;
+      }
+
+      .mobile-topbar .mini-pill-btn {
+        font-size: 10px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(42, 24, 18, 0.85);
       }
 
       .mobile-title {
         display: none;
       }
 
-      .stage-frame {
-        padding: 2px;
-        border-width: 1.5px;
+      .stage-frame,
+      body.screen-wide .stage-frame,
+      body.screen-zoom .stage-frame {
+        width: 100%;
+        height: 100%;
+        flex: none;
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        background: #0d0705;
       }
 
-      #game-canvas {
-        width: min(100vw - 8px, calc((100dvh - 8px) * 16 / 9));
+      #game-canvas,
+      body.screen-wide #game-canvas,
+      body.screen-zoom #game-canvas {
+        width: 100%;
+        height: 100%;
+        aspect-ratio: auto;
+        border-radius: 0;
+      }
+
+      body.screen-fit #game-canvas {
+        height: 100%;
+        width: min(100%, calc(var(--app-h, 100dvh) * 16 / 9));
+        aspect-ratio: 16 / 9;
+        border-radius: 0;
       }
 
       .mobile-deck {
@@ -484,6 +562,58 @@
         font-size: 9px;
       }
     }
+
+    /* iOS Safari Fullscreen Helper Modal */
+    .ios-fs-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(8, 4, 3, 0.78);
+    }
+
+    .ios-fs-modal[hidden] {
+      display: none !important;
+    }
+
+    .ios-fs-card {
+      width: min(460px, 94vw);
+      padding: 14px 16px;
+      background: linear-gradient(180deg, #2a1813 0%, #140b08 100%);
+      border: 2px solid #c79a52;
+      border-radius: 10px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85);
+      color: #f7eedc;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .ios-fs-card h2 {
+      margin: 0 0 8px;
+      font-size: 15px;
+      color: #ffe394;
+    }
+
+    .ios-fs-step {
+      margin: 6px 0;
+      padding: 7px 10px;
+      background: rgba(0, 0, 0, 0.34);
+      border-left: 3px solid #ebd18d;
+      border-radius: 4px;
+    }
+
+    .ios-fs-step strong {
+      color: #ffe394;
+    }
+
+    .ios-fs-actions {
+      margin-top: 10px;
+      display: flex;
+      justify-content: flex-end;
+    }
   </style>
 </head>
 <body>
@@ -491,6 +621,7 @@
     <header class="mobile-topbar">
       <span class="mobile-title">《홍연의 성흔: 에스텔리아 연대기》</span>
       <div class="mobile-top-actions">
+        <button id="btn-screen-mode" class="mini-pill-btn" type="button">화면: 채움</button>
         <button id="btn-pad-toggle" class="mini-pill-btn" type="button">패드 OFF</button>
         <button id="btn-fullscreen" class="mini-pill-btn" type="button">전체화면</button>
       </div>
@@ -534,9 +665,27 @@
         <span class="legend-item"><kbd>X</kbd>/<kbd>Esc</kbd>/<kbd>우클릭</kbd> 취소·메뉴</span>
       </div>
       <div class="legend-right">
+        <button id="btn-legend-screen" class="mini-pill-btn" type="button">화면: 16:9</button>
         <span><strong>터치 지원:</strong> <button id="btn-legend-pad" class="mini-pill-btn" type="button">가상패드 켜기</button></span>
       </div>
     </footer>
+
+    <div id="ios-fs-modal" class="ios-fs-modal" role="dialog" aria-modal="true" aria-labelledby="ios-fs-title" hidden>
+      <div class="ios-fs-card">
+        <h2 id="ios-fs-title">아이폰 사파리 상단 바 숨기기 · 완전 전체화면</h2>
+        <div class="ios-fs-step">
+          <strong>1. 사파리에서 즉시 넓히기 (2초)</strong><br />
+          상단 주소창 왼쪽 <strong>[☰] 버튼 → [도구 모음 가리기]</strong>를 누르면 주소창·탭바가 접혀 화면이 크게 넓어집니다.
+        </div>
+        <div class="ios-fs-step">
+          <strong>2. 앱처럼 100% 전체화면 실행 (권장)</strong><br />
+          우측 상단 <strong>[공유 ↑] → [홈 화면에 추가]</strong> 후 홈 화면 아이콘으로 실행하면 브라우저 바가 완전히 사라집니다.
+        </div>
+        <div class="ios-fs-actions">
+          <button id="btn-ios-fs-close" class="mini-pill-btn" type="button">확인</button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <script src="./dist/assets.bundle.js"></script>

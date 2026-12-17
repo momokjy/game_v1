@@ -11,16 +11,51 @@ const SCENE_HINTS = Object.freeze({
   [SCENES.ENDING]: ['결정', '확인'],
 });
 
+const SCREEN_MODE_ORDER = ['wide', 'zoom', 'fit'];
+const SCREEN_MODE_LABELS = Object.freeze({
+  wide: '화면: 채움',
+  zoom: '화면: 확대',
+  fit: '화면: 16:9',
+});
+const STORAGE_KEY_SCREEN_MODE = 'estellia_screen_mode';
+
 export class MobileOverlayController {
-  constructor(input) {
+  constructor(input, options = {}) {
     this.input = input;
+    this.onSyncViewport = typeof options.onSyncViewport === 'function' ? options.onSyncViewport : null;
     this.attached = false;
     this.stickTouchId = null;
     this.stickMouseDown = false;
     this.sprintOn = false;
+    this.screenMode = 'fit';
     this._lastTouchMs = 0;
     this._cleanups = [];
+    this._resizeTimers = [];
     this.els = {};
+  }
+
+  _detectInitialScreenMode() {
+    if (typeof window === 'undefined') return 'fit';
+    try {
+      const saved = window.localStorage?.getItem(STORAGE_KEY_SCREEN_MODE);
+      if (saved === 'wide' || saved === 'zoom' || saved === 'fit') {
+        return saved;
+      }
+    } catch {
+      // Ignore storage access errors in private browsing
+    }
+    const isCoarse = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+    const isCompact = (window.innerWidth || 1280) <= 960 || (window.innerHeight || 720) <= 560;
+    return isCoarse || isCompact ? 'wide' : 'fit';
+  }
+
+  _isStandaloneApp() {
+    if (typeof window === 'undefined') return false;
+    return Boolean(
+      window.navigator?.standalone ||
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.matchMedia?.('(display-mode: fullscreen)')?.matches
+    );
   }
 
   attach() {
@@ -34,6 +69,7 @@ export class MobileOverlayController {
     this.attached = true;
     this.els = {
       shell: document.getElementById('app-shell') || document.body,
+      canvas: document.getElementById('game-canvas'),
       stick,
       knob,
       arrows: Array.from(stick.querySelectorAll('[data-dir]')),
@@ -45,8 +81,14 @@ export class MobileOverlayController {
       btnMap: document.getElementById('btn-map'),
       btnPadToggle: document.getElementById('btn-pad-toggle'),
       btnLegendPad: document.getElementById('btn-legend-pad'),
+      btnScreenMode: document.getElementById('btn-screen-mode'),
+      btnLegendScreen: document.getElementById('btn-legend-screen'),
       btnFullscreen: document.getElementById('btn-fullscreen'),
+      iosModal: document.getElementById('ios-fs-modal'),
+      iosModalClose: document.getElementById('btn-ios-fs-close'),
     };
+
+    this.screenMode = this._detectInitialScreenMode();
 
     const on = (el, evt, fn, opts) => {
       if (!el) return;
@@ -180,26 +222,149 @@ export class MobileOverlayController {
         body.classList.add('pad-visible');
       }
       this._syncPadToggleLabel();
+      this._scheduleViewportSync();
     };
 
     on(this.els.btnPadToggle, 'click', togglePad);
     on(this.els.btnLegendPad, 'click', togglePad);
 
-    on(this.els.btnFullscreen, 'click', async () => {
-      try {
-        if (!document.fullscreenElement) {
-          const root = document.documentElement;
+    const cycleScreenMode = (e) => {
+      e?.preventDefault?.();
+      const idx = SCREEN_MODE_ORDER.indexOf(this.screenMode);
+      const nextMode = SCREEN_MODE_ORDER[(idx + 1) % SCREEN_MODE_ORDER.length];
+      this.setScreenMode(nextMode);
+    };
+
+    on(this.els.btnScreenMode, 'click', cycleScreenMode);
+    on(this.els.btnLegendScreen, 'click', cycleScreenMode);
+
+    const closeIosModal = (e) => {
+      e?.preventDefault?.();
+      if (this.els.iosModal) {
+        this.els.iosModal.hidden = true;
+      }
+    };
+    on(this.els.iosModalClose, 'click', closeIosModal);
+    on(this.els.iosModal, 'click', (e) => {
+      if (e.target === this.els.iosModal) closeIosModal(e);
+    });
+
+    on(this.els.btnFullscreen, 'click', async (e) => {
+      e?.preventDefault?.();
+      const doc = document;
+      const root = doc.documentElement;
+      const activeFs = doc.fullscreenElement || doc.webkitFullscreenElement;
+      if (activeFs) {
+        try {
+          if (doc.exitFullscreen) await doc.exitFullscreen();
+          else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+        } catch {
+          // Ignore exit errors
+        }
+        this._scheduleViewportSync();
+        return;
+      }
+
+      const canNativeFs = Boolean(
+        (doc.fullscreenEnabled || doc.webkitFullscreenEnabled) &&
+        (typeof root.requestFullscreen === 'function' || typeof root.webkitRequestFullscreen === 'function')
+      );
+
+      if (canNativeFs) {
+        try {
           if (root.requestFullscreen) await root.requestFullscreen();
           else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
-        } else if (document.exitFullscreen) {
-          await document.exitFullscreen();
+          window.screen?.orientation?.lock?.('landscape')?.catch?.(() => {});
+          this._scheduleViewportSync();
+          return;
+        } catch {
+          // Fall through to iOS Safari guide modal
         }
-      } catch {
-        // Ignore fullscreen API restrictions on iOS Safari
+      }
+
+      // iPhone Safari disables Fullscreen API in browser tabs -> show 2-second guide
+      if (this.els.iosModal) {
+        this.els.iosModal.hidden = false;
       }
     });
 
+    if (typeof window !== 'undefined') {
+      const handleResize = () => this._scheduleViewportSync();
+      on(window, 'resize', handleResize);
+      on(window, 'orientationchange', handleResize);
+      on(document, 'fullscreenchange', handleResize);
+      on(document, 'webkitfullscreenchange', handleResize);
+      if (window.visualViewport) {
+        on(window.visualViewport, 'resize', handleResize);
+      }
+    }
+
+    this._applyViewportLayout();
     this._syncPadToggleLabel();
+  }
+
+  setScreenMode(mode) {
+    const valid = mode === 'wide' || mode === 'zoom' || mode === 'fit' ? mode : 'wide';
+    this.screenMode = valid;
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage?.setItem(STORAGE_KEY_SCREEN_MODE, valid);
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+    this._applyViewportLayout();
+    this._scheduleViewportSync();
+  }
+
+  _scheduleViewportSync() {
+    this._applyViewportLayout();
+    if (typeof setTimeout !== 'function') return;
+    while (this._resizeTimers.length > 0) {
+      clearTimeout(this._resizeTimers.pop());
+    }
+    for (const delay of [80, 260]) {
+      this._resizeTimers.push(
+        setTimeout(() => {
+          if (this.attached) this._applyViewportLayout();
+        }, delay)
+      );
+    }
+  }
+
+  _applyViewportLayout() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const vw = Math.max(240, Math.round(window.visualViewport?.width || window.innerWidth || 1280));
+    const vh = Math.max(180, Math.round(window.visualViewport?.height || window.innerHeight || 720));
+    const rootStyle = document.documentElement?.style;
+    if (rootStyle) {
+      rootStyle.setProperty('--app-w', `${vw}px`);
+      rootStyle.setProperty('--app-h', `${vh}px`);
+    }
+
+    const body = document.body;
+    if (body) {
+      body.classList.toggle('screen-wide', this.screenMode === 'wide');
+      body.classList.toggle('screen-zoom', this.screenMode === 'zoom');
+      body.classList.toggle('screen-fit', this.screenMode === 'fit');
+      body.classList.toggle('is-standalone', this._isStandaloneApp());
+    }
+
+    const label = SCREEN_MODE_LABELS[this.screenMode] || SCREEN_MODE_LABELS.wide;
+    if (this.els.btnScreenMode) this.els.btnScreenMode.textContent = label;
+    if (this.els.btnLegendScreen) this.els.btnLegendScreen.textContent = label;
+
+    if (this.els.btnFullscreen) {
+      const inFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      this.els.btnFullscreen.textContent = inFs ? '창모드' : '전체화면';
+      this.els.btnFullscreen.style.display = this._isStandaloneApp() ? 'none' : '';
+    }
+
+    const canvas = this.els.canvas || document.getElementById('game-canvas');
+    const rect = canvas?.getBoundingClientRect?.();
+    const cssW = rect && rect.width > 0 ? rect.width : vw;
+    const cssH = rect && rect.height > 0 ? rect.height : vh;
+    this.onSyncViewport?.(this.screenMode, cssW, cssH);
   }
 
   _syncPadToggleLabel() {
@@ -238,6 +403,9 @@ export class MobileOverlayController {
   }
 
   detach() {
+    while (this._resizeTimers.length > 0) {
+      clearTimeout(this._resizeTimers.pop());
+    }
     while (this._cleanups.length > 0) {
       const fn = this._cleanups.pop();
       fn();
