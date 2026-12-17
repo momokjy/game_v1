@@ -230,7 +230,7 @@ function createHeroInstance(def, level = 1) {
     mp: maxMp,
     maxMp,
     cp: def.startCp ?? 25,
-    maxCp: 100,
+    maxCp: 200,
     atk,
     def: defStat,
     mag,
@@ -1041,6 +1041,7 @@ const HERO_DEFS = Object.freeze({
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_gale_slash' },
       { unlockLevel: 1, skillId: 'sk_guard_shout' },
+      { unlockLevel: 2, skillId: 'sk_whirlwind_slash' },
       { unlockLevel: 3, skillId: 'sk_flame_edge' },
       { unlockLevel: 5, skillId: 'sk_crimson_cleave' },
       { unlockLevel: 7, skillId: 'sk_lion_heart' },
@@ -1949,6 +1950,8 @@ const MAPS = Object.freeze({
         x: 12,
         y: 6,
         dir: 'down',
+        wanderRadius: 0,
+        idleLook: true,
         isGuild: true,
         dialogueId: 'dlg_npc_guild',
       },
@@ -1959,6 +1962,8 @@ const MAPS = Object.freeze({
         x: 5,
         y: 5,
         dir: 'down',
+        wanderRadius: 0,
+        idleLook: true,
         shopType: 'weapon',
         dialogueId: 'dlg_npc_blacksmith',
       },
@@ -1969,6 +1974,8 @@ const MAPS = Object.freeze({
         x: 22,
         y: 5,
         dir: 'down',
+        wanderRadius: 0,
+        idleLook: true,
         shopType: 'item',
         dialogueId: 'dlg_npc_merchant',
       },
@@ -1979,6 +1986,8 @@ const MAPS = Object.freeze({
         x: 15,
         y: 15,
         dir: 'up',
+        wanderRadius: 0,
+        idleLook: true,
         dialogueId: 'dlg_npc_priest',
       },
       {
@@ -1988,6 +1997,7 @@ const MAPS = Object.freeze({
         x: 10,
         y: 10,
         dir: 'right',
+        wanderRadius: 1.25,
         dialogueId: 'dlg_npc_elder',
       },
       {
@@ -1997,6 +2007,7 @@ const MAPS = Object.freeze({
         x: 16,
         y: 11,
         dir: 'left',
+        wanderRadius: 1.25,
         dialogueId: 'dlg_npc_lina',
       },
       {
@@ -2006,6 +2017,8 @@ const MAPS = Object.freeze({
         x: 24,
         y: 9,
         dir: 'left',
+        wanderRadius: 0,
+        idleLook: true,
         dialogueId: 'dlg_npc_guard',
       },
       {
@@ -2015,6 +2028,7 @@ const MAPS = Object.freeze({
         x: 8,
         y: 13,
         dir: 'up',
+        wanderRadius: 1.25,
         dialogueId: 'dlg_npc_bard',
       },
       {
@@ -2277,6 +2291,33 @@ const MAPS = Object.freeze({
           { x: 18, y: 12, ground: 'wood_bridge', decor: 'vine_bridge' },
         ],
       },
+      {
+        id: 'sw_spirit_dawn',
+        name: '새벽의 정령석',
+        x: 14,
+        y: 14,
+        puzzleGroup: 'woods_spirit_trio',
+        puzzleOrder: 1,
+        tone: 'dawn',
+      },
+      {
+        id: 'sw_spirit_noon',
+        name: '한낮의 정령석',
+        x: 18,
+        y: 14,
+        puzzleGroup: 'woods_spirit_trio',
+        puzzleOrder: 2,
+        tone: 'noon',
+      },
+      {
+        id: 'sw_spirit_dusk',
+        name: '황혼의 정령석',
+        x: 18,
+        y: 16,
+        puzzleGroup: 'woods_spirit_trio',
+        puzzleOrder: 3,
+        tone: 'dusk',
+      },
     ],
     nodes: [
       {
@@ -2289,6 +2330,14 @@ const MAPS = Object.freeze({
         qty: 1,
         questId: 'q_lost_lockbox',
         dialogueId: 'dlg_lockbox_found',
+      },
+      {
+        id: 'node_woods_stele',
+        kind: 'tablet',
+        name: '정령의 삼중주 비석',
+        x: 14,
+        y: 16,
+        dialogueId: 'dlg_woods_stele_hint',
       },
     ],
     symbols: [
@@ -2426,6 +2475,42 @@ const MAPS = Object.freeze({
           { x: 17, y: 4, ground: 'carpet_red', decor: 'gate_open' },
         ],
       },
+      {
+        id: 'sw_res_1',
+        name: '제1 공명석 (서)',
+        x: 15,
+        y: 13,
+        puzzleGroup: 'ruins_resonance',
+        puzzleIndex: 0,
+        defaultOn: true,
+      },
+      {
+        id: 'sw_res_2',
+        name: '제2 공명석 (중서)',
+        x: 16,
+        y: 13,
+        puzzleGroup: 'ruins_resonance',
+        puzzleIndex: 1,
+        defaultOn: true,
+      },
+      {
+        id: 'sw_res_3',
+        name: '제3 공명석 (중동)',
+        x: 18,
+        y: 13,
+        puzzleGroup: 'ruins_resonance',
+        puzzleIndex: 2,
+        defaultOn: false,
+      },
+      {
+        id: 'sw_res_4',
+        name: '제4 공명석 (동)',
+        x: 19,
+        y: 13,
+        puzzleGroup: 'ruins_resonance',
+        puzzleIndex: 3,
+        defaultOn: false,
+      },
     ],
     nodes: [
       {
@@ -2454,6 +2539,14 @@ const MAPS = Object.freeze({
         y: 14,
         questId: 'q_ancient_tablets',
         dialogueId: 'dlg_tablet_3',
+      },
+      {
+        id: 'node_ruins_plaque',
+        kind: 'tablet',
+        name: '사방 공명의 석판',
+        x: 15,
+        y: 15,
+        dialogueId: 'dlg_ruins_plaque_hint',
       },
     ],
     symbols: [
@@ -6300,6 +6393,21 @@ const {
 } = __require('src/gfx/tileGenerator.mjs');
 const { ParticleSystem } = __require('src/gfx/particles.mjs');
 
+const HD_SCALE = 2;
+const snapHd = (v) => Math.round(safeNum(v, 0) * HD_SCALE) / HD_SCALE;
+
+const FLYING_SPRITES = new Set([
+  'cult_mage',
+  'stone_gargoyle',
+  'abyssal_crystal',
+  'boss_valen_p2',
+]);
+
+const SLIME_SPRITES = new Set([
+  'slime_azure',
+  'slime_king',
+]);
+
 const STATUS_BADGE_COLORS = Object.freeze({
   poison: '#a84ce6',
   burn: '#ff5d2e',
@@ -6456,7 +6564,8 @@ class Renderer {
         ? this.displayCanvas.getContext('2d')
         : null;
 
-    this.virtualSurface = createSurface(VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+    this.hdScale = HD_SCALE;
+    this.virtualSurface = createSurface(VIRTUAL_WIDTH * HD_SCALE, VIRTUAL_HEIGHT * HD_SCALE);
     this.virtualCtx =
       this.virtualSurface && typeof this.virtualSurface.getContext === 'function'
         ? this.virtualSurface.getContext('2d')
@@ -6516,10 +6625,10 @@ class Renderer {
     } else if (
       !this.fieldSurface ||
       this.fieldSurface === this.virtualSurface ||
-      this.fieldSurface.width !== fvw ||
-      this.fieldSurface.height !== fvh
+      this.fieldSurface.width !== fvw * HD_SCALE ||
+      this.fieldSurface.height !== fvh * HD_SCALE
     ) {
-      this.fieldSurface = createSurface(fvw, fvh);
+      this.fieldSurface = createSurface(fvw * HD_SCALE, fvh * HD_SCALE);
       this.fieldCtx =
         this.fieldSurface && typeof this.fieldSurface.getContext === 'function'
           ? this.fieldSurface.getContext('2d')
@@ -6614,11 +6723,17 @@ class Renderer {
     return getTileSurface(tileId ?? 0, animFrame, variant);
   }
 
+  _getAssetScale() {
+    const store = this._getAssetStore();
+    return Math.max(1, safeInt(store?.hdScale, 1));
+  }
+
   _resolveDecorDrawable(decorId, animFrame) {
     const isAnim = ANIMATED_DECOR_SET.has(decorId);
     const f = isAnim ? (((Math.floor(animFrame) || 0) % 3) + 3) % 3 : 0;
     const fallback = getOverheadSurface(decorId, animFrame);
     const store = this._getAssetStore();
+    const assetScale = this._getAssetScale();
     const uri = isAnim
       ? (store?.decors?.[`${decorId}_${f}`] || store?.decors?.[decorId])
       : store?.decors?.[decorId];
@@ -6626,8 +6741,8 @@ class Renderer {
     if (baked) {
       return {
         drawSrc: baked,
-        width: safeInt(baked.naturalWidth, fallback.width),
-        height: safeInt(baked.naturalHeight, fallback.height),
+        width: Math.max(1, Math.round(safeNum(baked.naturalWidth, fallback.width * assetScale) / assetScale)),
+        height: Math.max(1, Math.round(safeNum(baked.naturalHeight, fallback.height * assetScale) / assetScale)),
       };
     }
     return {
@@ -6645,6 +6760,7 @@ class Renderer {
     const fallback = frameArr[fIdx];
 
     const store = this._getAssetStore();
+    const assetScale = this._getAssetScale();
     const entry = store?.sprites?.[resolvedId];
     const dirArr = entry?.frames?.[dir] || entry?.frames?.down;
     const uri = Array.isArray(dirArr) && dirArr.length > 0 ? dirArr[fIdx % dirArr.length] : null;
@@ -6653,8 +6769,8 @@ class Renderer {
       return {
         sheet,
         drawSrc: baked,
-        width: safeInt(baked.naturalWidth, entry?.width ?? fallback.width),
-        height: safeInt(baked.naturalHeight, entry?.height ?? fallback.height),
+        width: Math.max(1, Math.round(safeNum(baked.naturalWidth, (entry?.width ?? fallback.width) * assetScale) / assetScale)),
+        height: Math.max(1, Math.round(safeNum(baked.naturalHeight, (entry?.height ?? fallback.height) * assetScale) / assetScale)),
       };
     }
     return {
@@ -6671,6 +6787,7 @@ class Renderer {
     const fallback = sheet.battle[poseKey] || sheet.battle.idle;
 
     const store = this._getAssetStore();
+    const assetScale = this._getAssetScale();
     const entry = store?.sprites?.[resolvedId];
     const uri = entry?.battle?.[poseKey] || entry?.battle?.idle;
     const baked = this._resolveBakedImage(`sprite:${resolvedId}:battle:${poseKey}`, uri);
@@ -6678,8 +6795,8 @@ class Renderer {
       return {
         sheet,
         drawSrc: baked,
-        width: safeInt(baked.naturalWidth, entry?.width ?? fallback.width),
-        height: safeInt(baked.naturalHeight, entry?.height ?? fallback.height),
+        width: Math.max(1, Math.round(safeNum(baked.naturalWidth, (entry?.width ?? fallback.width) * assetScale) / assetScale)),
+        height: Math.max(1, Math.round(safeNum(baked.naturalHeight, (entry?.height ?? fallback.height) * assetScale) / assetScale)),
       };
     }
     return {
@@ -6696,7 +6813,7 @@ class Renderer {
         this.virtualCtx.imageSmoothingEnabled = false;
       }
       if (typeof this.virtualCtx.clearRect === 'function') {
-        this.virtualCtx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+        this.virtualCtx.clearRect(0, 0, VIRTUAL_WIDTH * HD_SCALE, VIRTUAL_HEIGHT * HD_SCALE);
       }
     }
     if (this.fieldCtx && this.fieldCtx !== this.virtualCtx) {
@@ -6704,7 +6821,7 @@ class Renderer {
         this.fieldCtx.imageSmoothingEnabled = false;
       }
       if (typeof this.fieldCtx.clearRect === 'function') {
-        this.fieldCtx.clearRect(0, 0, this.fieldViewWidth, this.fieldViewHeight);
+        this.fieldCtx.clearRect(0, 0, this.fieldViewWidth * HD_SCALE, this.fieldViewHeight * HD_SCALE);
       }
     }
     if (this.displayCtx) {
@@ -6740,9 +6857,9 @@ class Renderer {
     }
 
     const shake = this.particles.getShakeOffset();
-    camX = Math.max(0, Math.min(worldW - vw, Math.round(camX))) + shake.x;
-    camY = Math.max(0, Math.min(worldH - vh, Math.round(camY))) + shake.y;
-    return { camX: safeInt(camX, 0), camY: safeInt(camY, 0) };
+    camX = Math.max(0, Math.min(worldW - vw, snapHd(camX))) + shake.x;
+    camY = Math.max(0, Math.min(worldH - vh, snapHd(camY))) + shake.y;
+    return { camX: snapHd(camX), camY: snapHd(camY) };
   }
 
   _drawRadialLight(ctx, cx, cy, radius, colorCore, colorMid) {
@@ -6818,16 +6935,33 @@ class Renderer {
   _drawTileTransitions(ctx, cell, north, south, west, east, sx, sy) {
     const g = cell.ground;
 
-    // 1. Water shorelines (carved canal coping for stone/cobble, riverbank lip for grass/dirt)
+    // 1. Water shorelines (LoH4 2.5D recessed stone canal masonry wall & riverbank lip)
     if (g === 'water') {
       if (!BRIDGE_OR_WATER.has(north.ground)) {
         const isStone = STONE_BANK_GROUNDS.has(north.ground);
-        ctx.fillStyle = isStone ? PALETTE.stone[1] : PALETTE.dirt[2];
-        ctx.fillRect(sx, sy, TILE_SIZE, 3);
-        ctx.fillStyle = isStone ? PALETTE.stone[0] : PALETTE.grass[2];
-        ctx.fillRect(sx, sy, TILE_SIZE, 1);
-        ctx.fillStyle = 'rgba(8, 18, 42, 0.42)';
-        ctx.fillRect(sx, sy + 3, TILE_SIZE, 3);
+        if (isStone) {
+          // Deep 3D stone canal retaining wall (coping + masonry face + water cast shadow)
+          ctx.fillStyle = PALETTE.stone[0];
+          ctx.fillRect(sx, sy, TILE_SIZE, 1.5);
+          ctx.fillStyle = PALETTE.stone[2];
+          ctx.fillRect(sx, sy + 1.5, TILE_SIZE, 4.5);
+          ctx.fillStyle = PALETTE.stone[4];
+          ctx.fillRect(sx, sy + 6, TILE_SIZE, 1);
+          ctx.fillStyle = PALETTE.stone[3];
+          ctx.fillRect(sx + 8, sy + 1.5, 1, 4.5);
+          ctx.fillRect(sx + 22, sy + 1.5, 1, 4.5);
+          ctx.fillStyle = 'rgba(6, 16, 40, 0.46)';
+          ctx.fillRect(sx, sy + 7, TILE_SIZE, 3.5);
+        } else {
+          ctx.fillStyle = PALETTE.grass[2];
+          ctx.fillRect(sx, sy, TILE_SIZE, 1.5);
+          ctx.fillStyle = PALETTE.dirt[2];
+          ctx.fillRect(sx, sy + 1.5, TILE_SIZE, 3);
+          ctx.fillStyle = PALETTE.dirt[4];
+          ctx.fillRect(sx, sy + 4.5, TILE_SIZE, 1);
+          ctx.fillStyle = 'rgba(8, 18, 42, 0.38)';
+          ctx.fillRect(sx, sy + 5.5, TILE_SIZE, 3);
+        }
       }
       if (!BRIDGE_OR_WATER.has(south.ground)) {
         const isStone = STONE_BANK_GROUNDS.has(south.ground);
@@ -6965,11 +7099,15 @@ class Renderer {
       worldEngine?.map ||
       null;
 
+    if (typeof ctx.save === 'function') ctx.save();
+    if (typeof ctx.scale === 'function') ctx.scale(HD_SCALE, HD_SCALE);
+
     if (!map) {
       ctx.fillStyle = PALETTE.navy[4];
       ctx.fillRect(0, 0, viewW, viewH);
       this.particles.render(ctx, 0, 0);
       this.particles.renderScreenOverlays(ctx);
+      if (typeof ctx.restore === 'function') ctx.restore();
       return;
     }
 
@@ -7025,10 +7163,10 @@ class Renderer {
 
         const variant = ((tx * 7 + ty * 13) & 3);
         const tileDrawable = this._resolveGroundDrawable(cell.ground, animFrame, variant);
-        const sx = safeInt(tx * TILE_SIZE - camX, 0);
-        const sy = safeInt(ty * TILE_SIZE - camY, 0);
+        const sx = snapHd(tx * TILE_SIZE - camX);
+        const sy = snapHd(ty * TILE_SIZE - camY);
         if (tileDrawable && typeof ctx.drawImage === 'function') {
-          ctx.drawImage(tileDrawable, sx, sy);
+          ctx.drawImage(tileDrawable, sx, sy, TILE_SIZE, TILE_SIZE);
         }
 
         // Auto edge transitions & water canal/riverbank coping
@@ -7069,9 +7207,9 @@ class Renderer {
           } else if (PROP_BASE_DECOR.has(decorId)) {
             const dec = this._resolveDecorDrawable(decorId, animFrame);
             if (dec.drawSrc && typeof ctx.drawImage === 'function') {
-              const dx = safeInt(tx * TILE_SIZE + Math.floor((TILE_SIZE - dec.width) * 0.5) - camX, 0);
-              const dy = safeInt((ty + 1) * TILE_SIZE - dec.height - camY, 0);
-              ctx.drawImage(dec.drawSrc, dx, dy);
+              const dx = snapHd(tx * TILE_SIZE + (TILE_SIZE - dec.width) * 0.5 - camX);
+              const dy = snapHd((ty + 1) * TILE_SIZE - dec.height - camY);
+              ctx.drawImage(dec.drawSrc, dx, dy, dec.width, dec.height);
             }
             if (decorId === 'torch_wall') {
               torchPositions.push({ x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE + 10 });
@@ -7176,7 +7314,26 @@ class Renderer {
       const y = safeNum(sw.py, safeNum(sw.y, safeNum(sw.ty, 0)) * TILE_SIZE);
       const isOn = Boolean(sw.active || sw.on || switches[sw.id]);
       const sp = this._resolveSpriteFieldDrawable(isOn ? 'switch_on' : 'switch_off', 'down', 0);
-      ySortList.push({ kind: 'prop', drawSrc: sp.drawSrc, width: sp.width, height: sp.height, x, y, sortY: y + TILE_SIZE });
+      let orbTint = null;
+      if (sw.puzzleGroup === 'ruins_resonance') {
+        orbTint = isOn ? 'rgba(255, 68, 96, 0.72)' : 'rgba(72, 180, 255, 0.62)';
+      } else if (sw.puzzleGroup === 'woods_spirit_trio' && isOn) {
+        orbTint = sw.tone === 'dawn'
+          ? 'rgba(110, 232, 255, 0.72)'
+          : sw.tone === 'noon'
+            ? 'rgba(255, 220, 96, 0.76)'
+            : 'rgba(216, 128, 255, 0.72)';
+      }
+      ySortList.push({
+        kind: 'prop',
+        drawSrc: sp.drawSrc,
+        width: sp.width,
+        height: sp.height,
+        x,
+        y,
+        sortY: y + TILE_SIZE,
+        orbTint,
+      });
     }
 
     const NODE_SPRITE_ALIASES = {
@@ -7196,30 +7353,45 @@ class Renderer {
       ySortList.push({ kind: 'prop', drawSrc: sp.drawSrc, width: sp.width, height: sp.height, x, y, sortY: y + TILE_SIZE });
     }
 
-    const npcs = map.npcs || worldEngine?.npcs || [];
+    const liveNpcs =
+      typeof worldEngine?.getActiveNpcs === 'function'
+        ? worldEngine.getActiveNpcs(gameState)
+        : null;
+    const npcs = liveNpcs || map.npcs || worldEngine?.npcs || [];
     for (const npc of npcs) {
       if (!npc || npc.visible === false) continue;
       if (npc.requireFlag && !flags[npc.requireFlag]) continue;
       if (npc.hideFlag && flags[npc.hideFlag]) continue;
-      if (typeof worldEngine?.isEntityVisible === 'function' && !worldEngine.isEntityVisible(npc, gameState)) {
+      if (!liveNpcs && typeof worldEngine?.isEntityVisible === 'function' && !worldEngine.isEntityVisible(npc, gameState)) {
         continue;
       }
       const x = safeNum(npc.px, safeNum(npc.x, safeNum(npc.tx, 0)) * TILE_SIZE);
       const y = safeNum(npc.py, safeNum(npc.y, safeNum(npc.ty, 0)) * TILE_SIZE);
       const dir = npc.dir || 'down';
-      const sp = this._resolveSpriteFieldDrawable(npc.spriteId || npc.id, dir, safeInt(npc.animFrame, 1));
+      const spId = npc.spriteId || npc.id;
+      const frame = npc.moving ? safeInt(npc.animFrame, 1) : 1;
+      const breathBob = !npc.moving && !String(spId).includes('statue')
+        ? (Math.sin(safeTime * 2.8 + (x + y) * 0.05) > 0.65 ? -0.5 : 0)
+        : 0;
+      const sp = this._resolveSpriteFieldDrawable(spId, dir, frame);
       ySortList.push({
         kind: 'actor',
         id: npc.id,
+        spriteId: spId,
         drawSrc: sp.drawSrc,
         width: sp.width,
         height: sp.height,
         x,
         y,
+        bobY: breathBob,
         sortY: y + TILE_SIZE,
         emote: npc.emote || null,
       });
     }
+
+    const leaderX = safeNum(gameState?.world?.x, 0);
+    const leaderY = safeNum(gameState?.world?.y, 0);
+    const graceActive = safeNum(worldEngine?.postBattleGraceTimer, 0) > 0;
 
     const liveSymbols =
       typeof worldEngine?.getActiveSymbols === 'function'
@@ -7238,18 +7410,59 @@ class Renderer {
         ? safeNum(sym.y, 0)
         : safeNum(sym.py, safeNum(sym.y, safeNum(sym.ty, 0)) * TILE_SIZE);
       const dir = sym.dir || 'down';
-      const stepIdx = [0, 1, 2, 1][Math.floor(safeTime * 4) % 4];
+      const animRate = sym.chasing ? 7.5 : (safeNum(sym.pauseTimer, 0) > 0 ? 2.0 : 4.5);
+      const stepIdx = [0, 1, 2, 1][Math.floor(safeTime * animRate) % 4];
       const symSpriteId = sym.spriteId || sym.enemySpriteId || sym.enemyId || 'slime_azure';
       const sp = this._resolveSpriteFieldDrawable(symSpriteId, dir, stepIdx);
       const emote = sym.emote || (sym.alertState === 'chase' || sym.alert || sym.chasing ? '!' : null);
+
+      // Draw subtle 154-degree forward stealth vision cone when patrolling near player
+      const distToLeader = Math.hypot(x - leaderX, y - leaderY);
+      if (!sym.chasing && !graceActive && distToLeader < TILE_SIZE * 7.5 && typeof ctx.arc === 'function') {
+        const cx = snapHd(x + TILE_SIZE * 0.5 - camX);
+        const cy = snapHd(y + TILE_SIZE * 0.65 - camY);
+        const sightR = (safeNum(sym.sightRange, 4) * TILE_SIZE) * 0.80;
+        const baseAng = dir === 'right' ? 0 : dir === 'down' ? Math.PI * 0.5 : dir === 'left' ? Math.PI : -Math.PI * 0.5;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, sightR, baseAng - 1.32, baseAng + 1.32);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255, 164, 72, 0.11)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 196, 108, 0.24)';
+        ctx.lineWidth = 0.75;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Species-specific organic micro-motion (flying sine float, slime squash/stretch, alert jump)
+      const phase = (x * 0.07 + y * 0.11);
+      let bobY = 0;
+      let squashX = 1;
+      let squashY = 1;
+      if (safeNum(sym.alertJump, 0) > 0) {
+        bobY -= Math.sin(Math.min(1, sym.alertJump / 0.32) * Math.PI) * 7;
+      } else if (FLYING_SPRITES.has(symSpriteId)) {
+        bobY = -3 + Math.sin(safeTime * 3.8 + phase) * 2.2;
+      } else if (SLIME_SPRITES.has(symSpriteId)) {
+        const jelly = Math.sin(safeTime * (sym.chasing ? 9.0 : 5.2) + phase) * 0.075;
+        squashX = 1 + jelly;
+        squashY = 1 - jelly;
+      }
+
       ySortList.push({
         kind: 'actor',
         id: sym.id,
+        spriteId: symSpriteId,
         drawSrc: sp.drawSrc,
         width: sp.width,
         height: sp.height,
         x,
         y,
+        bobY,
+        squashX,
+        squashY,
         sortY: y + TILE_SIZE,
         emote,
       });
@@ -7258,6 +7471,8 @@ class Renderer {
     const activeEmote = worldEngine?.activeEmote || gameState?.activeEmote || null;
     const isMoving = Boolean(worldEngine?.isMoving || worldEngine?.moving);
     const walkStep = isMoving ? [0, 1, 2, 1][Math.floor(safeTime * 8) % 4] : 1;
+    const heroAlpha = graceActive ? (0.62 + 0.32 * Math.sin(safeTime * 22)) : 1;
+    const idleHeroBob = !isMoving && Math.sin(safeTime * 3.2) > 0.65 ? -0.5 : 0;
 
     const followers = this._buildFollowers(worldEngine, gameState);
     for (const fol of followers) {
@@ -7275,6 +7490,8 @@ class Renderer {
         height: sp.height,
         x,
         y,
+        bobY: idleHeroBob,
+        alpha: heroAlpha,
         sortY: y + TILE_SIZE,
         emote,
       });
@@ -7282,8 +7499,6 @@ class Renderer {
 
     // Leader (Kaien)
     const leader = gameState?.party?.[0];
-    const leaderX = safeNum(gameState?.world?.x, 0);
-    const leaderY = safeNum(gameState?.world?.y, 0);
     const leaderDir = gameState?.world?.dir || 'down';
     const leaderFrame = safeInt(worldEngine?.walkFrame, walkStep);
     const leaderSp = this._resolveSpriteFieldDrawable(leader?.spriteId || leader?.id || 'kaien', leaderDir, leaderFrame);
@@ -7300,6 +7515,8 @@ class Renderer {
       height: leaderSp.height,
       x: leaderX,
       y: leaderY,
+      bobY: idleHeroBob,
+      alpha: heroAlpha,
       sortY: leaderY + TILE_SIZE,
       emote: leaderEmote,
     });
@@ -7308,22 +7525,43 @@ class Renderer {
     ySortList.sort((a, b) => a.sortY - b.sortY);
     for (const item of ySortList) {
       if (!item.drawSrc || typeof ctx.drawImage !== 'function') continue;
-      const drawX = safeInt(item.x + Math.floor((TILE_SIZE - item.width) * 0.5) - camX, 0);
-      const drawY = safeInt(item.y + TILE_SIZE - item.height - camY, 0);
-      ctx.drawImage(item.drawSrc, drawX, drawY);
+      const w = safeNum(item.width, TILE_SIZE) * safeNum(item.squashX, 1);
+      const h = safeNum(item.height, TILE_SIZE) * safeNum(item.squashY, 1);
+      const drawX = snapHd(item.x + (TILE_SIZE - w) * 0.5 - camX);
+      const drawY = snapHd(item.y + TILE_SIZE - h + safeNum(item.bobY, 0) - camY);
+      const useAlpha = item.alpha !== undefined && item.alpha < 0.999;
+      if (useAlpha && typeof ctx.save === 'function') {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.25, Math.min(1, item.alpha));
+      }
+      ctx.drawImage(item.drawSrc, drawX, drawY, w, h);
+      if (useAlpha && typeof ctx.restore === 'function') {
+        ctx.restore();
+      }
+
+      if (item.orbTint) {
+        this._drawRadialLight(
+          ctx,
+          drawX + w * 0.5,
+          drawY + h * 0.24,
+          18 + Math.sin(safeTime * 4.5 + item.x) * 2,
+          item.orbTint,
+          'rgba(255, 255, 255, 0.05)'
+        );
+      }
 
       if (item.emote) {
         const emoteSurf = getEmoteSurface(item.emote);
         if (emoteSurf) {
           const bob = Math.round(Math.sin(safeTime * 6) * 2);
-          const ex = safeInt(item.x + Math.floor((TILE_SIZE - emoteSurf.width) * 0.5) - camX, 0);
-          const ey = safeInt(drawY - emoteSurf.height + 2 + bob, 0);
-          ctx.drawImage(emoteSurf, ex, ey);
+          const ex = snapHd(item.x + (TILE_SIZE - emoteSurf.width) * 0.5 - camX);
+          const ey = snapHd(drawY - emoteSurf.height + 2 + bob);
+          ctx.drawImage(emoteSurf, ex, ey, emoteSurf.width, emoteSurf.height);
         }
       }
     }
 
-    // 4. Overhead Canopy / Roof Pass (with 1-tile outer margin for 56x48 canopies)
+    // 4. Overhead Canopy / Roof Pass (with canopy fade when party walks underneath & subtle wind sway)
     const overStartCol = Math.max(0, startCol - 1);
     const overEndCol = Math.min(mapCols - 1, endCol + 1);
     const overStartRow = Math.max(0, startRow - 1);
@@ -7341,12 +7579,32 @@ class Renderer {
       }
     }
 
+    const playerCenterPxX = leaderX + TILE_SIZE * 0.5;
+    const playerCenterPxY = leaderY + TILE_SIZE * 0.5;
     for (const ov of overheadDraws) {
       const dec = this._resolveDecorDrawable(ov.decorId, animFrame);
       if (!dec.drawSrc || typeof ctx.drawImage !== 'function') continue;
-      const dx = safeInt(ov.tx * TILE_SIZE + Math.floor((TILE_SIZE - dec.width) * 0.5) - camX, 0);
-      const dy = safeInt((ov.ty + 1) * TILE_SIZE - dec.height - camY, 0);
-      ctx.drawImage(dec.drawSrc, dx, dy);
+      const isCanopy = ov.decorId === 'tree_canopy' || ov.decorId === 'pine_canopy';
+      const sway = isCanopy ? Math.sin(safeTime * 1.6 + ov.tx * 0.8 + ov.ty * 0.5) * 0.75 : 0;
+      const worldBoxX = ov.tx * TILE_SIZE + (TILE_SIZE - dec.width) * 0.5;
+      const worldBoxY = (ov.ty + 1) * TILE_SIZE - dec.height;
+      const playerUnderThis =
+        isCanopy &&
+        playerCenterPxX >= worldBoxX + 4 &&
+        playerCenterPxX <= worldBoxX + dec.width - 4 &&
+        playerCenterPxY >= worldBoxY + 6 &&
+        playerCenterPxY <= worldBoxY + dec.height + 6;
+
+      const dx = snapHd(worldBoxX + sway - camX);
+      const dy = snapHd(worldBoxY - camY);
+      if (playerUnderThis && typeof ctx.save === 'function') {
+        ctx.save();
+        ctx.globalAlpha = 0.50;
+        ctx.drawImage(dec.drawSrc, dx, dy, dec.width, dec.height);
+        ctx.restore();
+      } else {
+        ctx.drawImage(dec.drawSrc, dx, dy, dec.width, dec.height);
+      }
 
       // Roof eave & ridge trim polish where roof borders non-roof
       if (ov.decorId.startsWith('roof_')) {
@@ -7446,6 +7704,7 @@ class Renderer {
     // 6. World Particles & Screen Overlays
     this.particles.render(ctx, camX, camY);
     this.particles.renderScreenOverlays(ctx);
+    if (typeof ctx.restore === 'function') ctx.restore();
   }
 
   // ---------- Battle Renderer (10x6 Pixel-Art Tactical Battlefield) ----------
@@ -7779,6 +8038,7 @@ class Renderer {
     const shake = this.particles.getShakeOffset();
 
     if (typeof ctx.save === 'function') ctx.save();
+    if (typeof ctx.scale === 'function') ctx.scale(HD_SCALE, HD_SCALE);
     if (typeof ctx.translate === 'function' && (shake.x !== 0 || shake.y !== 0)) {
       ctx.translate(shake.x, shake.y);
     }
@@ -7792,10 +8052,10 @@ class Renderer {
       units = [...(battleEngine.allies || []), ...(battleEngine.enemies || [])];
     }
 
-    // 1. Pixel-Art Battle Backdrop
+    // 1. Pixel-Art Battle Backdrop (1280x720 HD drawn across 640x360 logical = 1:1 physical pixels!)
     const bgSurf = this._getBattleBackdrop(theme);
     if (bgSurf && typeof ctx.drawImage === 'function') {
-      ctx.drawImage(bgSurf, 0, 0);
+      ctx.drawImage(bgSurf, 0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
     }
 
     // 2. 10x6 Tactical Grid & Highlights over the real terrain
@@ -7852,8 +8112,11 @@ class Renderer {
       const walkDir = facing === 'up' || facing === 'down' || facing === 'left' || facing === 'right'
         ? facing
         : (isEnemy ? 'left' : 'right');
-      const resolved = poseKey === 'walk'
-        ? this._resolveSpriteFieldDrawable(spriteId, walkDir, safeInt(unit.walkFrame, 1))
+      const useDirectionalFrame =
+        poseKey === 'walk' ||
+        (poseKey === 'idle' && visibleHp > 0 && (walkDir === 'up' || (!isEnemy && walkDir === 'down')));
+      const resolved = useDirectionalFrame
+        ? this._resolveSpriteFieldDrawable(spriteId, walkDir, poseKey === 'walk' ? safeInt(unit.walkFrame, 1) : 1)
         : this._resolveSpriteBattleDrawable(spriteId, poseKey);
 
       renderItems.push({
@@ -7862,12 +8125,13 @@ class Renderer {
         isEnemy,
         spriteId,
         poseKey,
+        useDirectionalFrame,
         visibleHp,
         sheet: resolved.sheet,
         drawSrc: resolved.drawSrc,
         width: resolved.width,
         height: resolved.height,
-        facing,
+        facing: walkDir,
         gx,
         gy,
         sortY: gy * BATTLE_CELL_H + (visibleHp <= 0 ? 5 : 20),
@@ -7883,14 +8147,55 @@ class Renderer {
 
       if (item.kind === 'obstacle') {
         if (item.drawSrc && typeof ctx.drawImage === 'function') {
-          const dx = safeInt(centerX - item.width * 0.5, 0);
-          const dy = safeInt(footY - item.height + 2, 0);
-          ctx.drawImage(item.drawSrc, dx, dy);
+          const dx = snapHd(centerX - item.width * 0.5);
+          const dy = snapHd(footY - item.height + 2);
+          ctx.drawImage(item.drawSrc, dx, dy, item.width, item.height);
         }
         continue;
       }
 
-      const { unit, isEnemy, spriteId, poseKey, visibleHp, sheet, drawSrc, width, height, facing } = item;
+      const { unit, isEnemy, spriteId, poseKey, useDirectionalFrame, visibleHp, sheet, drawSrc, width, height, facing } = item;
+
+      // Tactical 4-Way Facing Ring & Directional Arrowhead under alive units (makes front/side/back unmistakable!)
+      if (visibleHp > 0 && typeof ctx.beginPath === 'function' && typeof ctx.ellipse === 'function') {
+        const ringColor = isEnemy ? 'rgba(255, 84, 112, 0.72)' : 'rgba(110, 214, 255, 0.72)';
+        const backArcColor = isEnemy ? 'rgba(109, 255, 179, 0.65)' : 'rgba(255, 224, 120, 0.38)';
+        const fAng = facing === 'right' ? 0 : facing === 'down' ? Math.PI * 0.5 : facing === 'left' ? Math.PI : -Math.PI * 0.5;
+        ctx.save();
+        // Exposed back arc indicator on enemies so back-stab opportunities read instantly
+        if (isEnemy) {
+          ctx.beginPath();
+          ctx.ellipse(centerX, footY - 1.5, 14, 5.5, 0, fAng + Math.PI - 0.85, fAng + Math.PI + 0.85);
+          ctx.strokeStyle = backArcColor;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        // Front facing arc
+        ctx.beginPath();
+        ctx.ellipse(centerX, footY - 1.5, 14, 5.5, 0, fAng - 0.9, fAng + 0.9);
+        ctx.strokeStyle = ringColor;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Crisp directional chevron tip pointing in `facing`
+        const tipX = centerX + Math.cos(fAng) * 18;
+        const tipY = (footY - 1.5) + Math.sin(fAng) * 7.5;
+        const perpX = -Math.sin(fAng) * 3.2;
+        const perpY = Math.cos(fAng) * 2.2;
+        const baseX = centerX + Math.cos(fAng) * 13.5;
+        const baseY = (footY - 1.5) + Math.sin(fAng) * 5.2;
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(baseX + perpX, baseY + perpY);
+        ctx.lineTo(baseX - perpX, baseY - perpY);
+        ctx.closePath();
+        ctx.fillStyle = isEnemy ? '#ff8ca3' : '#ffe885';
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.outlineDark;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Render stepping path trail behind actively walking units
       if (poseKey === 'walk' && Array.isArray(unit.walkTrail) && unit.walkTrail.length > 0) {
@@ -7937,11 +8242,11 @@ class Renderer {
           if (typeof ctx.save === 'function') ctx.save();
           ctx.globalAlpha = Math.max(0.08, Math.min(0.65, safeNum(ghost.alpha, 0.35)));
           if (gFlip && typeof ctx.scale === 'function') {
-            ctx.translate(safeInt(gcx, 0), 0);
+            ctx.translate(snapHd(gcx), 0);
             ctx.scale(-1, 1);
-            ctx.drawImage(gRes.drawSrc, safeInt(-gRes.width * 0.5, 0), gdy);
+            ctx.drawImage(gRes.drawSrc, snapHd(-gRes.width * 0.5), gdy, gRes.width, gRes.height);
           } else {
-            ctx.drawImage(gRes.drawSrc, safeInt(gcx - gRes.width * 0.5, 0), gdy);
+            ctx.drawImage(gRes.drawSrc, snapHd(gcx - gRes.width * 0.5), gdy, gRes.width, gRes.height);
           }
           if (typeof ctx.restore === 'function') ctx.restore();
         }
@@ -7949,22 +8254,30 @@ class Renderer {
 
       const idHash = String(unit.id || spriteId).length * 1.37;
       let idleBob = 0;
+      let squashX = 1;
+      let squashY = 1;
       if (poseKey === 'idle' && visibleHp > 0) {
-        if (spriteId === 'abyssal_crystal' || spriteId === 'stone_gargoyle') {
-          idleBob = Math.round(Math.sin(safeTime * 4.2 + idHash) * 2.4);
+        if (FLYING_SPRITES.has(spriteId)) {
+          idleBob = Math.sin(safeTime * 4.0 + idHash) * 2.2;
+        } else if (SLIME_SPRITES.has(spriteId)) {
+          const jelly = Math.sin(safeTime * 5.2 + idHash) * 0.065;
+          squashX = 1 + jelly;
+          squashY = 1 - jelly;
         } else {
-          idleBob = Math.sin(safeTime * 4.0 + idHash) > 0.58 ? -1 : 0;
+          idleBob = Math.sin(safeTime * 3.8 + idHash) > 0.55 ? -0.75 : 0;
         }
       }
       const shakeJitter = unit.shakeTimer > 0 && unit.flashTimer > 0
         ? (Math.sin(safeTime * 95) >= 0 ? 1 : -1)
         : 0;
+      const drawW = width * squashX;
+      const drawH = height * squashY;
       const yOffset = safeNum(unit.animOffsetY, 0) + idleBob;
-      const drawX = safeInt(centerX - width * 0.5 + shakeJitter, 0);
-      const drawY = safeInt(footY - height + 4 + yOffset, 0);
+      const drawX = snapHd(centerX - drawW * 0.5 + shakeJitter);
+      const drawY = snapHd(footY - drawH + 4 + yOffset);
 
-      // Field walk frames already match left/right/up/down facing; battle poses mirror via battleFacing
-      const shouldFlip = poseKey !== 'walk' && (
+      // Field directional frames already match left/right/up/down facing; battle poses mirror via battleFacing
+      const shouldFlip = !useDirectionalFrame && (
         (facing === 'left' && sheet.battleFacing === 'right') ||
         (facing === 'right' && sheet.battleFacing === 'left')
       );
@@ -7972,12 +8285,12 @@ class Renderer {
       if (drawSrc && typeof ctx.drawImage === 'function') {
         if (shouldFlip && typeof ctx.save === 'function' && typeof ctx.scale === 'function') {
           ctx.save();
-          ctx.translate(safeInt(centerX + shakeJitter, 0), 0);
+          ctx.translate(snapHd(centerX + shakeJitter), 0);
           ctx.scale(-1, 1);
-          ctx.drawImage(drawSrc, safeInt(-width * 0.5, 0), drawY);
+          ctx.drawImage(drawSrc, snapHd(-drawW * 0.5), drawY, drawW, drawH);
           ctx.restore();
         } else {
-          ctx.drawImage(drawSrc, drawX, drawY);
+          ctx.drawImage(drawSrc, drawX, drawY, drawW, drawH);
         }
       }
 
@@ -8080,8 +8393,8 @@ class Renderer {
         src,
         0,
         0,
-        this.fieldViewWidth,
-        this.fieldViewHeight,
+        this.fieldViewWidth * HD_SCALE,
+        this.fieldViewHeight * HD_SCALE,
         0,
         0,
         this.displayWidth,
@@ -8097,8 +8410,8 @@ class Renderer {
       this.virtualSurface,
       0,
       0,
-      VIRTUAL_WIDTH,
-      VIRTUAL_HEIGHT,
+      VIRTUAL_WIDTH * HD_SCALE,
+      VIRTUAL_HEIGHT * HD_SCALE,
       this.uiOffsetX,
       0,
       DISPLAY_WIDTH,
@@ -8915,10 +9228,18 @@ const WALK_SPEED = 135;
 const SPRINT_SPEED = 210;
 const SYMBOL_PATROL_SPEED = 56;
 const SYMBOL_CHASE_SPEED = 94;
+const NPC_WANDER_SPEED = 26;
 const FOLLOWER_SPACING_PX = 14;
 const MAX_TRAIL_POINTS = 48;
 const PLAYER_HALF_W = 10;
 const PLAYER_HALF_H = 10;
+
+const IDLE_LOOK_CYCLES = Object.freeze({
+  down: ['down', 'left', 'down', 'right'],
+  up: ['up', 'left', 'up', 'right'],
+  left: ['left', 'up', 'left', 'down'],
+  right: ['right', 'up', 'right', 'down'],
+});
 
 function dirFromDelta(dx, dy, fallback = 'down') {
   if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) return fallback;
@@ -8935,11 +9256,18 @@ function clamp(v, min, max) {
 class WorldEngine {
   constructor() {
     this.symbolStates = new Map();
+    this.npcStates = new Map();
+    this._npcMapId = null;
+    this.postBattleGraceTimer = 0;
     this.isMoving = false;
     this._blockedPortalCooldown = 0;
     this._activeTriggerCooldown = 0;
     this._firedTriggers = new Set();
     this._stepAccum = 0;
+  }
+
+  grantPostBattleGrace(seconds = 2.0) {
+    this.postBattleGraceTimer = Math.max(this.postBattleGraceTimer, seconds);
   }
 
   getMapForState(state) {
@@ -8961,6 +9289,8 @@ class WorldEngine {
     this._firedTriggers.clear();
     this._blockedPortalCooldown = 0;
     this._initSymbolsForMap(map, state);
+    this._initNpcsForMap(map);
+    this._ensureRuinsResonanceInit(state, map);
     return map;
   }
 
@@ -8993,15 +9323,94 @@ class WorldEngine {
         sightRange: sym.sightRange ?? 4,
         chasing: false,
         alertTimer: 0,
+        alertJump: 0,
         emote: null,
         pauseTimer: 0,
+        animTime: 0,
       });
     }
+  }
+
+  _initNpcsForMap(map) {
+    this.npcStates.clear();
+    this._npcMapId = map.id;
+    const npcs = map.npcs || [];
+    for (let idx = 0; idx < npcs.length; idx += 1) {
+      const npc = npcs[idx];
+      const homeX = npc.x * TILE_SIZE;
+      const homeY = npc.y * TILE_SIZE;
+      this.npcStates.set(npc.id, {
+        id: npc.id,
+        npc,
+        homeX,
+        homeY,
+        px: homeX,
+        py: homeY,
+        dir: npc.dir || 'down',
+        baseDir: npc.dir || 'down',
+        moving: false,
+        animTime: 0,
+        walkFrame: 1,
+        pauseTimer: 1.0 + (idx % 3) * 0.7,
+        lookTimer: 2.2 + (idx % 4) * 0.8,
+        lookStep: 0,
+        targetPx: null,
+        targetPy: null,
+      });
+    }
+  }
+
+  _ensureRuinsResonanceInit(state, map) {
+    if (!state?.world || !map?.switches?.length) return;
+    const hasResonance = map.switches.some((sw) => sw.puzzleGroup === 'ruins_resonance');
+    if (!hasResonance) return;
+    if (!state.world.switches) state.world.switches = {};
+    if (!state.world.switches._resInit) {
+      for (const sw of map.switches) {
+        if (sw.puzzleGroup === 'ruins_resonance') {
+          state.world.switches[sw.id] = Boolean(sw.defaultOn);
+        }
+      }
+      state.world.switches._resInit = true;
+    }
+  }
+
+  ensureNpcsInitialized(state) {
+    const map = this.getMapForState(state);
+    if (!map) return;
+    const npcs = map.npcs || [];
+    if (this._npcMapId !== map.id || (this.npcStates.size === 0 && npcs.length > 0)) {
+      this._initNpcsForMap(map);
+    }
+  }
+
+  getActiveNpcs(state) {
+    this.ensureNpcsInitialized(state);
+    const flags = state?.flags || {};
+    const list = [];
+    for (const st of this.npcStates.values()) {
+      const npc = st.npc;
+      if (!npc || npc.visible === false) continue;
+      if (npc.requireFlag && !flags[npc.requireFlag]) continue;
+      if (npc.hideFlag && flags[npc.hideFlag]) continue;
+      list.push({
+        ...npc,
+        px: st.px,
+        py: st.py,
+        dir: st.dir,
+        moving: st.moving,
+        animFrame: st.walkFrame,
+        animTime: st.animTime,
+      });
+    }
+    return list;
   }
 
   ensureSymbolsInitialized(state) {
     const map = this.getMapForState(state);
     if (!map) return;
+    this.ensureNpcsInitialized(state);
+    this._ensureRuinsResonanceInit(state, map);
     const expectedIds = (map.symbols || []).filter((s) => !state.world.defeatedSymbols?.[s.id]);
     if (this.symbolStates.size === 0 && expectedIds.length > 0) {
       this._initSymbolsForMap(map, state);
@@ -9082,8 +9491,15 @@ class WorldEngine {
     }
 
     // Collide lightly with NPCs and solid world objects (unopened/opened chests, switches, nodes)
+    const activeNpcs = this.getActiveNpcs(state);
+    for (const npc of activeNpcs) {
+      const ex = (npc.px ?? npc.x * TILE_SIZE) + TILE_SIZE / 2;
+      const ey = (npc.py ?? npc.y * TILE_SIZE) + TILE_SIZE / 2 + 2;
+      if (Math.abs(cx - ex) < 18 && Math.abs(cy - ey) < 16) {
+        return false;
+      }
+    }
     const blockEntities = [
-      ...(map.npcs || []),
       ...(map.chests || []),
       ...(map.switches || []),
       ...(map.nodes || []),
@@ -9170,6 +9586,9 @@ class WorldEngine {
     if (!map) return;
 
     this.ensureSymbolsInitialized(state);
+    if (this.postBattleGraceTimer > 0) {
+      this.postBattleGraceTimer = Math.max(0, this.postBattleGraceTimer - dt);
+    }
     if (this._blockedPortalCooldown > 0) {
       this._blockedPortalCooldown = Math.max(0, this._blockedPortalCooldown - dt);
     }
@@ -9253,8 +9672,138 @@ class WorldEngine {
       }
     }
 
-    // 4. Update symbol enemies (patrol + sight chase + preemptive/ambush check)
+    // 4. Update NPC wandering & idle animations
+    this._updateNpcs(dt, state, map);
+
+    // 5. Update symbol enemies (patrol + sight chase + preemptive/ambush check)
     this._updateSymbols(dt, state, map, callbacks);
+  }
+
+  _canNpcMoveTo(state, map, st, nextPx, nextPy) {
+    const cx = nextPx + TILE_SIZE / 2;
+    const cy = nextPy + TILE_SIZE / 2 + 4;
+    const leftTile = Math.floor((cx - PLAYER_HALF_W) / TILE_SIZE);
+    const rightTile = Math.floor((cx + PLAYER_HALF_W) / TILE_SIZE);
+    const topTile = Math.floor((cy - PLAYER_HALF_H) / TILE_SIZE);
+    const bottomTile = Math.floor((cy + PLAYER_HALF_H) / TILE_SIZE);
+
+    for (let ty = topTile; ty <= bottomTile; ty += 1) {
+      for (let tx = leftTile; tx <= rightTile; tx += 1) {
+        if (this.isTileSolid(state, map, tx, ty)) return false;
+      }
+    }
+
+    if (Math.hypot(nextPx - state.world.x, nextPy - state.world.y) < 22) {
+      return false;
+    }
+
+    const centerCy = nextPy + TILE_SIZE / 2;
+    const centerTx = Math.floor(cx / TILE_SIZE);
+    const centerTy = Math.floor(centerCy / TILE_SIZE);
+    const blockers = [
+      ...(map.portals || []),
+      ...(map.chests || []),
+      ...(map.switches || []),
+      ...(map.nodes || []),
+      ...Object.values(map.spawns || {}),
+    ];
+    for (const ent of blockers) {
+      if (ent.x === centerTx && ent.y === centerTy) return false;
+      const ex = ent.x * TILE_SIZE + TILE_SIZE / 2;
+      const ey = ent.y * TILE_SIZE + TILE_SIZE / 2;
+      if (Math.abs(cx - ex) < 20 && Math.abs(centerCy - ey) < 20) {
+        return false;
+      }
+    }
+
+    for (const other of this.npcStates.values()) {
+      if (other.id === st.id) continue;
+      if (Math.hypot(nextPx - other.px, nextPy - other.py) < 22) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  _updateNpcs(dt, state, map) {
+    const flags = state?.flags || {};
+    for (const st of this.npcStates.values()) {
+      const npc = st.npc;
+      if (!npc || npc.visible === false) continue;
+      if (npc.requireFlag && !flags[npc.requireFlag]) continue;
+      if (npc.hideFlag && flags[npc.hideFlag]) continue;
+
+      st.animTime += dt;
+      const wanderRadius = npc.wanderRadius || 0;
+
+      if (wanderRadius > 0) {
+        if (st.targetPx !== null && st.targetPy !== null) {
+          const dx = st.targetPx - st.px;
+          const dy = st.targetPy - st.py;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 2) {
+            st.px = st.targetPx;
+            st.py = st.targetPy;
+            st.targetPx = null;
+            st.targetPy = null;
+            st.moving = false;
+            st.walkFrame = 1;
+            st.pauseTimer = 1.5 + Math.abs(Math.sin(st.animTime * 13.7 + st.homeX)) * 1.5;
+          } else {
+            const step = Math.min(dist, NPC_WANDER_SPEED * dt);
+            const nextPx = st.px + (dx / dist) * step;
+            const nextPy = st.py + (dy / dist) * step;
+            if (this._canNpcMoveTo(state, map, st, nextPx, nextPy)) {
+              st.px = nextPx;
+              st.py = nextPy;
+              st.dir = dirFromDelta(dx, dy, st.dir);
+              st.moving = true;
+              st.walkFrame = [0, 1, 2, 1][Math.floor(st.animTime * 6) % 4];
+            } else {
+              st.targetPx = null;
+              st.targetPy = null;
+              st.moving = false;
+              st.walkFrame = 1;
+              st.pauseTimer = 1.5;
+            }
+          }
+        } else {
+          st.moving = false;
+          st.walkFrame = 1;
+          st.pauseTimer -= dt;
+          if (st.pauseTimer <= 0) {
+            const radiusPx = wanderRadius * TILE_SIZE;
+            const seed = st.animTime * 1.7 + st.homeX * 0.13 + st.homeY * 0.29;
+            for (let k = 0; k < 6; k += 1) {
+              const angle = (seed + k * 1.047) * 2.3;
+              const distFactor = 0.45 + 0.55 * Math.abs(Math.sin(seed * 1.9 + k * 2.1));
+              const tx = st.homeX + Math.cos(angle) * radiusPx * distFactor;
+              const ty = st.homeY + Math.sin(angle) * radiusPx * distFactor;
+              if (this._canNpcMoveTo(state, map, st, tx, ty)) {
+                st.targetPx = tx;
+                st.targetPy = ty;
+                break;
+              }
+            }
+            if (st.targetPx === null) {
+              st.pauseTimer = 1.5;
+            }
+          }
+        }
+      } else {
+        st.moving = false;
+        st.walkFrame = 1;
+        if (npc.idleLook && !npc.isHealStatue && !npc.id?.startsWith('statue_')) {
+          st.lookTimer -= dt;
+          if (st.lookTimer <= 0) {
+            st.lookStep = (st.lookStep + 1) % 4;
+            const cycle = IDLE_LOOK_CYCLES[st.baseDir] || IDLE_LOOK_CYCLES.down;
+            st.dir = cycle[st.lookStep];
+            st.lookTimer = 2.4 + ((st.homeX + st.homeY) % 3) * 0.6;
+          }
+        }
+      }
+    }
   }
 
   _updateSymbols(dt, state, map, callbacks) {
@@ -9263,6 +9812,10 @@ class WorldEngine {
 
     for (const sym of this.symbolStates.values()) {
       if (state.world.defeatedSymbols?.[sym.id]) continue;
+
+      sym.animTime = (sym.animTime || 0) + dt;
+      sym.alertJump = Math.max(0, (sym.alertJump || 0) - dt);
+      sym.pauseTimer = Math.max(0, (sym.pauseTimer || 0) - dt);
 
       if (sym.alertTimer > 0) {
         sym.alertTimer = Math.max(0, sym.alertTimer - dt);
@@ -9279,9 +9832,10 @@ class WorldEngine {
       const dLen = Math.max(0.001, distToPlayer);
       const facingDot = eVec.dx * (toPx / dLen) + eVec.dy * (toPy / dLen);
 
-      if (!sym.chasing && distToPlayer <= sightPx && facingDot >= -0.2) {
+      if (this.postBattleGraceTimer <= 0 && !sym.chasing && distToPlayer <= sightPx * 0.82 && facingDot > 0.22) {
         sym.chasing = true;
-        sym.alertTimer = 0.75;
+        sym.alertTimer = 0.85;
+        sym.alertJump = 0.32;
         sym.emote = '!';
         callbacks.onSymbolAlert?.(sym);
       } else if (sym.chasing && distToPlayer > sightPx * 1.6) {
@@ -9302,32 +9856,49 @@ class WorldEngine {
         if (!this._isSymbolTileBlocked(state, map, nx, sym.y)) sym.x = nx;
         if (!this._isSymbolTileBlocked(state, map, sym.x, ny)) sym.y = ny;
       } else if (sym.patrol && sym.patrol.length > 1) {
-        const target = sym.patrol[sym.patrolIdx % sym.patrol.length];
-        const tx = target.x * TILE_SIZE;
-        const ty = target.y * TILE_SIZE;
-        const dx = tx - sym.x;
-        const dy = ty - sym.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 3) {
-          sym.patrolIdx = (sym.patrolIdx + 1) % sym.patrol.length;
-        } else {
-          sym.dir = dirFromDelta(dx, dy, sym.dir);
-          const step = Math.min(dist, SYMBOL_PATROL_SPEED * dt);
-          sym.x += (dx / dist) * step;
-          sym.y += (dy / dist) * step;
+        if (sym.pauseTimer <= 0) {
+          const target = sym.patrol[sym.patrolIdx % sym.patrol.length];
+          const tx = target.x * TILE_SIZE;
+          const ty = target.y * TILE_SIZE;
+          const dx = tx - sym.x;
+          const dy = ty - sym.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 3) {
+            sym.patrolIdx = (sym.patrolIdx + 1) % sym.patrol.length;
+            sym.pauseTimer = 0.45;
+          } else {
+            sym.dir = dirFromDelta(dx, dy, sym.dir);
+            const step = Math.min(dist, SYMBOL_PATROL_SPEED * dt);
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const weave = Math.sin(sym.animTime * 2.6) * 6 * dt;
+            const wx = sym.x + ux * step - uy * weave;
+            const wy = sym.y + uy * step + ux * weave;
+            if (!this._isSymbolTileBlocked(state, map, wx, wy)) {
+              sym.x = wx;
+              sym.y = wy;
+            } else {
+              const bx = sym.x + ux * step;
+              const by = sym.y + uy * step;
+              if (!this._isSymbolTileBlocked(state, map, bx, sym.y)) sym.x = bx;
+              if (!this._isSymbolTileBlocked(state, map, sym.x, by)) sym.y = by;
+            }
+          }
         }
       }
 
       // Encounter check
-      const afterDist = Math.hypot(playerCx - (sym.x + TILE_SIZE / 2), playerCy - (sym.y + TILE_SIZE / 2));
-      if (afterDist <= 22) {
-        const advantage = this._computeEncounterAdvantage(state, sym);
-        callbacks.onEncounter?.({
-          symbolId: sym.id,
-          groupId: sym.groupId,
-          advantage,
-        });
-        return;
+      if (this.postBattleGraceTimer <= 0) {
+        const afterDist = Math.hypot(playerCx - (sym.x + TILE_SIZE / 2), playerCy - (sym.y + TILE_SIZE / 2));
+        if (afterDist <= 22) {
+          const advantage = this._computeEncounterAdvantage(state, sym);
+          callbacks.onEncounter?.({
+            symbolId: sym.id,
+            groupId: sym.groupId,
+            advantage,
+          });
+          return;
+        }
       }
     }
   }
@@ -9361,9 +9932,9 @@ class WorldEngine {
     return 'normal';
   }
 
-  interact(state, callbacks = {}) {
-    const map = this.getMapForState(state);
-    if (!map) return false;
+  _findFacingTarget(state, map) {
+    if (!map) return null;
+    this.ensureNpcsInitialized(state);
 
     const dirVec = DIR_VECTORS[state.world.dir || 'down'] || DIR_VECTORS.down;
     const playerCx = state.world.x + TILE_SIZE / 2;
@@ -9380,88 +9951,262 @@ class WorldEngine {
       return Math.hypot(probeX - ex, probeY - ey) <= 24;
     };
 
-    // 1. NPCs & Statues
-    for (const npc of map.npcs || []) {
-      if (!matchesTile(npc)) continue;
-      if (npc.dialogueId) {
-        callbacks.onDialogue?.(npc.dialogueId, { npc });
-      } else if (npc.isHealStatue) {
-        this.healParty(state);
-        callbacks.onHeal?.(npc);
-      } else if (npc.shopType) {
-        callbacks.onOpenShop?.(npc.shopType, npc);
-      } else if (npc.isGuild) {
-        callbacks.onOpenGuild?.(npc);
+    for (const npc of this.getActiveNpcs(state)) {
+      const liveDist = Math.hypot(probeX - (npc.px + TILE_SIZE / 2), probeY - (npc.py + TILE_SIZE / 2));
+      if (matchesTile(npc) || liveDist <= 26) {
+        return { kind: 'npc', entity: npc, playerCx, playerCy };
       }
-      return true;
     }
-
-    // 2. Chests
     for (const chest of map.chests || []) {
-      if (!matchesTile(chest)) continue;
-      if (state.world.openedChests?.[chest.id]) {
-        callbacks.onNotice?.('이미 비어 있는 보물상자다.');
+      if (matchesTile(chest)) {
+        return { kind: 'chest', entity: chest, playerCx, playerCy };
+      }
+    }
+    for (const sw of map.switches || []) {
+      if (matchesTile(sw)) {
+        return { kind: 'switch', entity: sw, playerCx, playerCy };
+      }
+    }
+    for (const node of map.nodes || []) {
+      if (matchesTile(node)) {
+        return { kind: 'node', entity: node, playerCx, playerCy };
+      }
+    }
+    return null;
+  }
+
+  getFacingInteraction(state) {
+    const map = this.getMapForState(state);
+    const hit = this._findFacingTarget(state, map);
+    if (!hit) return null;
+
+    const { kind, entity } = hit;
+    if (kind === 'npc') {
+      if (entity.isGuild) {
+        return { kind: 'guild', actionLabel: '길드 의뢰', targetName: entity.name, x: entity.x, y: entity.y, px: entity.px, py: entity.py };
+      }
+      if (entity.shopType) {
+        return {
+          kind: 'shop',
+          actionLabel: entity.shopType === 'weapon' ? '대장간' : '도구점',
+          targetName: entity.name,
+          x: entity.x,
+          y: entity.y,
+          px: entity.px,
+          py: entity.py,
+        };
+      }
+      if (entity.isHealStatue) {
+        return { kind: 'heal', actionLabel: '기도·치유', targetName: entity.name, x: entity.x, y: entity.y, px: entity.px, py: entity.py };
+      }
+      return { kind: 'npc', actionLabel: '대화', targetName: entity.name, x: entity.x, y: entity.y, px: entity.px, py: entity.py };
+    }
+
+    if (kind === 'chest') {
+      if (state.world.openedChests?.[entity.id]) return null;
+      return { kind: 'chest', actionLabel: '보물상자 열기', targetName: '보물상자', x: entity.x, y: entity.y, px: entity.x * TILE_SIZE, py: entity.y * TILE_SIZE };
+    }
+
+    if (kind === 'switch') {
+      if (entity.puzzleGroup === 'woods_spirit_trio') {
+        if (state.flags?.woodsSpiritPuzzleSolved || state.world.switches?.[entity.id]) return null;
+        return { kind: 'switch', actionLabel: '정령석 깨우기', targetName: entity.name || '고대 장치', x: entity.x, y: entity.y, px: entity.x * TILE_SIZE, py: entity.y * TILE_SIZE };
+      }
+      if (entity.puzzleGroup === 'ruins_resonance') {
+        if (state.flags?.ruinsResonanceSolved) return null;
+        return { kind: 'switch', actionLabel: '공명석 반전', targetName: entity.name || '고대 장치', x: entity.x, y: entity.y, px: entity.x * TILE_SIZE, py: entity.y * TILE_SIZE };
+      }
+      if (state.world.switches?.[entity.id]) return null;
+      return { kind: 'switch', actionLabel: '장치 작동', targetName: entity.name || '고대 장치', x: entity.x, y: entity.y, px: entity.x * TILE_SIZE, py: entity.y * TILE_SIZE };
+    }
+
+    if (kind === 'node') {
+      if (entity.kind === 'tablet') {
+        return { kind: 'tablet', actionLabel: '비문 읽기', targetName: entity.name || '고대 비문', x: entity.x, y: entity.y, px: entity.x * TILE_SIZE, py: entity.y * TILE_SIZE };
+      }
+      if (state.world.collectedNodes?.[entity.id]) return null;
+      return {
+        kind: 'node',
+        actionLabel: entity.kind === 'herb' ? '약초 채집' : '조사·회수',
+        targetName: entity.name || '조사 지점',
+        x: entity.x,
+        y: entity.y,
+        px: entity.x * TILE_SIZE,
+        py: entity.y * TILE_SIZE,
+      };
+    }
+
+    return null;
+  }
+
+  _interactSwitch(state, map, sw, callbacks) {
+    if (sw.puzzleGroup === 'woods_spirit_trio') {
+      if (state.flags?.woodsSpiritPuzzleSolved) {
+        callbacks.onNotice?.('세 정령석이 조화로운 빛으로 공명하고 있다.');
         return true;
       }
-      state.world.openedChests[chest.id] = true;
-      if (chest.itemId) {
-        const qty = chest.qty || 1;
-        state.inventory[chest.itemId] = (state.inventory[chest.itemId] || 0) + qty;
-        this.recordQuestCollect(state, chest.itemId, qty);
+      const trioStones = (map.switches || []).filter((s) => s.puzzleGroup === 'woods_spirit_trio');
+      if (state.world.switches?.[sw.id]) {
+        callbacks.onNotice?.('이미 깨어난 정령석이다.');
+        return true;
       }
-      if (chest.gold) {
-        state.gold = (state.gold || 0) + chest.gold;
+      const activeCount = trioStones.filter((s) => Boolean(state.world.switches?.[s.id])).length;
+      if (sw.puzzleOrder === activeCount + 1) {
+        state.world.switches[sw.id] = true;
+        callbacks.onSwitchFlipped?.(sw);
+        if (sw.puzzleOrder < 3) {
+          callbacks.onNotice?.(`정령석이 맑은 음색으로 깨어났다! (${sw.puzzleOrder}/3)`);
+        } else {
+          state.flags.woodsSpiritPuzzleSolved = true;
+          for (const h of state.party || []) {
+            h.maxHp += 18;
+            h.hp = h.maxHp;
+            h.maxMp += 10;
+            h.mp = h.maxMp;
+          }
+          state.inventory.it_ether_high = (state.inventory.it_ether_high || 0) + 1;
+          state.gold = (state.gold || 0) + 150;
+          callbacks.onDialogue?.('dlg_woods_spirit_solved', { switchObj: sw });
+        }
+      } else {
+        for (const s of trioStones) {
+          state.world.switches[s.id] = false;
+        }
+        callbacks.onSwitchFlipped?.(sw);
+        callbacks.onNotice?.('순서가 어긋나 정령석의 빛이 모두 흩어졌다! (비석의 순서를 확인하세요)');
       }
-      callbacks.onChestOpened?.(chest);
       return true;
     }
 
-    // 3. Switches
-    for (const sw of map.switches || []) {
-      if (!matchesTile(sw)) continue;
-      if (state.world.switches?.[sw.id]) {
-        callbacks.onNotice?.('이미 작동시킨 장치다.');
+    if (sw.puzzleGroup === 'ruins_resonance') {
+      this._ensureRuinsResonanceInit(state, map);
+      if (state.flags?.ruinsResonanceSolved) {
+        callbacks.onNotice?.('사방 공명진이 완성되어 성흔의 빛으로 맥동하고 있다.');
         return true;
       }
-      state.world.switches[sw.id] = true;
-      if (sw.setsFlag) {
-        const reqs = sw.requiresAllSwitches || [sw.id];
-        if (reqs.every((id) => Boolean(state.world.switches?.[id]))) {
-          state.flags[sw.setsFlag] = true;
+      const resStones = (map.switches || [])
+        .filter((s) => s.puzzleGroup === 'ruins_resonance')
+        .sort((a, b) => (a.puzzleIndex ?? 0) - (b.puzzleIndex ?? 0));
+      const idx = sw.puzzleIndex ?? 0;
+      for (const stone of resStones) {
+        if (Math.abs((stone.puzzleIndex ?? 0) - idx) <= 1) {
+          state.world.switches[stone.id] = !Boolean(state.world.switches?.[stone.id]);
         }
       }
       callbacks.onSwitchFlipped?.(sw);
-      if (sw.dialogueId) {
-        callbacks.onDialogue?.(sw.dialogueId, { switchObj: sw });
+
+      const pattern = resStones.map((s) => Boolean(state.world.switches?.[s.id]));
+      const solved = pattern.length === 4 && pattern[0] && !pattern[1] && !pattern[2] && pattern[3];
+      if (solved) {
+        state.flags.ruinsResonanceSolved = true;
+        for (const h of state.party || []) {
+          h.atk = (h.atk || 0) + 3;
+          h.mag = (h.mag || 0) + 3;
+        }
+        state.inventory.eq_astral_tome = (state.inventory.eq_astral_tome || 0) + 1;
+        callbacks.onDialogue?.('dlg_ruins_resonance_solved', { switchObj: sw });
+      } else {
+        const labels = pattern.map((on) => (on ? '홍연' : '창공')).join('·');
+        callbacks.onNotice?.(`공명석 위상: [${labels}] (목표: 홍연·창공·창공·홍연)`);
       }
       return true;
     }
 
-    // 4. Interactive Nodes (herbs, lockbox, tablets)
-    for (const node of map.nodes || []) {
-      if (!matchesTile(node)) continue;
-      if (node.kind === 'tablet') {
-        state.world.readTablets[node.id] = true;
-        this.recordQuestInteract(state, node.id);
-        callbacks.onNodeCollected?.(node);
-        if (node.dialogueId) {
-          callbacks.onDialogue?.(node.dialogueId, { node });
+    if (state.world.switches?.[sw.id]) {
+      callbacks.onNotice?.('이미 작동시킨 장치다.');
+      return true;
+    }
+    state.world.switches[sw.id] = true;
+    if (sw.setsFlag) {
+      const reqs = sw.requiresAllSwitches || [sw.id];
+      if (reqs.every((id) => Boolean(state.world.switches?.[id]))) {
+        state.flags[sw.setsFlag] = true;
+      }
+    }
+    callbacks.onSwitchFlipped?.(sw);
+    if (sw.dialogueId) {
+      callbacks.onDialogue?.(sw.dialogueId, { switchObj: sw });
+    }
+    return true;
+  }
+
+  interact(state, callbacks = {}) {
+    const map = this.getMapForState(state);
+    const hit = this._findFacingTarget(state, map);
+    if (!hit) return false;
+
+    const { kind, entity, playerCx, playerCy } = hit;
+
+    if (kind === 'npc') {
+      const st = this.npcStates.get(entity.id);
+      if (st && !entity.isHealStatue && !entity.id?.startsWith('statue_')) {
+        const npcCx = st.px + TILE_SIZE / 2;
+        const npcCy = st.py + TILE_SIZE / 2;
+        st.dir = dirFromDelta(playerCx - npcCx, playerCy - npcCy, st.dir);
+        st.moving = false;
+        st.walkFrame = 1;
+        st.targetPx = null;
+        st.targetPy = null;
+        st.pauseTimer = Math.max(st.pauseTimer, 2.0);
+      }
+      if (entity.dialogueId) {
+        callbacks.onDialogue?.(entity.dialogueId, { npc: entity });
+      } else if (entity.isHealStatue) {
+        this.healParty(state);
+        callbacks.onHeal?.(entity);
+      } else if (entity.shopType) {
+        callbacks.onOpenShop?.(entity.shopType, entity);
+      } else if (entity.isGuild) {
+        callbacks.onOpenGuild?.(entity);
+      }
+      return true;
+    }
+
+    if (kind === 'chest') {
+      if (state.world.openedChests?.[entity.id]) {
+        callbacks.onNotice?.('이미 비어 있는 보물상자다.');
+        return true;
+      }
+      state.world.openedChests[entity.id] = true;
+      if (entity.itemId) {
+        const qty = entity.qty || 1;
+        state.inventory[entity.itemId] = (state.inventory[entity.itemId] || 0) + qty;
+        this.recordQuestCollect(state, entity.itemId, qty);
+      }
+      if (entity.gold) {
+        state.gold = (state.gold || 0) + entity.gold;
+      }
+      callbacks.onChestOpened?.(entity);
+      return true;
+    }
+
+    if (kind === 'switch') {
+      return this._interactSwitch(state, map, entity, callbacks);
+    }
+
+    if (kind === 'node') {
+      if (entity.kind === 'tablet') {
+        state.world.readTablets[entity.id] = true;
+        this.recordQuestInteract(state, entity.id);
+        callbacks.onNodeCollected?.(entity);
+        if (entity.dialogueId) {
+          callbacks.onDialogue?.(entity.dialogueId, { node: entity });
         }
         return true;
       }
-      if (state.world.collectedNodes?.[node.id]) {
+      if (state.world.collectedNodes?.[entity.id]) {
         callbacks.onNotice?.('이미 조사한 장소다.');
         return true;
       }
-      state.world.collectedNodes[node.id] = true;
-      if (node.itemId) {
-        const qty = node.qty || 1;
-        state.inventory[node.itemId] = (state.inventory[node.itemId] || 0) + qty;
-        this.recordQuestCollect(state, node.itemId, qty);
+      state.world.collectedNodes[entity.id] = true;
+      if (entity.itemId) {
+        const qty = entity.qty || 1;
+        state.inventory[entity.itemId] = (state.inventory[entity.itemId] || 0) + qty;
+        this.recordQuestCollect(state, entity.itemId, qty);
       }
-      callbacks.onNodeCollected?.(node);
-      if (node.dialogueId) {
-        callbacks.onDialogue?.(node.dialogueId, { node });
+      callbacks.onNodeCollected?.(entity);
+      if (entity.dialogueId) {
+        callbacks.onDialogue?.(entity.dialogueId, { node: entity });
       }
       return true;
     }
@@ -9636,9 +10381,35 @@ const SKILLS = Object.freeze({
     buffEffect: null,
     delayAction: 0,
     hits: 1,
+    ctbWeight: 88,
     vfx: 'slash_cyan',
     sfx: 'slash',
-    desc: '바람을 가르는 예리한 일격으로 적 1명에게 강력한 물리 피해를 입힌다.',
+    desc: '바람을 가르는 빠른 일격으로 적 1명에게 물리 피해를 입힌다. (빠른 행동 회복)',
+  },
+  sk_whirlwind_slash: {
+    id: 'sk_whirlwind_slash',
+    name: '선풍회전참',
+    category: 'craft',
+    element: 'physical',
+    mpCost: 0,
+    cpCost: 25,
+    targetType: 'enemy',
+    shape: 'square3x3',
+    range: 1,
+    minRange: 0,
+    centerOnSelf: true,
+    power: 1.32,
+    healRatio: 0,
+    isMagic: false,
+    statusEffect: null,
+    buffEffect: null,
+    delayAction: 0,
+    hits: 1,
+    knockback: 1,
+    ctbWeight: 108,
+    vfx: 'slash_fire',
+    sfx: 'slash',
+    desc: '자신 주변 3×3의 적들을 회전 참격으로 베어 밀쳐낸다. 벽 충돌 시 추가 피해.',
   },
   sk_guard_shout: {
     id: 'sk_guard_shout',
@@ -9676,13 +10447,14 @@ const SKILLS = Object.freeze({
     power: 1.7,
     healRatio: 0,
     isMagic: false,
-    statusEffect: { id: 'burn', chance: 0.45, duration: 2 },
+    statusEffect: { id: 'burn', chance: 0.65, duration: 3 },
     buffEffect: null,
     delayAction: 0,
     hits: 1,
+    knockback: 1,
     vfx: 'fire_slash',
     sfx: 'fire',
-    desc: '검신에 불꽃을 휘감아 베어 화염 피해와 함께 화상을 입힌다.',
+    desc: '불꽃을 휘감은 일격으로 화염 피해와 화상을 입히고 적을 1칸 밀쳐낸다.',
   },
   sk_crimson_cleave: {
     id: 'sk_crimson_cleave',
@@ -9702,9 +10474,11 @@ const SKILLS = Object.freeze({
     buffEffect: null,
     delayAction: 12,
     hits: 1,
+    bonusVsStatus: ['burn', 'slow', 'stun'],
+    comboMult: 1.30,
     vfx: 'fire_wave',
     sfx: 'slash',
-    desc: '직선상의 적들을 불태우며 행동을 약간 지연시킨다.',
+    desc: '직선상의 적들을 불태우며 행동을 지연시킨다. 화상·둔화·기절 대상에게 1.3배 연계 피해.',
   },
   sk_lion_heart: {
     id: 'sk_lion_heart',
@@ -9724,9 +10498,11 @@ const SKILLS = Object.freeze({
     buffEffect: { id: 'atk_up', duration: 3, value: 0.35 },
     delayAction: 0,
     hits: 1,
+    grantCp: 15,
+    ctbWeight: 80,
     vfx: 'buff_crimson',
     sfx: 'buff',
-    desc: '자신의 투지를 끌어올려 체력을 소량 회복하고 공격력을 3턴간 강화한다.',
+    desc: '투지를 끌어올려 HP와 CP 15를 회복하고 공격력을 3턴간 강화한다. (빠른 행동 회복)',
   },
   sc_crimson_dawn: {
     id: 'sc_crimson_dawn',
@@ -9772,9 +10548,10 @@ const SKILLS = Object.freeze({
     buffEffect: null,
     delayAction: 0,
     hits: 1,
+    ctbWeight: 90,
     vfx: 'heal_green',
     sfx: 'heal',
-    desc: '따스한 성령의 빛으로 아군 1명의 HP를 크게 회복한다.',
+    desc: '따스한 성령의 빛으로 아군 1명의 HP를 빠르게 회복한다. (빠른 행동 회복)',
   },
   sk_holy_judgment: {
     id: 'sk_holy_judgment',
@@ -9792,11 +10569,11 @@ const SKILLS = Object.freeze({
     isMagic: true,
     statusEffect: null,
     buffEffect: null,
-    delayAction: 0,
+    delayAction: 18,
     hits: 1,
     vfx: 'holy_beam',
     sfx: 'heal',
-    desc: '정화의 빛줄기를 내려 적 1명에게 성스러운 마법 피해를 입힌다.',
+    desc: '정화의 빛줄기로 적 1명에게 성속성 피해를 입히고 행동을 지연시킨다.',
   },
   sk_purify_breeze: {
     id: 'sk_purify_breeze',
@@ -9817,9 +10594,10 @@ const SKILLS = Object.freeze({
     buffEffect: null,
     delayAction: 0,
     hits: 1,
+    grantCp: 15,
     vfx: 'heal_cross',
     sfx: 'heal',
-    desc: '십자 범위 아군의 HP를 회복하고 상태이상을 정화한다.',
+    desc: '십자 범위 아군의 HP와 CP 15를 회복하고 상태이상을 정화한다.',
   },
   sk_radiant_aegis: {
     id: 'sk_radiant_aegis',
@@ -9883,9 +10661,11 @@ const SKILLS = Object.freeze({
     buffEffect: null,
     delayAction: 0,
     hits: 1,
+    bonusVsStatus: ['burn', 'slow', 'stun', 'poison'],
+    comboMult: 1.25,
     vfx: 'holy_burst',
     sfx: 'thunder',
-    desc: '천사의 심판 광선으로 십자 범위 적들에게 막대한 성속성 피해를 준다.',
+    desc: '십자 범위 적들에게 성속성 심판 광선을 내린다. 상태이상 적에게 1.25배 연계 피해.',
   },
   sc_saint_miracle: {
     id: 'sc_saint_miracle',
@@ -9924,18 +10704,19 @@ const SKILLS = Object.freeze({
     cpCost: 20,
     targetType: 'enemy',
     shape: 'line4',
-    range: 4,
+    range: 5,
     minRange: 1,
-    power: 1.4,
+    power: 1.45,
     healRatio: 0,
     isMagic: false,
+    armorPierce: 0.30,
     statusEffect: null,
     buffEffect: null,
     delayAction: 0,
     hits: 1,
     vfx: 'arrow_line',
     sfx: 'bow',
-    desc: '직선상의 적들을 단숨에 꿰뚫는 강력한 관통 화살을 쏜다.',
+    desc: '방어력 30%를 무시하고 직선 4칸의 적들을 꿰뚫는 강력한 관통 화살을 쏜다.',
   },
   sk_venom_shot: {
     id: 'sk_venom_shot',
@@ -9947,17 +10728,19 @@ const SKILLS = Object.freeze({
     targetType: 'enemy',
     shape: 'single',
     range: 4,
-    minRange: 1,
-    power: 1.38,
+    minRange: 2,
+    power: 1.42,
     healRatio: 0,
     isMagic: false,
     statusEffect: { id: 'poison', chance: 0.75, duration: 3 },
     buffEffect: null,
     delayAction: 0,
     hits: 1,
+    bonusVsStatus: ['poison', 'slow', 'burn'],
+    comboMult: 1.35,
     vfx: 'arrow_venom',
     sfx: 'bow',
-    desc: '맹독을 바른 화살로 적 1명을 공격해 높은 확률로 중독시킨다.',
+    desc: '사거리 2~4에서 맹독 화살을 쏜다. 중독·둔화·화상 대상에게 1.35배 연계 피해.',
   },
   sk_pinning_bolt: {
     id: 'sk_pinning_bolt',
@@ -9968,18 +10751,19 @@ const SKILLS = Object.freeze({
     cpCost: 25,
     targetType: 'enemy',
     shape: 'single',
-    range: 4,
-    minRange: 1,
-    power: 1.35,
+    range: 5,
+    minRange: 2,
+    power: 1.40,
     healRatio: 0,
     isMagic: false,
     statusEffect: { id: 'slow', chance: 0.65, duration: 2 },
     buffEffect: null,
-    delayAction: 25,
+    delayAction: 35,
     hits: 1,
+    ctbWeight: 92,
     vfx: 'arrow_heavy',
     sfx: 'bow',
-    desc: '적의 발을 묶는 화살로 행동을 크게 지연시키고 둔화시킨다.',
+    desc: '사거리 2~5 저격으로 적의 행동을 -35 지연시키고 둔화시킨다.',
   },
   sk_arrow_rain: {
     id: 'sk_arrow_rain',
@@ -9991,8 +10775,8 @@ const SKILLS = Object.freeze({
     targetType: 'enemy',
     shape: 'square3x3',
     range: 4,
-    minRange: 1,
-    power: 1.48,
+    minRange: 2,
+    power: 1.52,
     healRatio: 0,
     isMagic: false,
     statusEffect: null,
@@ -10001,7 +10785,7 @@ const SKILLS = Object.freeze({
     hits: 2,
     vfx: 'arrow_rain',
     sfx: 'bow',
-    desc: '3x3 범위에 비처럼 화살을 퍼부어 2연속 광역 피해를 입힌다.',
+    desc: '사거리 2~4의 3×3 범위에 화살 폭우를 퍼부어 2연속 광역 피해를 입힌다.',
   },
   sk_hawk_eye: {
     id: 'sk_hawk_eye',
@@ -10021,9 +10805,11 @@ const SKILLS = Object.freeze({
     buffEffect: { id: 'atk_up', duration: 3, value: 0.35 },
     delayAction: 0,
     hits: 1,
+    grantCp: 20,
+    ctbWeight: 78,
     vfx: 'buff_emerald',
     sfx: 'buff',
-    desc: '집중력을 극한까지 끌어올려 3턴간 공격력을 대폭 상승시킨다.',
+    desc: '집중력을 극한까지 끌어올려 3턴간 공격력을 강화하고 CP 20을 즉시 회복한다.',
   },
   sc_tempest_barrage: {
     id: 'sc_tempest_barrage',
@@ -10059,19 +10845,19 @@ const SKILLS = Object.freeze({
     mpCost: 10,
     cpCost: 0,
     targetType: 'enemy',
-    shape: 'single',
+    shape: 'cross',
     range: 4,
     minRange: 1,
     power: 1.55,
     healRatio: 0,
     isMagic: true,
-    statusEffect: { id: 'burn', chance: 0.35, duration: 2 },
+    statusEffect: { id: 'burn', chance: 0.55, duration: 3 },
     buffEffect: null,
     delayAction: 0,
     hits: 1,
     vfx: 'fire_bolt',
     sfx: 'fire',
-    desc: '응축된 화염탄을 날려 적 1명에게 큰 화속성 피해와 화상을 입힌다.',
+    desc: '십자 범위에 화염 폭발을 일으켜 화속성 피해와 화상을 입힌다.',
   },
   sk_ice_lance: {
     id: 'sk_ice_lance',
@@ -10087,13 +10873,13 @@ const SKILLS = Object.freeze({
     power: 1.45,
     healRatio: 0,
     isMagic: true,
-    statusEffect: { id: 'slow', chance: 0.45, duration: 2 },
+    statusEffect: { id: 'slow', chance: 0.75, duration: 2 },
     buffEffect: null,
-    delayAction: 0,
+    delayAction: 18,
     hits: 1,
     vfx: 'ice_lance',
     sfx: 'ice',
-    desc: '날카로운 빙창을 소환해 십자 범위의 적을 얼리고 둔화시킨다.',
+    desc: '십자 범위의 적을 빙창으로 꿰뚫어 둔화시키고 행동을 지연시킨다.',
   },
   sk_thunder_arc: {
     id: 'sk_thunder_arc',
@@ -10103,19 +10889,21 @@ const SKILLS = Object.freeze({
     mpCost: 16,
     cpCost: 0,
     targetType: 'enemy',
-    shape: 'square3x3',
+    shape: 'line4',
     range: 4,
     minRange: 1,
     power: 1.55,
     healRatio: 0,
     isMagic: true,
-    statusEffect: { id: 'stun', chance: 0.25, duration: 1 },
+    statusEffect: { id: 'stun', chance: 0.45, duration: 1 },
     buffEffect: null,
     delayAction: 0,
     hits: 1,
+    bonusVsStatus: ['slow', 'poison', 'burn'],
+    comboMult: 1.35,
     vfx: 'thunder_arc',
     sfx: 'thunder',
-    desc: '3x3 범위에 번개 사슬을 떨어뜨려 광역 피해와 함께 기절을 유발한다.',
+    desc: '직선 4칸을 뇌전으로 관통해 기절을 유발한다. 상태이상 적에게 1.35배 연계 피해.',
   },
   sk_arcane_surge: {
     id: 'sk_arcane_surge',
@@ -10135,9 +10923,11 @@ const SKILLS = Object.freeze({
     buffEffect: { id: 'mag_up', duration: 3, value: 0.35 },
     delayAction: 0,
     hits: 1,
+    grantCp: 15,
+    ctbWeight: 80,
     vfx: 'buff_arcane',
     sfx: 'buff',
-    desc: '원소의 마력을 불어넣어 십자 범위 아군의 마법 공격력을 3턴간 강화한다.',
+    desc: '십자 범위 아군의 마법 공격력을 3턴간 강화하고 CP 15를 회복한다. (빠른 행동 회복)',
   },
   sk_meteor_flare: {
     id: 'sk_meteor_flare',
@@ -11194,7 +11984,9 @@ function getAoETiles(shape, originPos, targetPos, casterTeam, units = []) {
         ? 'right'
         : dirToward(oCol, oRow, tCol, tRow);
       const vec = DIR_VECTORS[dir] || DIR_VECTORS.right;
-      for (let step = 1; step <= 4; step++) {
+      const distAlong = Math.abs(tCol - oCol) * Math.abs(vec.dx) + Math.abs(tRow - oRow) * Math.abs(vec.dy);
+      const startStep = Math.max(1, distAlong - 3);
+      for (let step = startStep; step < startStep + 4; step++) {
         rawTiles.push({ col: oCol + vec.dx * step, row: oRow + vec.dy * step });
       }
       break;
@@ -11261,6 +12053,35 @@ function computeFlankBonus(attackerPos, defenderPos, defenderDir = 'left') {
   return { flank: 'FRONT', multiplier: 1.0, critBonus: 0 };
 }
 
+function getKnockbackDestination(grid, attackerPos, targetPos, units = []) {
+  if (!attackerPos || !targetPos) {
+    return { blocked: true, reason: 'invalid', col: targetPos?.col ?? 0, row: targetPos?.row ?? 0 };
+  }
+  const cols = grid?.cols ?? BATTLE_COLS;
+  const rows = grid?.rows ?? BATTLE_ROWS;
+  const obstacles = grid?.obstacles instanceof Set ? grid.obstacles : new Set();
+
+  const dir = (attackerPos.col === targetPos.col && attackerPos.row === targetPos.row)
+    ? (attackerPos.dir || 'right')
+    : dirToward(attackerPos.col, attackerPos.row, targetPos.col, targetPos.row);
+  const vec = DIR_VECTORS[dir] || DIR_VECTORS.right;
+  const destCol = targetPos.col + vec.dx;
+  const destRow = targetPos.row + vec.dy;
+
+  if (!isInBounds(destCol, destRow, cols, rows)) {
+    return { blocked: true, reason: 'wall', col: destCol, row: destRow };
+  }
+  const key = tileKey(destCol, destRow);
+  if (obstacles.has(key)) {
+    return { blocked: true, reason: 'obstacle', col: destCol, row: destRow };
+  }
+  const occupant = (units || []).find((u) => isUnitAlive(u) && u.col === destCol && u.row === destRow);
+  if (occupant) {
+    return { blocked: true, reason: 'unit', col: destCol, row: destRow, occupant };
+  }
+  return { blocked: false, col: destCol, row: destRow };
+}
+
 __exports.tileKey = tileKey;
 __exports.isInBounds = isInBounds;
 __exports.createBattleGrid = createBattleGrid;
@@ -11271,6 +12092,7 @@ __exports.getAttackableTiles = getAttackableTiles;
 __exports.dirToward = dirToward;
 __exports.getAoETiles = getAoETiles;
 __exports.computeFlankBonus = computeFlankBonus;
+__exports.getKnockbackDestination = getKnockbackDestination;
 
   });
 
@@ -11342,11 +12164,19 @@ function normalizeRole(enemy) {
   return 'melee';
 }
 
-function estimateDamage(attacker, defender, skill = null, attackerPos = attacker) {
+function estimateDamage(attacker, defender, skill = null, attackerPos = attacker, overchargeMult = 1.0) {
   const isMagic = Boolean(skill?.isMagic);
-  const power = skill ? (skill.power || 1.0) : 1.0;
+  const basePower = skill ? (skill.power || 1.0) : 1.0;
+  const hasCombo = Boolean(
+    skill &&
+    Array.isArray(skill.bonusVsStatus) &&
+    skill.bonusVsStatus.some((sid) => hasStatus(defender, sid))
+  );
+  const comboMult = hasCombo ? (skill.comboMult || 1.30) : 1.0;
+  const power = basePower * overchargeMult * comboMult;
   const element = skill?.element || attacker.element || 'physical';
   const elemMult = getElementMultiplier(element, defender.weaknesses, defender.resistances);
+  const armorPierce = Math.max(0, Math.min(0.5, skill?.armorPierce || 0));
 
   let dmg;
   if (isMagic) {
@@ -11355,6 +12185,7 @@ function estimateDamage(attacker, defender, skill = null, attackerPos = attacker
     let defMag = defender.defMag ?? Math.round(((defender.def || 10) + (defender.mag || 10)) * 0.5);
     if (hasStatus(defender, 'def_up')) defMag = Math.round(defMag * 1.25);
     if (defender.defending) defMag = Math.round(defMag * 1.35);
+    defMag = Math.round(defMag * (1 - armorPierce));
     dmg = calcMagicalDamage({ mag, defMag, power, elemMult, variance: 1.0 });
   } else {
     let atk = attacker.atk || 10;
@@ -11362,6 +12193,7 @@ function estimateDamage(attacker, defender, skill = null, attackerPos = attacker
     let def = defender.def || 8;
     if (hasStatus(defender, 'def_up')) def = Math.round(def * 1.25);
     if (defender.defending) def = Math.round(def * 1.35);
+    def = Math.round(def * (1 - armorPierce));
     const flank = computeFlankBonus(attackerPos, defender, defender.dir || 'right');
     dmg = calcPhysicalDamage({
       atk,
@@ -11372,6 +12204,10 @@ function estimateDamage(attacker, defender, skill = null, attackerPos = attacker
       variance: 1.0,
     });
     dmg = Math.round(dmg * (1 + flank.critBonus * 0.5));
+  }
+
+  if (defender.defending) {
+    dmg = Math.max(1, Math.round(dmg * 0.60));
   }
 
   return Math.max(1, dmg);
@@ -11528,7 +12364,8 @@ function pickBestOffensiveAction(grid, enemy, reachable, heroes, units, opts = {
         : getAttackableTiles(enemy, tile.col, tile.row, skMin, skMax);
 
       for (const targetTile of candidates) {
-        const aoeTiles = getAoETiles(skill.shape || 'single', tile, targetTile, enemyTeam, units);
+        const aoeCenter = skill.centerOnSelf ? tile : targetTile;
+        const aoeTiles = getAoETiles(skill.shape || 'single', tile, aoeCenter, enemyTeam, units);
         const hitHeroes = heroes.filter((h) => aoeTiles.some((t) => t.col === h.col && t.row === h.row));
         if (hitHeroes.length === 0) continue;
 
@@ -11765,7 +12602,294 @@ function decideEnemyAction(grid, enemy, units = [], battleState = {}, rng = null
   };
 }
 
+function chooseHeroAutoAction(engine) {
+  const hero = engine?.activeUnit;
+  if (!hero || !isAlive(hero) || getTeam(hero) !== 'hero') {
+    return { moveTo: null, actionType: 'wait' };
+  }
+
+  const allHeroes = engine.getHeroes(false);
+  const heroes = engine.getHeroes(true);
+  const enemies = engine.getEnemies(true);
+  if (enemies.length === 0) {
+    return { moveTo: null, actionType: 'wait' };
+  }
+
+  const rawReachable = hero.hasMoved
+    ? [{ col: hero.col, row: hero.row, cost: 0 }]
+    : engine.getReachableForActive();
+  const reachable = rawReachable.length > 0 ? rawReachable : [{ col: hero.col, row: hero.row, cost: 0 }];
+
+  const dangerSet = new Set((engine.telegraphedTiles || []).map((t) => tileKey(t.col, t.row)));
+  const safeReachable = reachable.filter((t) => !dangerSet.has(tileKey(t.col, t.row)));
+  const moveCandidates = safeReachable.length > 0 ? safeReachable : reachable;
+
+  const pickSafestTile = (candidates) => {
+    let best = candidates[0];
+    let bestScore = -Infinity;
+    for (const t of candidates) {
+      const minEnemyDist = Math.min(...enemies.map((e) => manhattan(t.col, t.row, e.col, e.row)));
+      const dangerPenalty = dangerSet.has(tileKey(t.col, t.row)) ? 200 : 0;
+      const score = minEnemyDist * 6 - t.cost * 0.2 - dangerPenalty;
+      if (score > bestScore) {
+        bestScore = score;
+        best = t;
+      }
+    }
+    return best;
+  };
+
+  // 1. Revive fallen allies
+  const fallen = allHeroes.filter((h) => h.hp <= 0);
+  if (fallen.length > 0) {
+    if (hero.sCraftId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+      const safeTile = pickSafestTile(moveCandidates);
+      return {
+        moveTo: moveOrNull(hero, safeTile),
+        actionType: 'scraft',
+        skillId: 'sc_saint_miracle',
+        targetCol: safeTile.col,
+        targetRow: safeTile.row,
+      };
+    }
+    if (engine.canUseItem('it_revive_leaf')) {
+      const targetFallen = fallen[0];
+      const validTiles = moveCandidates.filter((t) => manhattan(t.col, t.row, targetFallen.col, targetFallen.row) <= 2);
+      if (validTiles.length > 0) {
+        const bestTile = pickSafestTile(validTiles);
+        return {
+          moveTo: moveOrNull(hero, bestTile),
+          actionType: 'item',
+          itemId: 'it_revive_leaf',
+          targetCol: targetFallen.col,
+          targetRow: targetFallen.row,
+        };
+      }
+    }
+  }
+
+  // 2. Heal injured allies (< 60% HP)
+  const injured = heroes
+    .filter((h) => h.hp / Math.max(1, h.maxHp) < 0.60)
+    .sort((a, b) => (a.hp / Math.max(1, a.maxHp)) - (b.hp / Math.max(1, b.maxHp)));
+
+  if (injured.length > 0) {
+    const worstRatio = injured[0].hp / Math.max(1, injured[0].maxHp);
+    if ((injured.length >= 2 || worstRatio < 0.35) && hero.sCraftId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+      const safeTile = pickSafestTile(moveCandidates);
+      return {
+        moveTo: moveOrNull(hero, safeTile),
+        actionType: 'scraft',
+        skillId: 'sc_saint_miracle',
+        targetCol: safeTile.col,
+        targetRow: safeTile.row,
+      };
+    }
+
+    const healSkills = (hero.skills || [])
+      .filter((sid) => engine.canUseSkill(hero, sid))
+      .map((sid) => SKILLS[sid])
+      .filter((sk) => sk && sk.targetType === 'ally' && (sk.healRatio || 0) > 0)
+      .sort((a, b) => {
+        const aMulti = a.shape === 'all_allies' || a.shape === 'cross' ? 1 : 0;
+        const bMulti = b.shape === 'all_allies' || b.shape === 'cross' ? 1 : 0;
+        if (injured.length >= 2 && bMulti !== aMulti) return bMulti - aMulti;
+        return (b.healRatio || 0) - (a.healRatio || 0);
+      });
+
+    for (const sk of healSkills) {
+      const targetAlly = injured[0];
+      const skMin = sk.minRange ?? 0;
+      const skMax = sk.range ?? 3;
+      const validTiles = moveCandidates.filter((t) => {
+        if (sk.shape === 'all_allies') return true;
+        const d = manhattan(t.col, t.row, targetAlly.col, targetAlly.row);
+        return d >= skMin && d <= skMax;
+      });
+      if (validTiles.length > 0) {
+        const bestTile = pickSafestTile(validTiles);
+        return {
+          moveTo: moveOrNull(hero, bestTile),
+          actionType: 'skill',
+          skillId: sk.id,
+          targetCol: targetAlly.col,
+          targetRow: targetAlly.row,
+        };
+      }
+    }
+
+    const healItem = ['it_herb_high', 'it_herb_medium', 'it_herb_small'].find((id) => engine.canUseItem(id));
+    if (healItem) {
+      const targetAlly = injured[0];
+      const validTiles = moveCandidates.filter((t) => manhattan(t.col, t.row, targetAlly.col, targetAlly.row) <= 2);
+      if (validTiles.length > 0) {
+        const bestTile = pickSafestTile(validTiles);
+        return {
+          moveTo: moveOrNull(hero, bestTile),
+          actionType: 'item',
+          itemId: healItem,
+          targetCol: targetAlly.col,
+          targetRow: targetAlly.row,
+        };
+      }
+    }
+  }
+
+  // 3. Focus abyssal_crystal during Valen Phase 2
+  const crystals = enemies.filter((e) => e.enemyId === 'abyssal_crystal' || e.role === 'crystal');
+  const priorityTargets = (engine.valenPhase2 && crystals.length > 0) ? crystals : enemies;
+  const prioritySet = new Set(priorityTargets);
+
+  const offSkills = [];
+  if (hero.sCraftId && engine.canUseSkill(hero, hero.sCraftId)) {
+    const sc = SKILLS[hero.sCraftId];
+    if (sc && sc.targetType === 'enemy') offSkills.push(sc);
+  }
+  for (const sid of hero.skills || []) {
+    if (!engine.canUseSkill(hero, sid)) continue;
+    const sk = SKILLS[sid];
+    if (sk && sk.targetType === 'enemy') offSkills.push(sk);
+  }
+
+  const isRangedHero = (hero.rng ?? 1) >= 3;
+  const overchargeMult = 1 + Math.max(0, (hero.cp || 100) - 100) / 200;
+
+  let bestPlan = null;
+  let bestScore = -Infinity;
+
+  for (const tile of moveCandidates) {
+    const minEnemyDist = Math.min(...enemies.map((e) => manhattan(tile.col, tile.row, e.col, e.row)));
+    let posScore = -tile.cost * 0.2;
+    if (dangerSet.has(tileKey(tile.col, tile.row))) posScore -= 250;
+    if (isRangedHero) {
+      if (minEnemyDist >= 2 && minEnemyDist <= (hero.rng ?? 4)) posScore += 18;
+      else if (minEnemyDist <= 1) posScore -= 18;
+    }
+
+    // Evaluate offensive skills & S-Craft
+    for (const sk of offSkills) {
+      const isSCraft = sk.category === 'scraft';
+      const ocMult = isSCraft ? overchargeMult : 1.0;
+      const skMin = sk.minRange ?? 1;
+      const skMax = sk.range ?? hero.rng ?? 1;
+
+      let candidates;
+      if (sk.shape === 'all_enemies') {
+        candidates = [{ col: priorityTargets[0].col, row: priorityTargets[0].row }];
+      } else if (sk.centerOnSelf) {
+        candidates = [{ col: tile.col, row: tile.row }];
+      } else {
+        candidates = getAttackableTiles(hero, tile.col, tile.row, skMin, skMax);
+      }
+
+      for (const targetTile of candidates) {
+        const aoeCenter = sk.centerOnSelf ? tile : targetTile;
+        const aoeTiles = getAoETiles(sk.shape || 'single', tile, aoeCenter, 'hero', engine.units);
+        const hitEnemies = enemies.filter((e) => aoeTiles.some((t) => t.col === e.col && t.row === e.row));
+        if (hitEnemies.length === 0) continue;
+
+        let totalDmg = 0;
+        let bonus = 0;
+        let hitsPriority = false;
+        for (const e of hitEnemies) {
+          let estDmg = estimateDamage(hero, e, sk, tile, ocMult);
+          if (e.enemyId === 'boss_valen' && engine.valenPhase2 && crystals.length > 0) {
+            estDmg = Math.max(1, Math.round(estDmg * 0.5));
+          }
+          totalDmg += estDmg;
+          if (prioritySet.has(e)) {
+            hitsPriority = true;
+            bonus += 35;
+          }
+          if (estDmg >= e.hp) bonus += 85;
+          if ((e.weaknesses || []).includes(sk.element)) bonus += 25;
+          if (Array.isArray(sk.bonusVsStatus) && sk.bonusVsStatus.some((sid) => hasStatus(e, sid))) bonus += 30;
+          if (!sk.isMagic) {
+            const flank = computeFlankBonus(tile, e, e.dir || 'left');
+            if (flank.flank === 'BACK') bonus += 28;
+            else if (flank.flank === 'SIDE') bonus += 12;
+          }
+        }
+        if (priorityTargets !== enemies && !hitsPriority) {
+          bonus -= 40;
+        }
+        const multiBonus = (hitEnemies.length - 1) * 42;
+        const delayBonus = (sk.delayAction || 0) > 0 ? 10 : 0;
+        const score = totalDmg + bonus + multiBonus + delayBonus + posScore;
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestPlan = {
+            moveTo: moveOrNull(hero, tile),
+            actionType: isSCraft ? 'scraft' : 'skill',
+            skillId: sk.id,
+            targetCol: targetTile.col,
+            targetRow: targetTile.row,
+          };
+        }
+      }
+    }
+
+    // Evaluate basic attack
+    const atkMin = Math.max(1, hero.minRng ?? 1);
+    const atkMax = Math.max(atkMin, hero.rng ?? 1);
+    for (const e of enemies) {
+      const d = manhattan(tile.col, tile.row, e.col, e.row);
+      if (d < atkMin || d > atkMax) continue;
+      let estDmg = estimateDamage(hero, e, null, tile, 1.0);
+      if (e.enemyId === 'boss_valen' && engine.valenPhase2 && crystals.length > 0) {
+        estDmg = Math.max(1, Math.round(estDmg * 0.5));
+      }
+      const flank = computeFlankBonus(tile, e, e.dir || 'left');
+      const flankScore = flank.flank === 'BACK' ? 28 : flank.flank === 'SIDE' ? 12 : 0;
+      const prioScore = prioritySet.has(e) ? 35 : (priorityTargets !== enemies ? -40 : 0);
+      const killScore = estDmg >= e.hp ? 85 : 0;
+      const score = estDmg + flankScore + prioScore + killScore + posScore;
+      if (score > bestScore) {
+        bestScore = score;
+        bestPlan = {
+          moveTo: moveOrNull(hero, tile),
+          actionType: 'attack',
+          targetCol: e.col,
+          targetRow: e.row,
+        };
+      }
+    }
+  }
+
+  if (bestPlan) {
+    return bestPlan;
+  }
+
+  // 4. Out of range: advance safely toward priority targets
+  const advanceTile = findBestAdvanceTile(engine.grid, hero, moveCandidates, priorityTargets, engine.units, isRangedHero);
+  const destPos = advanceTile || { col: hero.col, row: hero.row };
+  const closestDist = Math.min(...enemies.map((e) => manhattan(destPos.col, destPos.row, e.col, e.row)));
+
+  // Use self/ally buff if available while advancing
+  const buffSkill = (hero.skills || [])
+    .filter((sid) => engine.canUseSkill(hero, sid))
+    .map((sid) => SKILLS[sid])
+    .find((sk) => sk && (sk.targetType === 'self' || sk.targetType === 'ally') && sk.buffEffect && !hasStatus(hero, sk.buffEffect.id));
+
+  if (buffSkill) {
+    return {
+      moveTo: advanceTile,
+      actionType: 'skill',
+      skillId: buffSkill.id,
+      targetCol: destPos.col,
+      targetRow: destPos.row,
+    };
+  }
+
+  return {
+    moveTo: advanceTile,
+    actionType: closestDist <= 2 ? 'defend' : 'wait',
+  };
+}
+
 __exports.decideEnemyAction = decideEnemyAction;
+__exports.chooseHeroAutoAction = chooseHeroAutoAction;
 
   });
 
@@ -11795,12 +12919,13 @@ const {
   getAttackableTiles,
   getAoETiles,
   computeFlankBonus,
+  getKnockbackDestination,
   dirToward,
   manhattan,
   isInBounds,
   tileKey,
 } = __require('src/combat/grid.mjs');
-const { decideEnemyAction } = __require('src/combat/ai.mjs');
+const { decideEnemyAction, chooseHeroAutoAction } = __require('src/combat/ai.mjs');
 
 const NEGATIVE_STATUSES = new Set(['poison', 'burn', 'slow', 'stun']);
 const TURN_END_BUFFS = new Set(['atk_up', 'def_up', 'mag_up', 'shield']);
@@ -11842,6 +12967,19 @@ function inferBackdrop(groupId = '') {
   return 'field';
 }
 
+function getActionCtbWeight(actionType, id = null) {
+  if (actionType === 'defend') return 70;
+  if (actionType === 'scraft') return SKILLS[id]?.ctbWeight ?? 70;
+  if (actionType === 'wait') return 65;
+  if (actionType === 'item') return 85;
+  if (actionType === 'attack') return 100;
+  if (actionType === 'skill' || actionType === 'craft' || actionType === 'magic') {
+    const sk = SKILLS[id];
+    return sk?.ctbWeight ?? (sk?.category === 'scraft' ? 70 : sk?.isMagic ? 120 : 108);
+  }
+  return 100;
+}
+
 class BattleEngine {
   constructor(gameState, groupId, options = {}) {
     if (!gameState || !Array.isArray(gameState.party)) {
@@ -11863,6 +13001,10 @@ class BattleEngine {
     this.onBattleEnd = this.options.onBattleEnd || null;
     this.onBossPhase2 = this.options.onBossPhase2 || null;
     this.onEnemyKilled = this.options.onEnemyKilled || null;
+    this.autoBattle = Boolean(this.options.autoBattle);
+    this.battleSpeed = this.options.battleSpeed === 2 ? 2 : 1;
+    this.fastForwardHeld = false;
+    this._autoTimer = 0;
 
     this.initialSnapshot = {
       party: structuredClone(gameState.party || []),
@@ -11910,6 +13052,8 @@ class BattleEngine {
     this._deferredTexts = [];
     this._deferredSfx = [];
     this.enemyThinkTimer = 0;
+    this._autoTimer = 0;
+    this.fastForwardHeld = false;
     this._onAnimDone = null;
     this.phase = 'INTRO';
     this.introTimer = this.options.instant ? 0 : 0.75;
@@ -11933,12 +13077,12 @@ class BattleEngine {
       const totals = computeHeroTotalStats(hero, ITEMS);
       const startHp = Math.max(0, Math.min(totals.maxHp, safeInt(hero.hp, totals.maxHp)));
       const startMp = Math.max(0, Math.min(totals.maxMp, safeInt(hero.mp, totals.maxMp)));
-      let startCp = Math.max(0, Math.min(100, safeInt(hero.cp, 25)));
+      let startCp = Math.max(0, Math.min(200, safeInt(hero.cp, 25)));
       let actionGauge = 0;
 
       if (this.mode === 'preemptive') {
         actionGauge = 85;
-        startCp = Math.min(100, startCp + 15);
+        startCp = Math.min(200, startCp + 15);
       }
 
       const heroUnit = {
@@ -11958,7 +13102,7 @@ class BattleEngine {
         mp: startMp,
         maxMp: totals.maxMp,
         cp: startCp,
-        maxCp: 100,
+        maxCp: 200,
         atk: totals.atk,
         def: totals.def,
         mag: totals.mag,
@@ -12059,7 +13203,7 @@ class BattleEngine {
         drops: Array.isArray(def.drops) ? def.drops.map((d) => ({ ...d })) : [],
         col: pos.col,
         row: pos.row,
-        dir: entry.dir || 'left',
+        dir: this.mode === 'preemptive' ? 'right' : (entry.dir || 'left'),
         actionGauge: this.mode === 'ambush' ? 85 : 0,
         statuses: [],
         defending: false,
@@ -12184,13 +13328,15 @@ class BattleEngine {
     }
   }
 
-  _addFloatingText(col, row, text, color = '#ffffff', isCrit = false) {
+  _addFloatingText(col, row, text, color = '#ffffff', isCrit = false, extra = {}) {
     const entry = {
       col,
       row,
       text: String(text),
       color,
       isCrit,
+      yOffset: safeNum(extra?.yOffset, 0),
+      subTag: Boolean(extra?.subTag),
       timer: isCrit ? 1.15 : 0.9,
       maxTimer: isCrit ? 1.15 : 0.9,
     };
@@ -12711,6 +13857,158 @@ class BattleEngine {
     return queue;
   }
 
+  getActionCtbWeight(actionType, id = null) {
+    return getActionCtbWeight(actionType, id);
+  }
+
+  previewTurnQueue(count = 8, hypotheticalWeight = 100) {
+    const alive = this.getAliveUnits();
+    if (alive.length === 0 || count <= 0) {
+      return { queue: [], nextSelfIndex: -1 };
+    }
+
+    const queue = [];
+    const activeTakingTurn = Boolean(
+      this.activeUnit &&
+      this.activeUnit.hp > 0 &&
+      ['PLAYER_COMMAND', 'MOVE_SELECT', 'TARGET_SELECT', 'ENEMY_TURN'].includes(this.phase),
+    );
+
+    if (activeTakingTurn) {
+      queue.push(this.activeUnit);
+    }
+
+    const deltaGauge = 100 - safeNum(hypotheticalWeight, 100);
+    const sim = alive.map((u, idx) => ({
+      unit: u,
+      gauge: (activeTakingTurn && u === this.activeUnit)
+        ? Math.max(-60, safeNum(u.actionGauge, 0) + deltaGauge)
+        : safeNum(u.actionGauge, 0),
+      spd: this.getEffectiveSpd(u),
+      idx,
+    }));
+
+    let guard = 0;
+    while (queue.length < count && guard < 1000) {
+      guard++;
+      let ready = sim.filter((s) => s.gauge >= 100);
+      let tickGuard = 0;
+      while (ready.length === 0 && tickGuard < 500) {
+        tickGuard++;
+        for (const entry of sim) {
+          entry.gauge += entry.spd;
+        }
+        ready = sim.filter((s) => s.gauge >= 100);
+      }
+
+      if (ready.length === 0) break;
+
+      ready.sort((a, b) => {
+        if (b.gauge !== a.gauge) return b.gauge - a.gauge;
+        if (b.spd !== a.spd) return b.spd - a.spd;
+        if (a.unit.team !== b.unit.team) return a.unit.team === 'hero' ? -1 : 1;
+        return a.idx - b.idx;
+      });
+
+      const winner = ready[0];
+      winner.gauge -= 100;
+      queue.push(winner.unit);
+    }
+
+    const activeId = this.activeUnit?.id;
+    let nextSelfIndex = -1;
+    if (activeId != null) {
+      for (let i = 1; i < queue.length; i++) {
+        if (queue[i].id === activeId) {
+          nextSelfIndex = i;
+          break;
+        }
+      }
+    }
+
+    return { queue, nextSelfIndex };
+  }
+
+  toggleAutoBattle() {
+    this.autoBattle = !this.autoBattle;
+    this._autoTimer = 0;
+    return this.autoBattle;
+  }
+
+  setAutoBattle(on) {
+    this.autoBattle = Boolean(on);
+    this._autoTimer = 0;
+    return this.autoBattle;
+  }
+
+  toggleBattleSpeed() {
+    this.battleSpeed = this.battleSpeed === 2 ? 1 : 2;
+    return this.battleSpeed;
+  }
+
+  setBattleSpeed(mult) {
+    this.battleSpeed = mult === 2 ? 2 : 1;
+    return this.battleSpeed;
+  }
+
+  setFastForward(held) {
+    this.fastForwardHeld = Boolean(held);
+    return this.fastForwardHeld;
+  }
+
+  executeAutoHeroTurn(opts = {}) {
+    const unit = this.activeUnit;
+    if (!unit || unit.team !== 'hero' || unit.hp <= 0) return false;
+    if (!['PLAYER_COMMAND', 'MOVE_SELECT', 'TARGET_SELECT'].includes(this.phase)) return false;
+
+    if (this.phase !== 'PLAYER_COMMAND') {
+      this.pendingAction = null;
+      this.attackableTiles = [];
+      this.previewAoETiles = [];
+      this.previewMovePath = [];
+      this.phase = 'PLAYER_COMMAND';
+    }
+
+    const plan = chooseHeroAutoAction(this);
+    if (!plan) return false;
+    const animate = opts.animate ?? !this.options.instant;
+
+    const runAction = () => {
+      if (!this.activeUnit || this.activeUnit !== unit || unit.hp <= 0 || unit.hasActed) return false;
+      let ok = false;
+      if (plan.actionType === 'scraft' || plan.actionType === 'skill') {
+        ok = this.executeSkill(plan.skillId, plan.targetCol, plan.targetRow, { animate });
+      } else if (plan.actionType === 'item') {
+        ok = this.executeItem(plan.itemId, plan.targetCol, plan.targetRow, { animate });
+      } else if (plan.actionType === 'attack') {
+        ok = this.executeAttack(plan.targetCol, plan.targetRow, { animate });
+      } else if (plan.actionType === 'defend') {
+        ok = this.executeDefend({ animate });
+      } else {
+        ok = this.waitTurn({ animate: false });
+      }
+      if (!ok && this.phase === 'PLAYER_COMMAND' && this.activeUnit === unit && !unit.hasActed) {
+        ok = this.waitTurn({ animate: false });
+      }
+      return ok;
+    };
+
+    if (plan.moveTo && !unit.hasMoved && (plan.moveTo.col !== unit.col || plan.moveTo.row !== unit.row)) {
+      const moved = this.moveActiveUnit(plan.moveTo.col, plan.moveTo.row, { animate });
+      if (!moved) return false;
+      if (animate && this.phase === 'ANIMATING') {
+        const prevDone = this._onAnimDone;
+        this._onAnimDone = () => {
+          prevDone?.();
+          runAction();
+        };
+        return true;
+      }
+    }
+
+    return runAction();
+  }
+
   skipIntro() {
     if (this.phase === 'INTRO') {
       this.introTimer = 0;
@@ -12755,7 +14053,8 @@ class BattleEngine {
   }
 
   update(dt) {
-    const delta = Math.max(0, safeNum(dt, 0));
+    const speedMult = (this.battleSpeed === 2 ? 2 : 1) * (this.fastForwardHeld ? 1.75 : 1);
+    const delta = Math.max(0, safeNum(dt, 0)) * speedMult;
     if (delta <= 0) {
       this._stepVisualTimers(0);
       return;
@@ -12764,12 +14063,13 @@ class BattleEngine {
     let remaining = delta;
     const maxSubStep = 0.04;
     let safety = 0;
-    while (remaining > 1e-6 && safety < 160) {
+    while (remaining > 1e-6 && safety < 320) {
       safety += 1;
       const hasTimed =
         this.phase === 'ANIMATING' ||
         this._scheduledEvents.length > 0 ||
-        this.units.some((u) => u.motionTrack);
+        this.units.some((u) => u.motionTrack) ||
+        (this.autoBattle && this.phase === 'PLAYER_COMMAND');
       const step = hasTimed ? Math.min(maxSubStep, remaining) : remaining;
       remaining -= step;
 
@@ -12789,6 +14089,18 @@ class BattleEngine {
         this.animTimer -= step;
         if (this.animTimer <= 0) {
           this._completeAnimation();
+        }
+        continue;
+      }
+      if (this.phase === 'PLAYER_COMMAND') {
+        if (this.autoBattle && this.activeUnit?.team === 'hero') {
+          this._autoTimer += step;
+          if (this._autoTimer >= 0.20) {
+            this._autoTimer = 0;
+            this.executeAutoHeroTurn({ animate: !this.options.instant });
+          }
+        } else {
+          this._autoTimer = 0;
         }
         continue;
       }
@@ -12876,6 +14188,7 @@ class BattleEngine {
 
       if (unit.team === 'hero') {
         this.phase = 'PLAYER_COMMAND';
+        this._autoTimer = 0;
         this.reachableTiles = getReachableTiles(this.grid, unit, this.units);
         return unit;
       }
@@ -12951,8 +14264,11 @@ class BattleEngine {
     unit.statuses = kept;
   }
 
-  _finishUnitTurn(unit, { withAnimationDelay = false, animDuration = 0.35 } = {}) {
+  _finishUnitTurn(unit, { withAnimationDelay = false, animDuration = 0.35, actionWeight = 100 } = {}) {
     if (unit) {
+      if (unit.hp > 0) {
+        unit.actionGauge = Math.max(-60, safeNum(unit.actionGauge, 0) + (100 - safeNum(actionWeight, 100)));
+      }
       this._tickTurnEndBuffs(unit);
     }
     this.pendingAction = null;
@@ -13110,6 +14426,9 @@ class BattleEngine {
     const defaultMin = skill.targetType === 'ally' ? 0 : 1;
     const minRng = skill.minRange ?? defaultMin;
     const maxRng = skill.range ?? unit.rng ?? 1;
+    if (maxRng === 0 && minRng === 0) {
+      return [{ col: unit.col, row: unit.row }];
+    }
     return getAttackableTiles(unit, unit.col, unit.row, minRng, maxRng);
   }
 
@@ -13213,13 +14532,150 @@ class BattleEngine {
       );
     }
     const skill = SKILLS[id];
+    const aoeCenter = skill?.centerOnSelf ? this.activeUnit : { col: targetCol, row: targetRow };
     return getAoETiles(
       skill?.shape || 'single',
       this.activeUnit,
-      { col: targetCol, row: targetRow },
+      aoeCenter,
       this.activeUnit.team,
       this.units,
     );
+  }
+
+  estimateActionPreview(targetCol, targetRow, overrideAction = null) {
+    const unit = this.activeUnit;
+    if (!unit || unit.hp <= 0) return [];
+    const action = overrideAction || this.pendingAction || { actionType: 'attack', id: null };
+    const { actionType, id } = action;
+    const tCol = safeInt(targetCol, unit.col);
+    const tRow = safeInt(targetRow, unit.row);
+    const results = [];
+
+    if (actionType === 'item') {
+      const item = ITEMS[id];
+      if (!item) return [];
+      const eff = item.effect || item;
+      const aoeTiles = getAoETiles(item.shape || 'single', unit, { col: tCol, row: tRow }, unit.team, this.units);
+      const seen = new Set();
+      for (const tile of aoeTiles) {
+        if (item.targetType === 'enemy') {
+          const target = this.getUnitAt(tile.col, tile.row);
+          if (!target || target.team === unit.team || seen.has(target)) continue;
+          seen.add(target);
+          const elemMult = getElementMultiplier(eff.element || 'physical', target.weaknesses, target.resistances);
+          let dmg = Math.max(1, Math.round((eff.damage || 50) * elemMult));
+          if (isValenUnit(target) && this.valenPhase2 && this.hasAliveCrystal()) {
+            dmg = Math.max(1, Math.round(dmg * 0.5));
+          }
+          results.push({
+            unit: target,
+            col: target.col,
+            row: target.row,
+            kind: 'damage',
+            amount: dmg,
+            flank: 'FRONT',
+            flankMult: 1.0,
+            elemRelation: elemMult > 1.1 ? 'weak' : elemMult < 0.9 ? 'resist' : 'neutral',
+            guaranteedHit: true,
+            hasCombo: false,
+            knockback: false,
+          });
+        } else {
+          const ally = this.units.find(
+            (u) => u.team === unit.team && u.col === tile.col && u.row === tile.row && (u.hp > 0 || eff.revive),
+          );
+          if (!ally || seen.has(ally)) continue;
+          seen.add(ally);
+          const healAmt = eff.revive && ally.hp <= 0
+            ? Math.max(1, Math.round(ally.maxHp * (eff.healRatio || 0.5)))
+            : Math.max(0, safeInt(eff.healHp, 0));
+          results.push({
+            unit: ally,
+            col: ally.col,
+            row: ally.row,
+            kind: healAmt > 0 ? 'heal' : 'buff',
+            amount: healAmt,
+            flank: 'FRONT',
+            flankMult: 1.0,
+            elemRelation: 'neutral',
+            guaranteedHit: true,
+            hasCombo: false,
+            knockback: false,
+          });
+        }
+      }
+      return results;
+    }
+
+    const isAttack = actionType === 'attack';
+    const skillId = actionType === 'scraft' ? (id || unit.sCraftId) : id;
+    const skill = isAttack ? null : SKILLS[skillId];
+    if (!isAttack && !skill) return [];
+
+    let aoeTiles;
+    if (skill?.shape === 'all_allies' && skill?.revive) {
+      aoeTiles = this.units.filter((u) => u.team === unit.team).map((u) => ({ col: u.col, row: u.row }));
+    } else if (isAttack) {
+      aoeTiles = isInBounds(tCol, tRow) ? [{ col: tCol, row: tRow }] : [];
+    } else {
+      const aoeCenter = skill.centerOnSelf ? unit : { col: tCol, row: tRow };
+      aoeTiles = getAoETiles(skill.shape || 'single', unit, aoeCenter, unit.team, this.units);
+    }
+
+    const isSCraft = skill?.category === 'scraft';
+    const overchargeMult = isSCraft ? (1 + Math.max(0, Math.max(100, unit.cp || 100) - 100) / 200) : 1.0;
+    const seen = new Set();
+
+    if (isAttack || skill.targetType === 'enemy') {
+      for (const tile of aoeTiles) {
+        const target = this.getUnitAt(tile.col, tile.row);
+        if (!target || target.team === unit.team || seen.has(target)) continue;
+        seen.add(target);
+        const calc = this._computeStrikePreview(unit, target, skill, { overchargeMult });
+        results.push({
+          unit: target,
+          col: target.col,
+          row: target.row,
+          kind: 'damage',
+          amount: calc.amount,
+          flank: calc.flank.flank,
+          flankMult: calc.flank.multiplier,
+          elemRelation: calc.elemMult > 1.1 ? 'weak' : calc.elemMult < 0.9 ? 'resist' : 'neutral',
+          guaranteedHit: calc.isMagic || isSCraft || calc.flank.flank === 'BACK',
+          hasCombo: calc.hasCombo,
+          knockback: Boolean(skill?.knockback),
+        });
+      }
+      return results;
+    }
+
+    for (const tile of aoeTiles) {
+      const ally = this.units.find(
+        (u) => u.team === unit.team && u.col === tile.col && u.row === tile.row && (u.hp > 0 || skill.revive),
+      );
+      if (!ally || seen.has(ally)) continue;
+      seen.add(ally);
+      let healAmt = 0;
+      if (skill.revive && ally.hp <= 0) {
+        healAmt = Math.max(1, Math.round(ally.maxHp * (skill.healRatio || 0.5) * overchargeMult));
+      } else if ((skill.healRatio || 0) > 0) {
+        healAmt = this._computeSupportHeal(unit, ally, skill, overchargeMult);
+      }
+      results.push({
+        unit: ally,
+        col: ally.col,
+        row: ally.row,
+        kind: healAmt > 0 ? 'heal' : 'buff',
+        amount: healAmt,
+        flank: 'FRONT',
+        flankMult: 1.0,
+        elemRelation: 'neutral',
+        guaranteedHit: true,
+        hasCombo: false,
+        knockback: false,
+      });
+    }
+    return results;
   }
 
   updateCursor(col, row) {
@@ -13287,7 +14743,7 @@ class BattleEngine {
     if (animate) {
       this._beginVisualDeferral();
       this._resolveOffensiveStrike(unit, target, null);
-      if (unit.hp > 0) unit.cp = Math.min(100, (unit.cp || 0) + 15);
+      if (unit.hp > 0) unit.cp = Math.min(unit.maxCp || 200, (unit.cp || 0) + 15);
       unit.hasActed = true;
       this._playImpactSfx(isRanged ? 'bow' : 'slash');
       this._emitVfx(isRanged ? 'arrow_heavy' : 'slash', target.col, target.row);
@@ -13318,13 +14774,13 @@ class BattleEngine {
       }
     } else {
       this._resolveOffensiveStrike(unit, target, null);
-      if (unit.hp > 0) unit.cp = Math.min(100, (unit.cp || 0) + 15);
+      if (unit.hp > 0) unit.cp = Math.min(unit.maxCp || 200, (unit.cp || 0) + 15);
       unit.hasActed = true;
       this._playSfx(isRanged ? 'bow' : 'slash');
       this._emitVfx(isRanged ? 'arrow_heavy' : 'slash', target.col, target.row);
     }
 
-    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: animDur });
+    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: animDur, actionWeight: 100 });
     return true;
   }
 
@@ -13350,11 +14806,20 @@ class BattleEngine {
       unit.dir = dirToward(unit.col, unit.row, tCol, tRow);
     }
 
+    const isSCraft = skill.category === 'scraft';
+    let overchargeMult = 1.0;
+    let consumedCp = 0;
+
     unit.mp = Math.max(0, (unit.mp || 0) - (skill.mpCost || 0));
-    unit.cp = Math.max(0, (unit.cp || 0) - (skill.cpCost || 0));
+    if (isSCraft) {
+      consumedCp = Math.max(100, unit.cp || 100);
+      unit.cp = 0;
+      overchargeMult = 1 + Math.max(0, consumedCp - 100) / 200;
+    } else {
+      unit.cp = Math.max(0, (unit.cp || 0) - (skill.cpCost || 0));
+    }
 
     const animate = opts.animate ?? (unit.team === 'hero' && !this.options.instant);
-    const isSCraft = skill.category === 'scraft';
     const isBow = String(skill.vfx || '').startsWith('arrow_');
     const isCaster = Boolean(skill.isMagic || skill.targetType === 'ally');
 
@@ -13362,6 +14827,8 @@ class BattleEngine {
       this.sCraftCutIn = {
         unit,
         skill,
+        overchargeMult,
+        consumedCp,
         timer: 1.1,
         duration: 1.1,
       };
@@ -13375,13 +14842,25 @@ class BattleEngine {
       this._beginVisualDeferral();
     }
 
+    if (isSCraft && consumedCp >= 115) {
+      this._addFloatingText(
+        unit.col,
+        unit.row,
+        `OVERCHARGE +${Math.round((overchargeMult - 1) * 100)}%!`,
+        '#ffe066',
+        false,
+        { yOffset: -16 },
+      );
+    }
+
     let targets = [];
     const affectedTiles = [];
     if (skill.shape === 'all_allies' && skill.revive) {
       targets = this.units.filter((u) => u.team === unit.team);
       for (const u of targets) affectedTiles.push({ col: u.col, row: u.row });
     } else {
-      const aoeTiles = getAoETiles(skill.shape || 'single', unit, { col: tCol, row: tRow }, unit.team, this.units);
+      const aoeCenter = skill.centerOnSelf ? unit : { col: tCol, row: tRow };
+      const aoeTiles = getAoETiles(skill.shape || 'single', unit, aoeCenter, unit.team, this.units);
       for (const tile of aoeTiles) {
         affectedTiles.push(tile);
         this._emitVfx(skill.vfx || 'hit', tile.col, tile.row);
@@ -13393,17 +14872,17 @@ class BattleEngine {
     if (skill.targetType === 'enemy') {
       targets = targets.filter((u) => u.team !== unit.team && u.hp > 0);
       for (const target of targets) {
-        this._resolveOffensiveStrike(unit, target, skill);
+        this._resolveOffensiveStrike(unit, target, skill, { overchargeMult });
       }
     } else {
       targets = targets.filter((u) => u.team === unit.team && (u.hp > 0 || skill.revive));
       for (const ally of targets) {
-        this._resolveSupportSkill(unit, ally, skill);
+        this._resolveSupportSkill(unit, ally, skill, { overchargeMult });
       }
     }
 
     if (unit.team === 'hero' && skill.category === 'magic' && unit.hp > 0) {
-      unit.cp = Math.min(100, (unit.cp || 0) + 5);
+      unit.cp = Math.min(unit.maxCp || 200, (unit.cp || 0) + 8);
     }
 
     unit.hasActed = true;
@@ -13459,7 +14938,11 @@ class BattleEngine {
       }
     }
 
-    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: animDur });
+    this._finishUnitTurn(unit, {
+      withAnimationDelay: animate,
+      animDuration: animDur,
+      actionWeight: getActionCtbWeight(skill.category, skillId),
+    });
     return true;
   }
 
@@ -13560,7 +15043,7 @@ class BattleEngine {
       this._playSfx(item.sfx || 'heal');
     }
 
-    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: 0.42 });
+    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: 0.42, actionWeight: 85 });
     return true;
   }
 
@@ -13571,17 +15054,17 @@ class BattleEngine {
 
     unit.defending = true;
     unit.hasActed = true;
-    unit.cp = Math.min(100, (unit.cp || 0) + 10);
+    unit.cp = Math.min(unit.maxCp || 200, (unit.cp || 0) + 15);
     this._playSfx('buff');
     this._emitVfx('shield_holy', unit.col, unit.row);
     this._addFloatingText(unit.col, unit.row, '방어 태세', '#5dade2');
-    this._log(`${unit.name}은(는) 방어 태세를 취했다. (피해 경감 +35%)`);
+    this._log(`${unit.name}은(는) 방어 태세를 취했다. (피해 40% 경감 · CP +15)`);
 
     const animate = opts.animate ?? (unit.team === 'hero' && !this.options.instant);
     if (animate) {
       this._startUnitPose(unit, 'cast', 0.26, { floatPx: 2 });
     }
-    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: 0.30 });
+    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: 0.30, actionWeight: 70 });
     return true;
   }
 
@@ -13596,7 +15079,7 @@ class BattleEngine {
     unit.hasActed = true;
     this._log(`${unit.name}은(는) 대기했다.`);
     const animate = opts.animate ?? false;
-    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: 0.15 });
+    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: 0.15, actionWeight: 65 });
     return true;
   }
 
@@ -13635,19 +15118,110 @@ class BattleEngine {
     }
   }
 
-  _resolveOffensiveStrike(attacker, target, skill = null) {
+  _calcHitDamage(attacker, target, skill, { power, elemMult, flank, variance = 1.0, armorPierce = 0 }) {
+    const isMagic = Boolean(skill?.isMagic);
+    let dmg;
+    if (isMagic) {
+      let mag = Math.max(1, safeNum(attacker.mag, 10));
+      if (this.hasStatus(attacker, 'mag_up')) mag = Math.round(mag * 1.25);
+
+      let defMag = Math.max(0, safeNum(target.defMag, target.def ?? 10));
+      if (this.hasStatus(target, 'def_up')) defMag = Math.round(defMag * 1.25);
+      if (target.defending) defMag = Math.round(defMag * 1.35);
+      defMag = Math.round(defMag * (1 - armorPierce));
+
+      dmg = calcMagicalDamage({
+        mag,
+        defMag,
+        power,
+        elemMult,
+        variance,
+      });
+    } else {
+      let atk = Math.max(1, safeNum(attacker.atk, 10));
+      if (this.hasStatus(attacker, 'atk_up')) atk = Math.round(atk * 1.25);
+
+      let def = Math.max(0, safeNum(target.def, 8));
+      if (this.hasStatus(target, 'def_up')) def = Math.round(def * 1.25);
+      if (target.defending) def = Math.round(def * 1.35);
+      def = Math.round(def * (1 - armorPierce));
+
+      dmg = calcPhysicalDamage({
+        atk,
+        def,
+        power,
+        flankMult: flank.multiplier,
+        elemMult,
+        variance,
+      });
+    }
+    return dmg;
+  }
+
+  _computeStrikePreview(attacker, target, skill = null, { overchargeMult = 1.0 } = {}) {
+    const isMagic = Boolean(skill?.isMagic);
+    const totalPower = skill ? safeNum(skill.power, 1.0) : 1.0;
+    const hasCombo = Boolean(
+      skill &&
+      Array.isArray(skill.bonusVsStatus) &&
+      skill.bonusVsStatus.some((sid) => this.hasStatus(target, sid)),
+    );
+    const comboMult = hasCombo ? safeNum(skill.comboMult, 1.30) : 1.0;
+    const effectivePower = totalPower * overchargeMult * comboMult;
+    const element = skill?.element || attacker.element || 'physical';
+    const elemMult = getElementMultiplier(element, target.weaknesses, target.resistances);
+    const flank = isMagic
+      ? { flank: 'FRONT', multiplier: 1.0, critBonus: 0 }
+      : computeFlankBonus(attacker, target, target.dir);
+    const armorPierce = Math.max(0, Math.min(0.5, safeNum(skill?.armorPierce, 0)));
+
+    let dmg = this._calcHitDamage(attacker, target, skill, {
+      power: effectivePower,
+      elemMult,
+      flank,
+      variance: 1.0,
+      armorPierce,
+    });
+    if (target.defending) {
+      dmg = Math.max(1, Math.round(dmg * 0.60));
+    }
+    if (isValenUnit(target) && this.valenPhase2 && this.hasAliveCrystal()) {
+      dmg = Math.max(1, Math.round(dmg * 0.5));
+    }
+    return { amount: dmg, flank, elemMult, isMagic, hasCombo };
+  }
+
+  _computeSupportHeal(caster, ally, skill, overchargeMult = 1.0) {
+    let mag = Math.max(1, safeNum(caster.mag, 10));
+    if (this.hasStatus(caster, 'mag_up')) mag = Math.round(mag * 1.25);
+
+    const ratioHeal = Math.round(ally.maxHp * skill.healRatio);
+    const magicHeal = skill.isMagic && (skill.power || 0) > 0 ? Math.round(mag * skill.power * 1.25) : 0;
+    const baseHeal = Math.max(1, Math.max(ratioHeal, Math.round(ratioHeal * 0.65 + magicHeal * 0.65)));
+    return Math.max(1, Math.round(baseHeal * overchargeMult));
+  }
+
+  _resolveOffensiveStrike(attacker, target, skill = null, strikeOpts = {}) {
     if (!attacker || !target || target.hp <= 0) return;
 
     const isMagic = Boolean(skill?.isMagic);
     const isSCraft = skill?.category === 'scraft';
     const hits = Math.max(1, safeInt(skill?.hits, 1));
-    const totalPower = skill ? safeNum(skill.power, 1.0) : 1.0;
+    const overchargeMult = safeNum(strikeOpts?.overchargeMult, 1.0);
+    const hasCombo = Boolean(
+      skill &&
+      Array.isArray(skill.bonusVsStatus) &&
+      skill.bonusVsStatus.some((sid) => this.hasStatus(target, sid)),
+    );
+    const comboMult = hasCombo ? safeNum(skill.comboMult, 1.30) : 1.0;
+    const totalPower = (skill ? safeNum(skill.power, 1.0) : 1.0) * overchargeMult * comboMult;
     const perHitPower = totalPower / hits;
     const element = skill?.element || attacker.element || 'physical';
     const elemMult = getElementMultiplier(element, target.weaknesses, target.resistances);
     const flank = isMagic
       ? { flank: 'FRONT', multiplier: 1.0, critBonus: 0 }
       : computeFlankBonus(attacker, target, target.dir);
+    const armorPierce = Math.max(0, Math.min(0.5, safeNum(skill?.armorPierce, 0)));
 
     // Evasion check for physical non-SCraft, non-BACK strikes
     if (!isMagic && !isSCraft && flank.flank !== 'BACK') {
@@ -13662,6 +15236,8 @@ class BattleEngine {
 
     let totalDamage = 0;
     let anyCrit = false;
+    const hitCol = target.col;
+    const hitRow = target.row;
 
     for (let h = 0; h < hits; h++) {
       if (target.hp <= 0) break;
@@ -13671,42 +15247,19 @@ class BattleEngine {
       const isCrit = this.rng.chance(critChance);
       if (isCrit) anyCrit = true;
 
-      let dmg;
-      if (isMagic) {
-        let mag = Math.max(1, safeNum(attacker.mag, 10));
-        if (this.hasStatus(attacker, 'mag_up')) mag = Math.round(mag * 1.25);
-
-        let defMag = Math.max(0, safeNum(target.defMag, target.def ?? 10));
-        if (this.hasStatus(target, 'def_up')) defMag = Math.round(defMag * 1.25);
-        if (target.defending) defMag = Math.round(defMag * 1.35);
-
-        dmg = calcMagicalDamage({
-          mag,
-          defMag,
-          power: perHitPower,
-          elemMult,
-          variance,
-        });
-      } else {
-        let atk = Math.max(1, safeNum(attacker.atk, 10));
-        if (this.hasStatus(attacker, 'atk_up')) atk = Math.round(atk * 1.25);
-
-        let def = Math.max(0, safeNum(target.def, 8));
-        if (this.hasStatus(target, 'def_up')) def = Math.round(def * 1.25);
-        if (target.defending) def = Math.round(def * 1.35);
-
-        dmg = calcPhysicalDamage({
-          atk,
-          def,
-          power: perHitPower,
-          flankMult: flank.multiplier,
-          elemMult,
-          variance,
-        });
-      }
+      let dmg = this._calcHitDamage(attacker, target, skill, {
+        power: perHitPower,
+        elemMult,
+        flank,
+        variance,
+        armorPierce,
+      });
 
       if (isCrit) {
         dmg = Math.max(1, Math.round(dmg * 1.5));
+      }
+      if (target.defending) {
+        dmg = Math.max(1, Math.round(dmg * 0.60));
       }
 
       totalDamage += this._applyDamage(attacker, target, dmg, {
@@ -13718,8 +15271,24 @@ class BattleEngine {
     }
 
     if (hits > 1 && totalDamage > 0) {
-      const tag = anyCrit ? `CRIT! -${totalDamage}` : `${hits}HIT -${totalDamage}`;
-      this._addFloatingText(target.col, target.row, tag, anyCrit ? '#f4d03f' : '#ff6b6b', anyCrit);
+      const weakPrefix = elemMult > 1.1 ? 'WEAK! ' : '';
+      const tag = anyCrit ? `CRIT! ${weakPrefix}-${totalDamage}` : `${weakPrefix}${hits}HIT -${totalDamage}`;
+      const color = anyCrit ? '#f4d03f' : (elemMult > 1.1 ? '#ff9f43' : '#ff6b6b');
+      this._addFloatingText(hitCol, hitRow, tag, color, anyCrit);
+    }
+
+    if (!isMagic) {
+      if (flank.flank === 'BACK') {
+        this._addFloatingText(hitCol, hitRow, 'BACK ×1.30!', '#6dffb3', false, { yOffset: -15 });
+      } else if (flank.flank === 'SIDE') {
+        this._addFloatingText(hitCol, hitRow, 'SIDE ×1.15!', '#70e4ff', false, { yOffset: -15 });
+      }
+    }
+    if (elemMult < 0.9) {
+      this._addFloatingText(hitCol, hitRow, 'RESIST', '#95a5a6', false, { yOffset: 12 });
+    }
+    if (hasCombo) {
+      this._addFloatingText(hitCol, hitRow, `연계 ×${comboMult.toFixed(2)}!`, '#ffd166', false, { yOffset: -26 });
     }
 
     if (anyCrit) {
@@ -13730,7 +15299,7 @@ class BattleEngine {
     const flankLabel = !isMagic && flank.flank !== 'FRONT' ? ` [${flank.flank}]` : '';
     this._log(`${attacker.name}의 ${actionName}${flankLabel}! ${target.name}에게 ${totalDamage} 피해!`);
 
-    // Status effect and AT delay on surviving target
+    // Status effect, AT delay, and knockback on surviving target
     if (target.hp > 0 && skill) {
       if (skill.statusEffect && this.rng.chance(skill.statusEffect.chance ?? 1)) {
         this._applyStatus(target, skill.statusEffect.id, skill.statusEffect.duration || 2);
@@ -13739,16 +15308,36 @@ class BattleEngine {
       if ((skill.delayAction || 0) > 0) {
         const delayAmt = skill.delayAction < 1 ? Math.round(skill.delayAction * 100) : skill.delayAction;
         target.actionGauge = Math.max(-50, safeNum(target.actionGauge, 0) - delayAmt);
-        this._addFloatingText(target.col, target.row, 'DELAY!', '#f5b041');
+        this._addFloatingText(target.col, target.row, `DELAY -${delayAmt}`, '#f5b041', false, { yOffset: 14 });
+      }
+      if ((skill.knockback || 0) > 0 && totalDamage > 0 && target.hp > 0) {
+        const canMove = target.mov > 0 && !target.isBoss;
+        const kb = canMove ? getKnockbackDestination(this.grid, attacker, target, this.units) : { blocked: true };
+        if (canMove && !kb.blocked) {
+          target.col = kb.col;
+          target.row = kb.row;
+          target.visualX = kb.col;
+          target.visualY = kb.row;
+          this._addFloatingText(kb.col, kb.row, '밀치기!', '#85c1e9', false, { yOffset: -8 });
+          this._log(`${target.name}이(가) 뒤로 밀려났다!`);
+        } else {
+          const crashDmg = Math.max(1, Math.round(totalDamage * 0.25));
+          this._applyDamage(attacker, target, crashDmg, {
+            label: `충돌! -${crashDmg}`,
+            color: '#ff9f43',
+          });
+          this._log(`${target.name}이(가) 충돌 충격으로 ${crashDmg} 추가 피해를 입었다!`);
+        }
       }
     }
   }
 
-  _resolveSupportSkill(caster, ally, skill) {
+  _resolveSupportSkill(caster, ally, skill, supportOpts = {}) {
     if (!ally) return;
+    const overchargeMult = safeNum(supportOpts?.overchargeMult, 1.0);
 
     if (skill.revive && ally.hp <= 0) {
-      const revHp = Math.max(1, Math.round(ally.maxHp * (skill.healRatio || 0.5)));
+      const revHp = Math.max(1, Math.round(ally.maxHp * (skill.healRatio || 0.5) * overchargeMult));
       ally.hp = revHp;
       ally.alive = true;
       this._addFloatingText(ally.col, ally.row, `부활 +${revHp}`, '#58d68d');
@@ -13763,16 +15352,21 @@ class BattleEngine {
     }
 
     if ((skill.healRatio || 0) > 0) {
-      let mag = Math.max(1, safeNum(caster.mag, 10));
-      if (this.hasStatus(caster, 'mag_up')) mag = Math.round(mag * 1.25);
-
-      const ratioHeal = Math.round(ally.maxHp * skill.healRatio);
-      const magicHeal = skill.isMagic && (skill.power || 0) > 0 ? Math.round(mag * skill.power * 1.25) : 0;
-      const healAmt = Math.max(1, Math.max(ratioHeal, Math.round(ratioHeal * 0.65 + magicHeal * 0.65)));
+      const healAmt = this._computeSupportHeal(caster, ally, skill, overchargeMult);
 
       ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
       this._addFloatingText(ally.col, ally.row, `+${healAmt}`, '#58d68d');
       this._log(`${caster.name}의 ${skill.name}! ${ally.name} HP +${healAmt}`);
+    }
+
+    if ((skill.grantCp || 0) > 0) {
+      const maxCp = ally.maxCp || (ally.team === 'hero' ? 200 : 100);
+      const beforeCp = ally.cp || 0;
+      ally.cp = Math.min(maxCp, beforeCp + skill.grantCp);
+      this._addFloatingText(ally.col, ally.row, `CP +${skill.grantCp}`, '#ffe066', false, { yOffset: -14 });
+      if (ally.cp > beforeCp) {
+        this._log(`${ally.name}의 CP가 ${ally.cp - beforeCp} 회복되었다!`);
+      }
     }
 
     if (skill.buffEffect && STATUS_IDS.includes(skill.buffEffect.id)) {
@@ -13845,7 +15439,8 @@ class BattleEngine {
     if (target.hp <= 0) {
       this._handleUnitDeath(target);
     } else if (!opts.isDot && dmg > 0) {
-      target.cp = Math.min(100, (target.cp || 0) + 12);
+      const maxCp = target.maxCp || (target.team === 'hero' ? 200 : 100);
+      target.cp = Math.min(maxCp, (target.cp || 0) + 12);
     }
 
     return dmg;
@@ -14158,7 +15753,8 @@ class BattleEngine {
       if (animate) this._beginVisualDeferral();
       else this._playSfx(skill.sfx || (skill.isMagic ? 'fire' : 'slash'));
 
-      const aoeTiles = getAoETiles(skill.shape || 'single', enemy, { col: tCol, row: tRow }, enemy.team, this.units);
+      const aoeCenter = skill.centerOnSelf ? enemy : { col: tCol, row: tRow };
+      const aoeTiles = getAoETiles(skill.shape || 'single', enemy, aoeCenter, enemy.team, this.units);
       const touched = [];
       for (const t of aoeTiles) {
         this._emitVfx(skill.vfx || 'hit', t.col, t.row);
@@ -14261,7 +15857,7 @@ class BattleEngine {
 
     enemy.hasActed = true;
     const totalDur = actionDelay + strikeDur;
-    this._finishUnitTurn(enemy, { withAnimationDelay, animDuration: totalDur });
+    this._finishUnitTurn(enemy, { withAnimationDelay, animDuration: totalDur, actionWeight: 100 });
     return action;
   }
 
@@ -14299,7 +15895,7 @@ class BattleEngine {
         hero.hp = Math.max(1, Math.min(totals.maxHp, unit.hp));
       }
       hero.mp = Math.max(0, Math.min(totals.maxMp, unit.mp));
-      hero.cp = Math.max(0, Math.min(100, unit.cp));
+      hero.cp = Math.max(0, Math.min(hero.maxCp || 200, unit.cp));
     }
   }
 
@@ -14425,6 +16021,7 @@ class BattleEngine {
   }
 }
 
+__exports.getActionCtbWeight = getActionCtbWeight;
 __exports.BattleEngine = BattleEngine;
 
   });
@@ -14829,6 +16426,68 @@ const DIALOGUES = Object.freeze({
       portraitId: 'kaien',
       emote: '...',
       text: '《왕가의 맹세》: 어둠이 제단을 뒤덮는 날, 두 개의 봉인석을 밝혀 빛의 검과 정령의 노래로 심연을 잠재우라.',
+    },
+  ],
+
+  // =========================================================================
+  // Dungeon Puzzles: Spirit Trio & Ashen Ruins 4-Stone Resonance
+  // =========================================================================
+  dlg_woods_stele_hint: [
+    {
+      speaker: '정령의 삼중주 비석',
+      portraitId: 'statue_goddess',
+      emote: '...',
+      text: '《새벽의 빛이 숲을 깨우고, 한낮의 태양이 하늘을 채우며, 황혼의 노을이 잠들리라》 — 세 정령석을 새벽 → 한낮 → 황혼 순서대로 깨워라.',
+    },
+    {
+      speaker: '세리아',
+      portraitId: 'seria',
+      text: '순서가 어긋나면 빛이 흩어지는 것 같아요. 북서쪽의 새벽 정령석부터 시계 방향으로 차례차례 울려 보아요!',
+    },
+  ],
+
+  dlg_woods_spirit_solved: [
+    {
+      speaker: '세리아',
+      portraitId: 'seria',
+      emote: '!',
+      text: '세 정령석의 음색이 하나로 어우러졌어요! 숲의 정령이 우리에게 따스한 축복을 내리고 있어요!',
+    },
+    {
+      speaker: '카이엔',
+      portraitId: 'kaien',
+      emote: 'heart',
+      text: '파티 전원의 생명력과 마력이 한층 깊어졌다! (전원 최대 HP +18, 최대 MP +10, 고순도 에테르 +1, 150 G 획득!)',
+    },
+  ],
+
+  dlg_ruins_plaque_hint: [
+    {
+      speaker: '사방 공명의 석판',
+      portraitId: 'kaien',
+      emote: '...',
+      text: '《양 끝은 붉은 홍연으로 불타고, 안쪽 둘은 맑은 창공으로 가라앉을 때 성흔의 비보가 열리리라》 — 한 돌을 만지면 양옆의 돌도 함께 반전된다.',
+    },
+    {
+      speaker: '레이븐',
+      portraitId: 'raven',
+      emote: '!',
+      text: '즉, 네 개의 공명석을 [홍연 · 창공 · 창공 · 홍연] 상태로 맞추라는 거군. 지금 켜진 돌부터 차근차근 반전시켜 보자고.',
+    },
+  ],
+
+  dlg_ruins_resonance_solved: [
+    {
+      speaker: '세리아',
+      portraitId: 'seria',
+      emote: '!',
+      text: '사방의 공명석이 완벽한 대칭을 이뤘어요! 고대 마력진에서 찬란한 별빛이 피어오릅니다!',
+    },
+    {
+      speaker: '카이엔',
+      portraitId: 'kaien',
+      emote: 'heart',
+      text: '아스트랄 성흔의 가호가 검과 지팡이에 깃들었다! (파티 전원 공격력 +3, 마력 +3, 「성흔의 고대서」 획득!)',
     },
   ],
 });
@@ -16799,6 +18458,42 @@ class BattleUI {
     const phase = engine.phase;
     const activeUnit = getActiveUnit(engine);
 
+    // Top-right AUTO [Q] & Battle Speed [E] tactical controls (available in all live battle phases)
+    if (phase !== 'VICTORY' && phase !== 'DEFEAT') {
+      this.buttons.register({
+        id: 'battle_toggle_auto',
+        x: 734,
+        y: 18,
+        w: 66,
+        h: 50,
+        data: { type: 'toggle_auto' },
+        onClick: () => {
+          this._playSfx('confirm');
+          if (typeof engine.toggleAutoBattle === 'function') {
+            engine.toggleAutoBattle();
+          } else {
+            engine.autoBattle = !engine.autoBattle;
+          }
+        },
+      });
+      this.buttons.register({
+        id: 'battle_toggle_speed',
+        x: 804,
+        y: 18,
+        w: 64,
+        h: 50,
+        data: { type: 'toggle_speed' },
+        onClick: () => {
+          this._playSfx('cursor');
+          if (typeof engine.toggleBattleSpeed === 'function') {
+            engine.toggleBattleSpeed();
+          } else {
+            engine.battleSpeed = engine.battleSpeed === 2 ? 1 : 2;
+          }
+        },
+      });
+    }
+
     if (phase === 'PLAYER_COMMAND' && activeUnit && isHeroUnit(activeUnit)) {
       const menuX = 16;
       const menuY = 152;
@@ -16816,6 +18511,7 @@ class BattleUI {
           disabled: !enabled,
           data: { type: 'cmd', idx, cmdId: cmd.id },
           onClick: () => {
+            if (engine.autoBattle) engine.setAutoBattle?.(false);
             this.commandIndex = idx;
             this._triggerCommand(engine, activeUnit, cmd.id);
           },
@@ -16966,6 +18662,19 @@ class BattleUI {
 
     if (input) {
       this._lastInputIsTouch = Boolean(input.mouse?.isTouch);
+      battleEngine.setFastForward?.(Boolean(input.isSprintHeld?.()));
+
+      if (phase !== 'VICTORY' && phase !== 'DEFEAT') {
+        if (input.wasPressed?.('KeyQ')) {
+          this._playSfx('confirm');
+          battleEngine.toggleAutoBattle?.();
+        }
+        if (input.wasPressed?.('KeyE')) {
+          this._playSfx('cursor');
+          battleEngine.toggleBattleSpeed?.();
+        }
+      }
+
       const mx = input.mouse?.x ?? -1;
       const my = input.mouse?.y ?? -1;
 
@@ -17063,6 +18772,38 @@ class BattleUI {
               }
             } else {
               this._playSfx('cancel');
+            }
+          } else if (phase === 'PLAYER_COMMAND' && !this.subMenu && activeUnit && isHeroUnit(activeUnit)) {
+            if (battleEngine.autoBattle) battleEngine.setAutoBattle?.(false);
+            const units = battleEngine.units || [];
+            const clickedEnemy = units.find(
+              (u) => isUnitAlive(u) && !isHeroUnit(u) && u.col === gridCell.col && u.row === gridCell.row
+            );
+            const reachable = !activeUnit.hasMoved ? getReachableTiles(battleEngine, activeUnit) : [];
+            if (
+              !activeUnit.hasMoved &&
+              hasTile(reachable, gridCell.col, gridCell.row) &&
+              (gridCell.col !== activeUnit.col || gridCell.row !== activeUnit.row)
+            ) {
+              if (isTouch && !alreadyPreviewed) {
+                this._touchPreviewCol = gridCell.col;
+                this._touchPreviewRow = gridCell.row;
+                battleEngine.beginMoveSelect?.();
+                battleEngine.updateCursor?.(gridCell.col, gridCell.row);
+                this._playSfx('cursor');
+              } else {
+                this._touchPreviewCol = null;
+                this._touchPreviewRow = null;
+                this._playSfx('step');
+                callEngine(battleEngine, ['confirmMove', 'moveActiveUnit', 'executeMove'], gridCell.col, gridCell.row);
+              }
+            } else if (clickedEnemy && !activeUnit.hasActed) {
+              if (typeof battleEngine.beginTargetSelect === 'function' && battleEngine.beginTargetSelect('attack')) {
+                battleEngine.updateCursor?.(gridCell.col, gridCell.row);
+                this.cursorCol = gridCell.col;
+                this.cursorRow = gridCell.row;
+                this._playSfx('cursor');
+              }
             }
           }
         }
@@ -17168,24 +18909,73 @@ class BattleUI {
     this._updatePreviewTiles(battleEngine);
   }
 
-  _renderTurnOrderBar(ctx, battleEngine, renderer) {
-    drawWindow(ctx, 16, 10, 860, 66, { alpha: 0.92, cornerOrnaments: false });
+  _getPreviewCtbWeight(battleEngine) {
+    const activeUnit = getActiveUnit(battleEngine);
+    if (!activeUnit || !isHeroUnit(activeUnit)) return null;
+    const phase = battleEngine.phase;
+    const getW = (type, id = null) =>
+      typeof battleEngine.getActionCtbWeight === 'function'
+        ? battleEngine.getActionCtbWeight(type, id)
+        : (type === 'defend' || type === 'scraft' ? 70 : type === 'item' ? 85 : type === 'magic' ? 120 : 100);
 
-    ctx.font = `bold 13px ${FONT_FAMILY}`;
+    if (phase === 'TARGET_SELECT' && battleEngine.pendingAction) {
+      return getW(battleEngine.pendingAction.actionType, battleEngine.pendingAction.id);
+    }
+    if (phase === 'PLAYER_COMMAND') {
+      if (this.subMenu === 'item') return getW('item');
+      if (this.subMenu === 'skill' || this.subMenu === 'magic') {
+        const list = this._getUnitSkills(activeUnit, this.subMenu);
+        const entry = list[this.subIndex];
+        return entry ? getW(this.subMenu, entry.id) : null;
+      }
+      const cmd = COMMAND_DEFS[this.commandIndex]?.id;
+      if (!cmd || cmd === 'move') return null;
+      if (cmd === 'scraft') return getW('scraft', activeUnit.sCraftId);
+      if (cmd === 'skill') {
+        const first = this._getUnitSkills(activeUnit, 'skill')[0];
+        return first ? getW('skill', first.id) : 108;
+      }
+      if (cmd === 'magic') {
+        const first = this._getUnitSkills(activeUnit, 'magic')[0];
+        return first ? getW('magic', first.id) : 120;
+      }
+      return getW(cmd);
+    }
+    return null;
+  }
+
+  _renderTurnOrderBar(ctx, battleEngine, renderer) {
+    drawWindow(ctx, 16, 10, 862, 66, { alpha: 0.94, cornerOrnaments: false });
+
+    ctx.font = `bold 12px ${FONT_FAMILY}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    drawTextShadow(ctx, 'CTB 행동순', 30, 43, THEME_COLORS.textGold);
+    const previewWeight = this._getPreviewCtbWeight(battleEngine);
+    drawTextShadow(ctx, 'CTB 순번', 28, 34, THEME_COLORS.textGold);
+    if (previewWeight !== null) {
+      const wLabel = previewWeight <= 75 ? '고속' : previewWeight >= 115 ? '영창' : '표준';
+      ctx.font = `11px ${FONT_FAMILY}`;
+      drawTextShadow(ctx, `지연 ${previewWeight}(${wLabel})`, 28, 53, previewWeight <= 75 ? THEME_COLORS.positive : THEME_COLORS.textMuted);
+    }
 
-    const rawQueue = typeof battleEngine.getTurnQueue === 'function'
-      ? battleEngine.getTurnQueue(8)
-      : typeof battleEngine.getTurnOrder === 'function'
-        ? battleEngine.getTurnOrder(8)
-        : (battleEngine.turnOrder || []);
-    const queue = Array.isArray(rawQueue) ? rawQueue.slice(0, 8) : [];
+    let queue = [];
+    let nextSelfIndex = -1;
+    if (previewWeight !== null && typeof battleEngine.previewTurnQueue === 'function') {
+      const sim = battleEngine.previewTurnQueue(7, previewWeight);
+      queue = Array.isArray(sim?.queue) ? sim.queue.slice(0, 7) : [];
+      nextSelfIndex = typeof sim?.nextSelfIndex === 'number' ? sim.nextSelfIndex : -1;
+    } else {
+      const rawQueue = typeof battleEngine.getTurnQueue === 'function'
+        ? battleEngine.getTurnQueue(7)
+        : typeof battleEngine.getTurnOrder === 'function'
+          ? battleEngine.getTurnOrder(7)
+          : (battleEngine.turnOrder || []);
+      queue = Array.isArray(rawQueue) ? rawQueue.slice(0, 7) : [];
+    }
 
-    const startX = 114;
-    const slotW = 88;
-    const gap = 5;
+    const startX = 104;
+    const slotW = 86;
+    const gap = 4;
 
     queue.forEach((entry, idx) => {
       const unit = entry?.unit || entry;
@@ -17195,20 +18985,29 @@ class BattleUI {
       const sh = 50;
       const hero = isHeroUnit(unit);
       const isNow = idx === 0;
+      const isPredictedNext = idx > 0 && idx === nextSelfIndex;
 
-      ctx.fillStyle = hero ? (isNow ? '#5a2c18' : '#2a1912') : (isNow ? '#731826' : '#3d1018');
+      ctx.fillStyle = isPredictedNext
+        ? '#3f3414'
+        : hero
+          ? (isNow ? '#5a2c18' : '#2a1912')
+          : (isNow ? '#731826' : '#3d1018');
       ctx.fillRect(sx, sy, slotW, sh);
-      ctx.strokeStyle = isNow ? '#ffe394' : (hero ? '#b38844' : '#a83c4e');
-      ctx.lineWidth = isNow ? 2 : 1;
+      ctx.strokeStyle = isPredictedNext
+        ? '#74f0a2'
+        : isNow
+          ? '#ffe394'
+          : (hero ? '#b38844' : '#a83c4e');
+      ctx.lineWidth = isNow || isPredictedNext ? 2 : 1;
       ctx.strokeRect(sx, sy, slotW, sh);
 
       const portrait = resolvePortrait(renderer, unit.portraitId || unit.id);
       drawPortraitBox(
         ctx,
         portrait,
-        sx + 4,
-        sy + 5,
-        36,
+        sx + 3,
+        sy + 7,
+        34,
         unit.name || '?',
         hero ? THEME_COLORS.goldBright : '#ff7b93',
       );
@@ -17217,11 +19016,34 @@ class BattleUI {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       const shortName = String(unit.name || '').slice(0, 4);
-      drawTextShadow(ctx, shortName, sx + 44, sy + 18, isNow ? '#fff6dc' : THEME_COLORS.textPrimary);
+      drawTextShadow(ctx, shortName, sx + 41, sy + 18, isNow ? '#fff6dc' : THEME_COLORS.textPrimary);
 
-      ctx.font = `11px ${FONT_FAMILY}`;
-      const badge = isNow ? 'NOW' : (hero ? '아군' : '적');
-      drawTextShadow(ctx, badge, sx + 44, sy + 36, isNow ? THEME_COLORS.goldHighlight : THEME_COLORS.textMuted);
+      ctx.font = `bold 10px ${FONT_FAMILY}`;
+      const badge = isNow ? 'NOW' : isPredictedNext ? '▼다음턴' : (hero ? '아군' : '적');
+      const badgeCol = isNow
+        ? THEME_COLORS.goldHighlight
+        : isPredictedNext
+          ? THEME_COLORS.positive
+          : THEME_COLORS.textMuted;
+      drawTextShadow(ctx, badge, sx + 41, sy + 36, badgeCol);
+    });
+
+    // AUTO [Q] & Speed [E] Header Toggle Buttons
+    const autoOn = Boolean(battleEngine.autoBattle);
+    const spd = battleEngine.battleSpeed === 2 ? 2 : 1;
+    drawBevelButton(ctx, 734, 18, 66, 50, autoOn ? 'AUTO' : '수동', {
+      selected: autoOn,
+      accent: autoOn ? '#1e5e3a' : null,
+      fontSize: 13,
+      subLabel: '[Q]',
+      subColor: autoOn ? '#a6ffcb' : THEME_COLORS.textMuted,
+    });
+    drawBevelButton(ctx, 804, 18, 64, 50, spd === 2 ? '▶▶×2' : '▶×1', {
+      selected: spd === 2,
+      accent: spd === 2 ? '#784212' : null,
+      fontSize: 13,
+      subLabel: '[E]',
+      subColor: spd === 2 ? '#ffe394' : THEME_COLORS.textMuted,
     });
   }
 
@@ -17491,7 +19313,7 @@ class BattleUI {
       const isTurn = activeUnit && activeUnit.id === hero.id;
       const alive = isUnitAlive(hero);
       const cp = hero.cp ?? 0;
-      const maxCp = hero.maxCp ?? 100;
+      const maxCp = hero.maxCp ?? 200;
       const sCraftReady = alive && cp >= 100;
 
       drawWindow(ctx, cx, startY, cardW, cardH, {
@@ -17514,14 +19336,16 @@ class BattleUI {
         alive ? (isTurn ? '#fff6bd' : THEME_COLORS.textPrimary) : '#8f7d67',
       );
 
-      // Glowing S-CRAFT badge
+      // Glowing S-CRAFT & Overcharge badge
       if (sCraftReady) {
-        const pulse = 0.7 + 0.3 * Math.sin((time || 0) * 7);
+        const overBonus = Math.round(Math.max(0, cp - 100) / 2);
+        const pillLabel = cp >= 200 ? 'MAX +50%!' : overBonus >= 5 ? `S-CRAFT +${overBonus}%` : 'S-CRAFT!';
+        const pulse = 0.72 + 0.28 * Math.sin((time || 0) * 7);
         ctx.save();
         ctx.globalAlpha = pulse;
-        drawBadgePill(ctx, cx + cardW - 92, startY + 7, 82, 20, 'S-CRAFT!', {
-          bgTop: '#c43b2b',
-          bgBot: '#731712',
+        drawBadgePill(ctx, cx + cardW - 104, startY + 7, 96, 20, pillLabel, {
+          bgTop: cp >= 150 ? '#d45500' : '#c43b2b',
+          bgBot: '#6b1410',
           borderColor: '#ffe778',
           textColor: '#fff5b8',
           fontSize: 11,
@@ -17557,7 +19381,7 @@ class BattleUI {
         `MP ${hero.mp ?? 0}/${hero.maxMp ?? 0}`,
       );
 
-      const cpRatio = cp / Math.max(1, maxCp);
+      const cpRatio = Math.min(1, cp / Math.max(1, maxCp));
       drawBar(
         ctx,
         barX,
@@ -17565,11 +19389,89 @@ class BattleUI {
         barW,
         14,
         cpRatio,
-        sCraftReady ? THEME_COLORS.cpFull : THEME_COLORS.cpFill,
+        cp >= 150 ? '#ff7b3b' : sCraftReady ? THEME_COLORS.cpFull : THEME_COLORS.cpFill,
         '#120a08',
         `CP ${cp}/${maxCp}`,
       );
+      if (maxCp > 100) {
+        const tickX = barX + Math.round(barW * (100 / maxCp));
+        ctx.fillStyle = sCraftReady ? '#ffffff' : 'rgba(255, 227, 148, 0.75)';
+        ctx.fillRect(tickX, startY + 69, 2, 14);
+      }
     });
+  }
+
+  _renderOnTileTacticalBadges(ctx, battleEngine) {
+    if (!battleEngine || typeof battleEngine.estimateActionPreview !== 'function') return;
+    const phase = battleEngine.phase;
+    const activeUnit = getActiveUnit(battleEngine);
+    if (!activeUnit || !isHeroUnit(activeUnit)) return;
+
+    const col = this.hoverCol !== null ? this.hoverCol : this.cursorCol;
+    const row = this.hoverRow !== null ? this.hoverRow : this.cursorRow;
+    if (!inGridBounds(col, row)) return;
+
+    let overrideAction = null;
+    if (phase === 'TARGET_SELECT') {
+      const targets = getTargetableTiles(battleEngine);
+      if (targets.length > 0 && !hasTile(targets, col, row)) return;
+    } else if (phase === 'PLAYER_COMMAND' && !this.subMenu) {
+      const hoveredEnemy = (battleEngine.units || []).find(
+        (u) => isUnitAlive(u) && !isHeroUnit(u) && u.col === col && u.row === row
+      );
+      if (!hoveredEnemy) return;
+      overrideAction = { actionType: 'attack', id: null };
+    } else {
+      return;
+    }
+
+    const previews = battleEngine.estimateActionPreview(col, row, overrideAction) || [];
+    if (previews.length === 0) return;
+
+    ctx.save();
+    for (const p of previews) {
+      const tags = [];
+      if (p.kind === 'heal') {
+        tags.push(`+${p.amount}`);
+      } else if (p.kind === 'damage') {
+        tags.push(`≈${p.amount}`);
+      } else {
+        tags.push('지원');
+      }
+      if (p.flank === 'BACK') tags.push('배후×1.3');
+      else if (p.flank === 'SIDE') tags.push('측면×1.15');
+      if (p.elemRelation === 'weak') tags.push('약점!');
+      else if (p.elemRelation === 'resist') tags.push('내성');
+      if (p.hasCombo) tags.push('연계!');
+      if (p.knockback) tags.push('밀치기');
+
+      const badgeText = tags.join(' · ');
+      ctx.font = `bold 12px ${FONT_FAMILY}`;
+      const tw = Math.max(76, Math.min(220, (ctx.measureText?.(badgeText)?.width || badgeText.length * 8) + 20));
+      const bh = 24;
+      const cx = Math.round((BATTLE_ORIGIN_X + (p.col + 0.5) * BATTLE_CELL_W) * PIXEL_SCALE);
+      const by = Math.max(82, Math.round((BATTLE_ORIGIN_Y + p.row * BATTLE_CELL_H) * PIXEL_SCALE - 30));
+      const bx = Math.max(12, Math.min(DISPLAY_WIDTH - tw - 12, Math.round(cx - tw * 0.5)));
+
+      const borderCol = p.kind === 'heal'
+        ? THEME_COLORS.positive
+        : p.flank === 'BACK'
+          ? '#6dffb3'
+          : p.elemRelation === 'weak'
+            ? '#ffe066'
+            : p.flank === 'SIDE'
+              ? '#70e4ff'
+              : THEME_COLORS.goldBright;
+
+      drawBadgePill(ctx, bx, by, tw, bh, badgeText, {
+        bgTop: p.kind === 'heal' ? 'rgba(18, 68, 42, 0.94)' : 'rgba(38, 16, 20, 0.94)',
+        bgBot: 'rgba(12, 7, 9, 0.96)',
+        borderColor: borderCol,
+        textColor: borderCol,
+        fontSize: 12,
+      });
+    }
+    ctx.restore();
   }
 
   _renderSCraftCutIn(ctx, cutIn, renderer, time) {
@@ -17789,7 +19691,7 @@ class BattleUI {
       const rise = prog * 44;
       const pop = ft.isCrit && prog < 0.16 ? 1 + (0.16 - prog) * 2.2 : 1;
       const tx = Math.round((BATTLE_ORIGIN_X + (ft.col + 0.5) * BATTLE_CELL_W) * PIXEL_SCALE);
-      const ty = Math.round((BATTLE_ORIGIN_Y + (ft.row + 0.25) * BATTLE_CELL_H) * PIXEL_SCALE - rise);
+      const ty = Math.round((BATTLE_ORIGIN_Y + (ft.row + 0.25) * BATTLE_CELL_H) * PIXEL_SCALE + (ft.yOffset || 0) * 1.35 - rise);
 
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -17842,6 +19744,7 @@ class BattleUI {
     this._renderTurnOrderBar(ctx, battleEngine, renderer);
     this._renderHoveredInfoCard(ctx, battleEngine);
     this._renderPartyStrip(ctx, battleEngine, renderer, time);
+    this._renderOnTileTacticalBadges(ctx, battleEngine);
 
     const phase = battleEngine.phase;
     if (phase === 'PLAYER_COMMAND') {
@@ -18210,6 +20113,7 @@ class MenuUI {
     this.shopMode = 'buy'; // 'buy' | 'sell'
     this.shopIndex = 0;
     this.shopHeroIndex = 0;
+    this.shopQty = 1;
 
     // Guild state
     this.guildIndex = 0;
@@ -19371,12 +21275,15 @@ class MenuUI {
       drawPortraitBox(ctx, portrait, 48, hy + 14, 76, hero.name, THEME_COLORS.goldBright);
 
       const totals = computeHeroTotalStats(hero, ITEMS || {});
+      const cp = hero.cp ?? 0;
+      const maxCp = hero.maxCp ?? 200;
       ctx.font = `bold 17px ${FONT_FAMILY}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      drawTextShadow(ctx, `${hero.name} Lv.${hero.level}`, 136, hy + 14, sel ? THEME_COLORS.goldHighlight : THEME_COLORS.textPrimary);
-      drawBar(ctx, 136, hy + 42, 162, 16, hero.hp / Math.max(1, totals.maxHp), THEME_COLORS.hpFill, '#120a08', `HP ${hero.hp}/${totals.maxHp}`);
-      drawBar(ctx, 136, hy + 64, 162, 14, hero.mp / Math.max(1, totals.maxMp), THEME_COLORS.mpFill, '#120a08', `MP ${hero.mp}/${totals.maxMp}`);
+      drawTextShadow(ctx, `${hero.name} Lv.${hero.level}`, 136, hy + 12, sel ? THEME_COLORS.goldHighlight : THEME_COLORS.textPrimary);
+      drawBar(ctx, 136, hy + 38, 162, 16, (hero.hp ?? 0) / Math.max(1, totals.maxHp), THEME_COLORS.hpFill, '#120a08', `HP ${hero.hp}/${totals.maxHp}`);
+      drawBar(ctx, 136, hy + 58, 162, 14, (hero.mp ?? 0) / Math.max(1, totals.maxMp), THEME_COLORS.mpFill, '#120a08', `MP ${hero.mp}/${totals.maxMp}`);
+      drawBar(ctx, 136, hy + 76, 162, 13, cp / Math.max(1, maxCp), cp >= 100 ? THEME_COLORS.cpFull : THEME_COLORS.cpFill, '#120a08', `CP ${cp}/${maxCp}`);
     });
 
     ctx.font = `bold 16px ${FONT_FAMILY}`;
@@ -19573,11 +21480,15 @@ class MenuUI {
       });
       const portrait = resolvePortrait(renderer, hero.portraitId || hero.id);
       drawPortraitBox(ctx, portrait, 48, hy + 14, 76, hero.name, THEME_COLORS.goldBright);
+      const cp = hero.cp ?? 0;
+      const maxCp = hero.maxCp ?? 200;
       ctx.font = `bold 17px ${FONT_FAMILY}`;
       ctx.textAlign = 'left';
-      drawTextShadow(ctx, `${hero.name} Lv.${hero.level}`, 136, hy + 24, sel ? THEME_COLORS.goldHighlight : THEME_COLORS.textPrimary);
+      ctx.textBaseline = 'top';
+      drawTextShadow(ctx, `${hero.name} Lv.${hero.level}`, 136, hy + 18, sel ? THEME_COLORS.goldHighlight : THEME_COLORS.textPrimary);
       ctx.font = `14px ${FONT_FAMILY}`;
-      drawTextShadow(ctx, hero.role || '', 136, hy + 54, THEME_COLORS.textMuted);
+      drawTextShadow(ctx, hero.role || '', 136, hy + 46, THEME_COLORS.textMuted);
+      drawBar(ctx, 136, hy + 72, 162, 14, cp / Math.max(1, maxCp), cp >= 100 ? THEME_COLORS.cpFull : THEME_COLORS.cpFill, '#120a08', `CP ${cp}/${maxCp}`);
     });
 
     const hero = party[this.heroIndex];
@@ -19591,8 +21502,12 @@ class MenuUI {
       const sk = SKILLS?.[sid];
       if (!sk) return;
       const sy = 136 + idx * 68;
-      const isSCraft = sid === hero.sCraftId || sk.isSCraft;
+      const isSCraft = sid === hero.sCraftId || sk.isSCraft || sk.category === 'scraft';
       const costStr = sk.mpCost ? `MP ${sk.mpCost}` : `CP ${sk.cpCost ?? 100}`;
+      const baseDesc = sk.desc || sk.description || '';
+      const descStr = isSCraft && !baseDesc.includes('오버차지')
+        ? `${baseDesc} (CP 100~200 오버차지 시 최대 +50% 위력)`
+        : baseDesc;
 
       drawWindow(ctx, 364, sy, 878, 58, {
         alpha: 0.88,
@@ -19606,8 +21521,20 @@ class MenuUI {
       drawTextShadow(ctx, `${costStr} · 범위 ${sk.shape || sk.aoeShape || 'single'}`, 1224, sy + 12, THEME_COLORS.textGold);
       ctx.font = `14px ${FONT_FAMILY}`;
       ctx.textAlign = 'left';
-      drawTextShadow(ctx, sk.desc || sk.description || '', 382, sy + 36, THEME_COLORS.textMuted);
+      drawTextShadow(ctx, descStr, 382, sy + 36, THEME_COLORS.textMuted);
     });
+
+    const heroCp = hero.cp ?? 0;
+    const heroMaxCp = hero.maxCp ?? 200;
+    ctx.font = `bold 14px ${FONT_FAMILY}`;
+    ctx.textAlign = 'left';
+    drawTextShadow(
+      ctx,
+      `현재 CP: ${heroCp}/${heroMaxCp} · S-Craft는 CP 100~200 오버차지 시 최대 +50% 위력`,
+      366,
+      618,
+      heroCp >= 100 ? THEME_COLORS.cpFull : THEME_COLORS.textGold,
+    );
   }
 
   _renderQuestsTab(ctx, gameState, renderer = null) {
@@ -19693,28 +21620,72 @@ class MenuUI {
 
   // ==================== SHOP SCREEN ====================
 
-  _buyShopItem(gameState, item) {
+  _getShopContext(gameState, shopType) {
+    const list = this.shopMode === 'buy'
+      ? getShopItems(shopType)
+      : this._getInventoryEntries(gameState).filter((e) => (e.def.price || 0) > 0);
+
+    if (list.length === 0) {
+      this.shopIndex = 0;
+    } else if (this.shopIndex >= list.length) {
+      this.shopIndex = list.length - 1;
+    } else if (this.shopIndex < 0) {
+      this.shopIndex = 0;
+    }
+
+    const focusedRaw = list[this.shopIndex] || null;
+    const focused = focusedRaw ? (this.shopMode === 'buy' ? focusedRaw : focusedRaw.def) : null;
+    const slot = getItemSlot(focused);
+    const unitPrice = focused
+      ? (this.shopMode === 'buy'
+        ? (focused.price ?? 0)
+        : (focused.sellPrice ?? Math.max(1, Math.floor((focused.price || 10) * 0.5))))
+      : 0;
+
+    let maxQty = 1;
+    if (focused && !slot) {
+      if (this.shopMode === 'buy') {
+        const affordable = unitPrice > 0 ? Math.floor((gameState?.gold || 0) / unitPrice) : 10;
+        maxQty = Math.max(1, Math.min(10, affordable));
+      } else {
+        maxQty = Math.max(1, focusedRaw?.qty ?? gameState?.inventory?.[focused.id] ?? 1);
+      }
+    }
+
+    const qty = slot ? 1 : Math.max(1, Math.min(maxQty, Math.floor(this.shopQty || 1)));
+    return { list, focusedRaw, focused, slot, unitPrice, maxQty, qty };
+  }
+
+  _buyShopItem(gameState, item, qty = this.shopQty || 1) {
     if (!gameState || !item) return;
-    if ((gameState.gold || 0) < item.price) {
+    const count = Math.max(1, Math.floor(qty || 1));
+    const totalCost = (item.price || 0) * count;
+    if ((gameState.gold || 0) < totalCost) {
       this._playSfx('cancel');
       this._showToast('골드가 부족합니다!');
       return;
     }
-    gameState.gold -= item.price;
+    gameState.gold -= totalCost;
     if (!gameState.inventory) gameState.inventory = {};
-    gameState.inventory[item.id] = (gameState.inventory[item.id] || 0) + 1;
+    gameState.inventory[item.id] = (gameState.inventory[item.id] || 0) + count;
+    this.shopQty = 1;
     this._playSfx('confirm');
-    this._showToast(`${item.name} 구매 완료!`);
+    this._showToast(count > 1 ? `${item.name} ×${count} 구매 완료!` : `${item.name} 구매 완료!`);
   }
 
-  _sellInventoryItem(gameState, entry) {
+  _sellInventoryItem(gameState, entry, qty = this.shopQty || 1) {
     if (!gameState || !entry) return;
+    const owned = Math.max(0, gameState.inventory?.[entry.id] || 0);
+    if (owned <= 0) return;
+    const count = Math.max(1, Math.min(owned, Math.floor(qty || 1)));
     const sellPrice = entry.def.sellPrice ?? Math.max(1, Math.floor((entry.def.price || 10) * 0.5));
-    gameState.gold = (gameState.gold || 0) + sellPrice;
-    gameState.inventory[entry.id] = Math.max(0, (gameState.inventory[entry.id] || 0) - 1);
+    const totalGain = sellPrice * count;
+    gameState.gold = (gameState.gold || 0) + totalGain;
+    gameState.inventory[entry.id] = Math.max(0, owned - count);
     if (gameState.inventory[entry.id] === 0) delete gameState.inventory[entry.id];
+    this.shopQty = 1;
     this._playSfx('confirm');
-    this._showToast(`${entry.def.name} 판매 (+${sellPrice} G)`);
+    this._showToast(count > 1 ? `${entry.def.name} ×${count} 판매 (+${totalGain} G)` : `${entry.def.name} 판매 (+${totalGain} G)`);
   }
 
   _syncShopButtons(gameState, shopType, callbacks) {
@@ -19729,6 +21700,7 @@ class MenuUI {
         this._playSfx('cursor');
         this.shopMode = 'buy';
         this.shopIndex = 0;
+        this.shopQty = 1;
       },
     });
     this.buttons.register({
@@ -19741,6 +21713,7 @@ class MenuUI {
         this._playSfx('cursor');
         this.shopMode = 'sell';
         this.shopIndex = 0;
+        this.shopQty = 1;
       },
     });
     this.buttons.register({
@@ -19751,13 +21724,12 @@ class MenuUI {
       h: 40,
       onClick: () => {
         this._playSfx('cancel');
+        this.shopQty = 1;
         callbacks?.onClose?.();
       },
     });
 
-    const list = this.shopMode === 'buy'
-      ? getShopItems(shopType)
-      : this._getInventoryEntries(gameState).filter((e) => (e.def.price || 0) > 0);
+    const { list, focusedRaw, focused, slot, unitPrice, maxQty, qty } = this._getShopContext(gameState, shopType);
 
     list.slice(0, 9).forEach((entry, idx) => {
       this.buttons.register({
@@ -19768,26 +21740,92 @@ class MenuUI {
         h: 46,
         data: { type: 'shop_row', idx, entry },
         onClick: () => {
-          this.shopIndex = idx;
-          if (this.shopMode === 'buy') this._buyShopItem(gameState, entry);
-          else this._sellInventoryItem(gameState, entry);
+          if (this.shopIndex !== idx) {
+            this.shopIndex = idx;
+            this.shopQty = 1;
+          }
+          const entryDef = this.shopMode === 'buy' ? entry : entry.def;
+          const actionQty = getItemSlot(entryDef) ? 1 : (this.shopQty || 1);
+          if (this.shopMode === 'buy') this._buyShopItem(gameState, entry, actionQty);
+          else this._sellInventoryItem(gameState, entry, actionQty);
         },
       });
     });
 
-    (gameState?.party || []).forEach((hero, idx) => {
+    if (focused && slot) {
+      (gameState?.party || []).slice(0, 4).forEach((hero, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        this.buttons.register({
+          id: `shop_hero_${idx}`,
+          x: 726 + col * 266,
+          y: 332 + row * 138,
+          w: 254,
+          h: 126,
+          onClick: () => {
+            this._playSfx('cursor');
+            this.shopHeroIndex = idx;
+          },
+        });
+      });
+    } else if (focused && !slot) {
       this.buttons.register({
-        id: `shop_hero_${idx}`,
-        x: 726 + idx * 128,
-        y: 348,
-        w: 120,
-        h: 36,
+        id: 'shop_qty_dec',
+        x: 752,
+        y: 362,
+        w: 46,
+        h: 38,
+        disabled: qty <= 1,
         onClick: () => {
           this._playSfx('cursor');
-          this.shopHeroIndex = idx;
+          this.shopQty = Math.max(1, Math.floor(this.shopQty || 1) - 1);
         },
       });
-    });
+      this.buttons.register({
+        id: 'shop_qty_inc',
+        x: 930,
+        y: 362,
+        w: 46,
+        h: 38,
+        disabled: qty >= maxQty,
+        onClick: () => {
+          this._playSfx('cursor');
+          this.shopQty = Math.min(maxQty, Math.floor(this.shopQty || 1) + 1);
+        },
+      });
+      this.buttons.register({
+        id: 'shop_qty_max',
+        x: 992,
+        y: 362,
+        w: 88,
+        h: 38,
+        disabled: maxQty <= 1,
+        onClick: () => {
+          this._playSfx('cursor');
+          this.shopQty = maxQty;
+        },
+      });
+    }
+
+    if (focused) {
+      const totalPrice = unitPrice * qty;
+      const canConfirm = this.shopMode === 'buy'
+        ? (gameState?.gold || 0) >= totalPrice
+        : Boolean(focusedRaw && (focusedRaw.qty ?? 0) > 0);
+      this.buttons.register({
+        id: 'shop_confirm_action',
+        x: 734,
+        y: 626,
+        w: 506,
+        h: 48,
+        disabled: !canConfirm,
+        onClick: () => {
+          const actionQty = slot ? 1 : Math.max(1, Math.min(maxQty, Math.floor(this.shopQty || 1)));
+          if (this.shopMode === 'buy') this._buyShopItem(gameState, focused, actionQty);
+          else this._sellInventoryItem(gameState, focusedRaw, actionQty);
+        },
+      });
+    }
   }
 
   updateShop(arg0, arg1, arg2, arg3, arg4) {
@@ -19812,7 +21850,10 @@ class MenuUI {
     const my = input.mouse?.y ?? -1;
     if (input.mouse?.inside) {
       const hit = this.buttons.hitTest(mx, my, false);
-      if (hit?.data?.type === 'shop_row') this.shopIndex = hit.data.idx;
+      if (hit?.data?.type === 'shop_row' && hit.data.idx !== this.shopIndex) {
+        this.shopIndex = hit.data.idx;
+        this.shopQty = 1;
+      }
     }
     if (input.mouse?.justClicked) {
       this.buttons.clickAt(mx, my);
@@ -19820,29 +21861,195 @@ class MenuUI {
     }
     if (input.mouse?.justRightClicked || input.isCancelPressed?.()) {
       this._playSfx('cancel');
+      this.shopQty = 1;
       callbacks?.onClose?.();
       return;
     }
 
-    const list = this.shopMode === 'buy'
-      ? getShopItems(shopType)
-      : this._getInventoryEntries(gameState).filter((e) => (e.def.price || 0) > 0);
+    const { list, focusedRaw, focused, qty } = this._getShopContext(gameState, shopType);
 
     const dir = input.getDirPressed?.();
     if (dir === 'left' || dir === 'right') {
       this.shopMode = this.shopMode === 'buy' ? 'sell' : 'buy';
       this.shopIndex = 0;
+      this.shopQty = 1;
       this._playSfx('cursor');
     } else if (dir === 'up' && list.length > 0) {
       this.shopIndex = (this.shopIndex - 1 + list.length) % list.length;
+      this.shopQty = 1;
       this._playSfx('cursor');
     } else if (dir === 'down' && list.length > 0) {
       this.shopIndex = (this.shopIndex + 1) % list.length;
+      this.shopQty = 1;
       this._playSfx('cursor');
-    } else if (input.isConfirmPressed?.() && list[this.shopIndex]) {
-      if (this.shopMode === 'buy') this._buyShopItem(gameState, list[this.shopIndex]);
-      else this._sellInventoryItem(gameState, list[this.shopIndex]);
+    } else if (input.isConfirmPressed?.() && focused) {
+      if (this.shopMode === 'buy') this._buyShopItem(gameState, focused, qty);
+      else this._sellInventoryItem(gameState, focusedRaw, qty);
     }
+  }
+
+  _renderShopEquipComparisonGrid(ctx, gameState, focused, slot, renderer) {
+    const party = (gameState?.party || []).slice(0, 4);
+    if (party.length === 0) {
+      ctx.font = `15px ${FONT_FAMILY}`;
+      ctx.textAlign = 'center';
+      drawTextShadow(ctx, '파티원이 없습니다.', 986, 450, THEME_COLORS.textMuted);
+      return;
+    }
+
+    party.forEach((hero, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const cardX = 726 + col * 266;
+      const cardY = 332 + row * 138;
+      const cardW = 254;
+      const cardH = 126;
+
+      const equippable = canHeroEquip(hero, focused);
+      const currentId = hero.equipment?.[slot];
+      const isCurrentlyEquipped = currentId === focused.id;
+      const currentDef = currentId ? ITEMS?.[currentId] : null;
+      const equippedText = currentDef ? `장착중: ${currentDef.name}` : '비어 있음';
+
+      drawWindow(ctx, cardX, cardY, cardW, cardH, {
+        alpha: equippable ? 0.94 : 0.55,
+        cornerOrnaments: false,
+        shadow: false,
+        borderOuter: equippable ? THEME_COLORS.bronzeMid : '#3b2b20',
+        borderInner: isCurrentlyEquipped
+          ? '#ffe394'
+          : equippable
+            ? '#b38844'
+            : '#5a4332',
+      });
+
+      ctx.save();
+      if (!equippable) {
+        ctx.globalAlpha = 0.55;
+      }
+
+      drawPortraitBox(
+        ctx,
+        resolvePortrait(renderer, hero.portraitId || hero.id),
+        cardX + 10,
+        cardY + 10,
+        48,
+        hero.name || '',
+        equippable ? THEME_COLORS.goldBright : '#7a6858',
+      );
+
+      ctx.font = `bold 15px ${FONT_FAMILY}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      drawTextShadow(
+        ctx,
+        hero.name || '',
+        cardX + 66,
+        cardY + 12,
+        equippable ? THEME_COLORS.goldHighlight : THEME_COLORS.textMuted,
+      );
+
+      ctx.font = `12px ${FONT_FAMILY}`;
+      drawTextShadow(
+        ctx,
+        equippedText,
+        cardX + 66,
+        cardY + 34,
+        currentDef ? THEME_COLORS.textPrimary : THEME_COLORS.textMuted,
+      );
+
+      ctx.fillStyle = 'rgba(179, 136, 68, 0.25)';
+      ctx.fillRect(cardX + 10, cardY + 64, cardW - 20, 1);
+
+      if (!equippable) {
+        ctx.font = `bold 13px ${FONT_FAMILY}`;
+        drawTextShadow(ctx, '장착 불가', cardX + 12, cardY + 82, THEME_COLORS.negative);
+      } else if (isCurrentlyEquipped) {
+        drawBadgePill(ctx, cardX + 12, cardY + 75, 114, 28, '현재 장착중', {
+          bgTop: '#4e3914',
+          bgBot: '#291c08',
+          borderColor: '#ffe394',
+          textColor: '#ffe394',
+          fontSize: 13,
+        });
+      } else {
+        const deltas = computeEquipStatDeltas(hero, slot, focused);
+        if (deltas.length === 0) {
+          ctx.font = `13px ${FONT_FAMILY}`;
+          drawTextShadow(ctx, '변화 없음', cardX + 12, cardY + 82, THEME_COLORS.textMuted);
+        } else {
+          deltas.slice(0, 4).forEach((d, di) => {
+            const bx = cardX + 10 + (di % 2) * 118;
+            const by = cardY + 71 + Math.floor(di / 2) * 25;
+            const isPos = d.diff > 0;
+            const badgeColor = isPos ? THEME_COLORS.positive : THEME_COLORS.negative;
+            const sign = isPos ? '▲+' : '▼';
+            drawBadgePill(ctx, bx, by, 112, 21, `${d.label} ${sign}${d.diff}`, {
+              bgTop: isPos ? '#183d28' : '#4a181c',
+              bgBot: isPos ? '#0d2216' : '#290b0e',
+              borderColor: badgeColor,
+              textColor: badgeColor,
+              fontSize: 12,
+            });
+          });
+        }
+      }
+
+      ctx.restore();
+    });
+  }
+
+  _renderShopQuantityBox(ctx, gameState, unitPrice, qty, maxQty) {
+    drawWindow(ctx, 734, 344, 506, 114, {
+      alpha: 0.9,
+      cornerOrnaments: false,
+      shadow: false,
+      borderInner: '#8c6636',
+    });
+
+    drawBevelButton(ctx, 752, 362, 46, 38, '-', {
+      disabled: qty <= 1,
+      fontSize: 18,
+    });
+    drawBevelButton(ctx, 930, 362, 46, 38, '+', {
+      disabled: qty >= maxQty,
+      fontSize: 18,
+    });
+    drawBevelButton(ctx, 992, 362, 88, 38, '최대', {
+      selected: maxQty > 1 && qty === maxQty,
+      disabled: maxQty <= 1,
+      fontSize: 15,
+    });
+
+    const totalCost = unitPrice * qty;
+    const canAfford = this.shopMode === 'sell' || (gameState?.gold || 0) >= totalCost;
+
+    ctx.save();
+    ctx.font = `bold 16px ${FONT_FAMILY}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    drawTextShadow(ctx, `수량: ${qty}개`, 864, 381, THEME_COLORS.textPrimary);
+
+    ctx.font = `14px ${FONT_FAMILY}`;
+    ctx.textAlign = 'left';
+    drawTextShadow(
+      ctx,
+      `${this.shopMode === 'buy' ? '단가' : '판매 단가'}: ${unitPrice} G`,
+      754,
+      428,
+      THEME_COLORS.textMuted,
+    );
+
+    ctx.font = `bold 17px ${FONT_FAMILY}`;
+    ctx.textAlign = 'right';
+    drawTextShadow(
+      ctx,
+      `합계: ${totalCost} G`,
+      1220,
+      428,
+      canAfford ? THEME_COLORS.goldHighlight : THEME_COLORS.negative,
+    );
+    ctx.restore();
   }
 
   renderShop(ctx, gameState, shopType = 'weapon', renderer = null) {
@@ -19866,9 +22073,7 @@ class MenuUI {
     drawBevelButton(ctx, 1094, 34, 150, 40, '나가기 (Esc)', { accent: '#631d25', fontSize: 15 });
 
     drawWindow(ctx, 18, 98, 684, 598, { alpha: 0.95, filigree: true });
-    const list = this.shopMode === 'buy'
-      ? getShopItems(shopType)
-      : this._getInventoryEntries(gameState).filter((e) => (e.def.price || 0) > 0);
+    const { list, focusedRaw, focused, slot, unitPrice, maxQty, qty } = this._getShopContext(gameState, shopType);
 
     if (list.length === 0) {
       ctx.font = `17px ${FONT_FAMILY}`;
@@ -19904,8 +22109,6 @@ class MenuUI {
 
     // Right: comparison & description panel
     drawWindow(ctx, 712, 98, 550, 598, { alpha: 0.95, filigree: true, title: '장비 비교 & 상세 정보' });
-    const focusedRaw = list[this.shopIndex];
-    const focused = focusedRaw ? (this.shopMode === 'buy' ? focusedRaw : focusedRaw.def) : null;
     if (focused) {
       drawItemIconBox(ctx, resolveItemIcon(renderer, focused.id), 734, 124, 76, {
         borderColor: getItemAccentColor(focused),
@@ -19915,9 +22118,10 @@ class MenuUI {
       ctx.textBaseline = 'top';
       drawTextShadow(ctx, focused.name, 826, 128, THEME_COLORS.goldHighlight);
       ctx.font = `14px ${FONT_FAMILY}`;
+      const priceLabel = this.shopMode === 'buy' ? `구매가 ${unitPrice} G` : `판매가 ${unitPrice} G`;
       drawTextShadow(
         ctx,
-        `${itemTypeLabel(focused)} · 구매가 ${focused.price ?? 0} G · 보유 ${gameState.inventory?.[focused.id] || 0}`,
+        `${itemTypeLabel(focused)} · ${priceLabel} · 보유 ${gameState.inventory?.[focused.id] || 0}`,
         826,
         160,
         THEME_COLORS.textMuted,
@@ -19934,50 +22138,36 @@ class MenuUI {
         drawTextShadow(ctx, statLine, 734, 296, THEME_COLORS.positive);
       }
 
-      const slot = getItemSlot(focused);
       if (slot) {
-        const party = gameState.party || [];
-        party.forEach((hero, idx) => {
-          drawBevelButton(ctx, 726 + idx * 128, 348, 120, 36, hero.name, {
-            selected: idx === this.shopHeroIndex,
-            fontSize: 14,
-          });
-        });
-        const hero = party[this.shopHeroIndex] || party[0];
-        if (hero) {
-          const equippable = canHeroEquip(hero, focused);
-          ctx.font = `bold 16px ${FONT_FAMILY}`;
-          drawTextShadow(
-            ctx,
-            equippable ? `${hero.name} 장착 시 변화:` : `${hero.name}은(는) 장착할 수 없습니다.`,
-            734,
-            406,
-            equippable ? THEME_COLORS.textGold : THEME_COLORS.negative,
-          );
-          if (equippable) {
-            const deltas = computeEquipStatDeltas(hero, slot, focused);
-            if (deltas.length === 0) {
-              ctx.font = `15px ${FONT_FAMILY}`;
-              drawTextShadow(ctx, '현재 장비와 능력치 동일', 734, 440, THEME_COLORS.textMuted);
-            } else {
-              deltas.forEach((d, i) => {
-                ctx.font = `bold 17px ${FONT_FAMILY}`;
-                drawTextShadow(
-                  ctx,
-                  `${d.label} ${d.diff > 0 ? '+' : ''}${d.diff}`,
-                  734 + (i % 2) * 200,
-                  440 + Math.floor(i / 2) * 32,
-                  d.diff > 0 ? THEME_COLORS.positive : THEME_COLORS.negative,
-                );
-              });
-            }
-          }
-        }
+        this._renderShopEquipComparisonGrid(ctx, gameState, focused, slot, renderer);
+      } else {
+        this._renderShopQuantityBox(ctx, gameState, unitPrice, qty, maxQty);
       }
+
+      const totalPrice = unitPrice * qty;
+      const canConfirm = this.shopMode === 'buy'
+        ? (gameState.gold || 0) >= totalPrice
+        : Boolean(focusedRaw && (focusedRaw.qty ?? 0) > 0);
+      drawBevelButton(
+        ctx,
+        734,
+        626,
+        506,
+        48,
+        this.shopMode === 'buy' ? '구매하기 (Enter)' : '판매하기 (Enter)',
+        {
+          selected: canConfirm,
+          disabled: !canConfirm,
+          accent: canConfirm ? '#5a2228' : null,
+          fontSize: 18,
+          subLabel: `${totalPrice} G`,
+          subColor: canConfirm ? THEME_COLORS.goldHighlight : THEME_COLORS.negative,
+        },
+      );
     }
 
     if (this.toastText) {
-      drawBadgePill(ctx, 430, 646, 420, 38, this.toastText, {
+      drawBadgePill(ctx, 120, 634, 480, 38, this.toastText, {
         bgTop: '#1f5438',
         bgBot: '#103020',
         borderColor: THEME_COLORS.positive,
@@ -21284,6 +23474,7 @@ class GameApp {
 
     this.battleEngine = null;
     this.battleContext = null;
+    this.worldEngine.grantPostBattleGrace?.(2.2);
 
     if (afterDlg) {
       this.startDialogue(afterDlg, { afterBattle: true }, SCENES.FIELD);
@@ -21527,6 +23718,23 @@ class GameApp {
       withUiOffset(() => {
         if (scene === SCENES.FIELD) {
           this.menuUI.renderFieldHud(displayCtx, this.worldEngine, this.gameState, this.elapsedTime);
+          const facingPrompt = this.worldEngine.getFacingInteraction?.(this.gameState);
+          if (facingPrompt) {
+            const label = `[A / Enter] ${facingPrompt.targetName} — ${facingPrompt.actionLabel}`;
+            displayCtx.save();
+            displayCtx.font = `bold 15px ${FONT_FAMILY}`;
+            const textW = displayCtx.measureText?.(label)?.width || label.length * 10;
+            const pw = Math.max(240, Math.min(540, Math.round(textW + 44)));
+            const px = Math.round((DISPLAY_WIDTH - pw) * 0.5);
+            drawBadgePill(displayCtx, px, 646, pw, 36, label, {
+              bgTop: 'rgba(48, 26, 18, 0.94)',
+              bgBot: 'rgba(18, 9, 6, 0.96)',
+              borderColor: THEME_COLORS.goldHighlight,
+              textColor: '#fff6dc',
+              fontSize: 15,
+            });
+            displayCtx.restore();
+          }
         } else if (scene === SCENES.DIALOGUE) {
           this.menuUI.renderFieldHud(displayCtx, this.worldEngine, this.gameState, this.elapsedTime);
           this.dialogueUI.render(displayCtx, this.renderer);
@@ -21676,6 +23884,40 @@ function applyPreviewMode(app, previewMode) {
         dir: 'right',
       });
     }
+  } else if (previewMode === 'ruins_puzzle') {
+    app.gameState.party.push(createRecruitHero('raven', 5));
+    app.gameState.party.push(createRecruitHero('aira', 5));
+    app.worldEngine.initMap(app.gameState, 'ashen_ruins', 'from_woods');
+    app.gameState.world.x = 16 * TILE_SIZE;
+    app.gameState.world.y = 14 * TILE_SIZE;
+    app.gameState.world.dir = 'up';
+    app.gameState.world.trail = [
+      { x: 16 * TILE_SIZE, y: 14.5 * TILE_SIZE, dir: 'up' },
+      { x: 16 * TILE_SIZE, y: 15.0 * TILE_SIZE, dir: 'up' },
+      { x: 16 * TILE_SIZE, y: 15.5 * TILE_SIZE, dir: 'up' },
+    ];
+  } else if (previewMode === 'sanctum_battle') {
+    app.gameState.party.push(createRecruitHero('raven', 9));
+    app.gameState.party.push(createRecruitHero('aira', 9));
+    app.startBattle('grp_sanctum_valen', 'preemptive', {});
+    app.battleEngine.skipIntro();
+    const kaien = app.battleEngine.getUnitById('kaien');
+    const target = app.battleEngine.getEnemies(true)[0];
+    if (kaien && target) {
+      app.battleEngine.activeUnit = kaien;
+      app.battleEngine.phase = 'PLAYER_COMMAND';
+      kaien.cp = 160;
+      kaien.col = Math.max(1, target.col - 1);
+      kaien.row = target.row;
+      kaien.visualX = kaien.col;
+      kaien.visualY = kaien.row;
+      app.battleEngine.beginTargetSelect('skill', 'sk_flame_edge');
+      app.battleUI.cursorCol = target.col;
+      app.battleUI.cursorRow = target.row;
+      app.battleUI.hoverCol = target.col;
+      app.battleUI.hoverRow = target.row;
+      app.battleUI.previewTiles = app.battleEngine.getAoEPreview(target.col, target.row);
+    }
   } else if (previewMode === 'battle' || previewMode === 'battle_move' || previewMode === 'battle_attack' || previewMode === 'battle_bow' || previewMode === 'battle_cast') {
     app.gameState.party.push(createRecruitHero('raven', 4));
     app.gameState.party.push(createRecruitHero('aira', 5));
@@ -21721,11 +23963,20 @@ function applyPreviewMode(app, previewMode) {
         for (let i = 0; i < 16; i += 1) app.step(1 / 60);
       }
     } else if (active) {
-      active.cp = 100;
-      app.battleEngine.beginTargetSelect('skill', active.skills?.[0] || 'sk_gale_slash');
-      app.battleUI.hoverCol = 7;
-      app.battleUI.hoverRow = 2;
-      app.battleUI.previewTiles = app.battleEngine.getAoEPreview(7, 2);
+      const target = app.battleEngine.getEnemies(true)[0];
+      active.cp = 156;
+      if (target) {
+        active.col = Math.max(1, target.col - 1);
+        active.row = target.row;
+        active.visualX = active.col;
+        active.visualY = active.row;
+        app.battleEngine.beginTargetSelect('skill', active.skills?.[0] || 'sk_gale_slash');
+        app.battleUI.cursorCol = target.col;
+        app.battleUI.cursorRow = target.row;
+        app.battleUI.hoverCol = target.col;
+        app.battleUI.hoverRow = target.row;
+        app.battleUI.previewTiles = app.battleEngine.getAoEPreview(target.col, target.row);
+      }
     }
   }
   app.render();

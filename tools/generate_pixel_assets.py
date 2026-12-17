@@ -2520,13 +2520,21 @@ def main() -> None:
     with open(title_path, 'rb') as f:
         title_bg_uri = 'data:image/png;base64,' + base64.b64encode(f.read()).decode('ascii')
 
-    tiles = build_tiles_dict()
-    decors = build_decors_dict()
-    sprites = build_sprites_dict()
-    battle_bgs = build_battle_bgs_dict()
+    from hd_pixel_upgrade import (
+        build_hd_tiles_dict,
+        build_hd_decors_dict,
+        build_hd_sprites_dict,
+        build_hd_battle_bgs_dict,
+    )
+
+    tiles = build_hd_tiles_dict(build_tiles_dict, encode_png_data_uri)
+    decors = build_hd_decors_dict(SHEETS_DIR, encode_png_data_uri)
+    sprites = build_hd_sprites_dict(SHEETS_DIR, encode_png_data_uri)
+    battle_bgs = build_hd_battle_bgs_dict(ROOT, SHEETS_DIR, encode_png_data_uri)
     item_icons = build_item_icons_dict()
 
     payload = {
+        'hdScale': 2,
         'portraits': portraits_map,
         'titleBg': title_bg_uri,
         'tiles': tiles,

@@ -39,7 +39,7 @@ export function createHeroInstance(def, level = 1) {
     mp: maxMp,
     maxMp,
     cp: def.startCp ?? 25,
-    maxCp: 100,
+    maxCp: 200,
     atk,
     def: defStat,
     mag,

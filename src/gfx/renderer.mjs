@@ -22,6 +22,21 @@ import {
 } from './tileGenerator.mjs';
 import { ParticleSystem } from './particles.mjs';
 
+const HD_SCALE = 2;
+const snapHd = (v) => Math.round(safeNum(v, 0) * HD_SCALE) / HD_SCALE;
+
+const FLYING_SPRITES = new Set([
+  'cult_mage',
+  'stone_gargoyle',
+  'abyssal_crystal',
+  'boss_valen_p2',
+]);
+
+const SLIME_SPRITES = new Set([
+  'slime_azure',
+  'slime_king',
+]);
+
 const STATUS_BADGE_COLORS = Object.freeze({
   poison: '#a84ce6',
   burn: '#ff5d2e',
@@ -178,7 +193,8 @@ export class Renderer {
         ? this.displayCanvas.getContext('2d')
         : null;
 
-    this.virtualSurface = createSurface(VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+    this.hdScale = HD_SCALE;
+    this.virtualSurface = createSurface(VIRTUAL_WIDTH * HD_SCALE, VIRTUAL_HEIGHT * HD_SCALE);
     this.virtualCtx =
       this.virtualSurface && typeof this.virtualSurface.getContext === 'function'
         ? this.virtualSurface.getContext('2d')
@@ -238,10 +254,10 @@ export class Renderer {
     } else if (
       !this.fieldSurface ||
       this.fieldSurface === this.virtualSurface ||
-      this.fieldSurface.width !== fvw ||
-      this.fieldSurface.height !== fvh
+      this.fieldSurface.width !== fvw * HD_SCALE ||
+      this.fieldSurface.height !== fvh * HD_SCALE
     ) {
-      this.fieldSurface = createSurface(fvw, fvh);
+      this.fieldSurface = createSurface(fvw * HD_SCALE, fvh * HD_SCALE);
       this.fieldCtx =
         this.fieldSurface && typeof this.fieldSurface.getContext === 'function'
           ? this.fieldSurface.getContext('2d')
@@ -336,11 +352,17 @@ export class Renderer {
     return getTileSurface(tileId ?? 0, animFrame, variant);
   }
 
+  _getAssetScale() {
+    const store = this._getAssetStore();
+    return Math.max(1, safeInt(store?.hdScale, 1));
+  }
+
   _resolveDecorDrawable(decorId, animFrame) {
     const isAnim = ANIMATED_DECOR_SET.has(decorId);
     const f = isAnim ? (((Math.floor(animFrame) || 0) % 3) + 3) % 3 : 0;
     const fallback = getOverheadSurface(decorId, animFrame);
     const store = this._getAssetStore();
+    const assetScale = this._getAssetScale();
     const uri = isAnim
       ? (store?.decors?.[`${decorId}_${f}`] || store?.decors?.[decorId])
       : store?.decors?.[decorId];
@@ -348,8 +370,8 @@ export class Renderer {
     if (baked) {
       return {
         drawSrc: baked,
-        width: safeInt(baked.naturalWidth, fallback.width),
-        height: safeInt(baked.naturalHeight, fallback.height),
+        width: Math.max(1, Math.round(safeNum(baked.naturalWidth, fallback.width * assetScale) / assetScale)),
+        height: Math.max(1, Math.round(safeNum(baked.naturalHeight, fallback.height * assetScale) / assetScale)),
       };
     }
     return {
@@ -367,6 +389,7 @@ export class Renderer {
     const fallback = frameArr[fIdx];
 
     const store = this._getAssetStore();
+    const assetScale = this._getAssetScale();
     const entry = store?.sprites?.[resolvedId];
     const dirArr = entry?.frames?.[dir] || entry?.frames?.down;
     const uri = Array.isArray(dirArr) && dirArr.length > 0 ? dirArr[fIdx % dirArr.length] : null;
@@ -375,8 +398,8 @@ export class Renderer {
       return {
         sheet,
         drawSrc: baked,
-        width: safeInt(baked.naturalWidth, entry?.width ?? fallback.width),
-        height: safeInt(baked.naturalHeight, entry?.height ?? fallback.height),
+        width: Math.max(1, Math.round(safeNum(baked.naturalWidth, (entry?.width ?? fallback.width) * assetScale) / assetScale)),
+        height: Math.max(1, Math.round(safeNum(baked.naturalHeight, (entry?.height ?? fallback.height) * assetScale) / assetScale)),
       };
     }
     return {
@@ -393,6 +416,7 @@ export class Renderer {
     const fallback = sheet.battle[poseKey] || sheet.battle.idle;
 
     const store = this._getAssetStore();
+    const assetScale = this._getAssetScale();
     const entry = store?.sprites?.[resolvedId];
     const uri = entry?.battle?.[poseKey] || entry?.battle?.idle;
     const baked = this._resolveBakedImage(`sprite:${resolvedId}:battle:${poseKey}`, uri);
@@ -400,8 +424,8 @@ export class Renderer {
       return {
         sheet,
         drawSrc: baked,
-        width: safeInt(baked.naturalWidth, entry?.width ?? fallback.width),
-        height: safeInt(baked.naturalHeight, entry?.height ?? fallback.height),
+        width: Math.max(1, Math.round(safeNum(baked.naturalWidth, (entry?.width ?? fallback.width) * assetScale) / assetScale)),
+        height: Math.max(1, Math.round(safeNum(baked.naturalHeight, (entry?.height ?? fallback.height) * assetScale) / assetScale)),
       };
     }
     return {
@@ -418,7 +442,7 @@ export class Renderer {
         this.virtualCtx.imageSmoothingEnabled = false;
       }
       if (typeof this.virtualCtx.clearRect === 'function') {
-        this.virtualCtx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+        this.virtualCtx.clearRect(0, 0, VIRTUAL_WIDTH * HD_SCALE, VIRTUAL_HEIGHT * HD_SCALE);
       }
     }
     if (this.fieldCtx && this.fieldCtx !== this.virtualCtx) {
@@ -426,7 +450,7 @@ export class Renderer {
         this.fieldCtx.imageSmoothingEnabled = false;
       }
       if (typeof this.fieldCtx.clearRect === 'function') {
-        this.fieldCtx.clearRect(0, 0, this.fieldViewWidth, this.fieldViewHeight);
+        this.fieldCtx.clearRect(0, 0, this.fieldViewWidth * HD_SCALE, this.fieldViewHeight * HD_SCALE);
       }
     }
     if (this.displayCtx) {
@@ -462,9 +486,9 @@ export class Renderer {
     }
 
     const shake = this.particles.getShakeOffset();
-    camX = Math.max(0, Math.min(worldW - vw, Math.round(camX))) + shake.x;
-    camY = Math.max(0, Math.min(worldH - vh, Math.round(camY))) + shake.y;
-    return { camX: safeInt(camX, 0), camY: safeInt(camY, 0) };
+    camX = Math.max(0, Math.min(worldW - vw, snapHd(camX))) + shake.x;
+    camY = Math.max(0, Math.min(worldH - vh, snapHd(camY))) + shake.y;
+    return { camX: snapHd(camX), camY: snapHd(camY) };
   }
 
   _drawRadialLight(ctx, cx, cy, radius, colorCore, colorMid) {
@@ -540,16 +564,33 @@ export class Renderer {
   _drawTileTransitions(ctx, cell, north, south, west, east, sx, sy) {
     const g = cell.ground;
 
-    // 1. Water shorelines (carved canal coping for stone/cobble, riverbank lip for grass/dirt)
+    // 1. Water shorelines (LoH4 2.5D recessed stone canal masonry wall & riverbank lip)
     if (g === 'water') {
       if (!BRIDGE_OR_WATER.has(north.ground)) {
         const isStone = STONE_BANK_GROUNDS.has(north.ground);
-        ctx.fillStyle = isStone ? PALETTE.stone[1] : PALETTE.dirt[2];
-        ctx.fillRect(sx, sy, TILE_SIZE, 3);
-        ctx.fillStyle = isStone ? PALETTE.stone[0] : PALETTE.grass[2];
-        ctx.fillRect(sx, sy, TILE_SIZE, 1);
-        ctx.fillStyle = 'rgba(8, 18, 42, 0.42)';
-        ctx.fillRect(sx, sy + 3, TILE_SIZE, 3);
+        if (isStone) {
+          // Deep 3D stone canal retaining wall (coping + masonry face + water cast shadow)
+          ctx.fillStyle = PALETTE.stone[0];
+          ctx.fillRect(sx, sy, TILE_SIZE, 1.5);
+          ctx.fillStyle = PALETTE.stone[2];
+          ctx.fillRect(sx, sy + 1.5, TILE_SIZE, 4.5);
+          ctx.fillStyle = PALETTE.stone[4];
+          ctx.fillRect(sx, sy + 6, TILE_SIZE, 1);
+          ctx.fillStyle = PALETTE.stone[3];
+          ctx.fillRect(sx + 8, sy + 1.5, 1, 4.5);
+          ctx.fillRect(sx + 22, sy + 1.5, 1, 4.5);
+          ctx.fillStyle = 'rgba(6, 16, 40, 0.46)';
+          ctx.fillRect(sx, sy + 7, TILE_SIZE, 3.5);
+        } else {
+          ctx.fillStyle = PALETTE.grass[2];
+          ctx.fillRect(sx, sy, TILE_SIZE, 1.5);
+          ctx.fillStyle = PALETTE.dirt[2];
+          ctx.fillRect(sx, sy + 1.5, TILE_SIZE, 3);
+          ctx.fillStyle = PALETTE.dirt[4];
+          ctx.fillRect(sx, sy + 4.5, TILE_SIZE, 1);
+          ctx.fillStyle = 'rgba(8, 18, 42, 0.38)';
+          ctx.fillRect(sx, sy + 5.5, TILE_SIZE, 3);
+        }
       }
       if (!BRIDGE_OR_WATER.has(south.ground)) {
         const isStone = STONE_BANK_GROUNDS.has(south.ground);
@@ -687,11 +728,15 @@ export class Renderer {
       worldEngine?.map ||
       null;
 
+    if (typeof ctx.save === 'function') ctx.save();
+    if (typeof ctx.scale === 'function') ctx.scale(HD_SCALE, HD_SCALE);
+
     if (!map) {
       ctx.fillStyle = PALETTE.navy[4];
       ctx.fillRect(0, 0, viewW, viewH);
       this.particles.render(ctx, 0, 0);
       this.particles.renderScreenOverlays(ctx);
+      if (typeof ctx.restore === 'function') ctx.restore();
       return;
     }
 
@@ -747,10 +792,10 @@ export class Renderer {
 
         const variant = ((tx * 7 + ty * 13) & 3);
         const tileDrawable = this._resolveGroundDrawable(cell.ground, animFrame, variant);
-        const sx = safeInt(tx * TILE_SIZE - camX, 0);
-        const sy = safeInt(ty * TILE_SIZE - camY, 0);
+        const sx = snapHd(tx * TILE_SIZE - camX);
+        const sy = snapHd(ty * TILE_SIZE - camY);
         if (tileDrawable && typeof ctx.drawImage === 'function') {
-          ctx.drawImage(tileDrawable, sx, sy);
+          ctx.drawImage(tileDrawable, sx, sy, TILE_SIZE, TILE_SIZE);
         }
 
         // Auto edge transitions & water canal/riverbank coping
@@ -791,9 +836,9 @@ export class Renderer {
           } else if (PROP_BASE_DECOR.has(decorId)) {
             const dec = this._resolveDecorDrawable(decorId, animFrame);
             if (dec.drawSrc && typeof ctx.drawImage === 'function') {
-              const dx = safeInt(tx * TILE_SIZE + Math.floor((TILE_SIZE - dec.width) * 0.5) - camX, 0);
-              const dy = safeInt((ty + 1) * TILE_SIZE - dec.height - camY, 0);
-              ctx.drawImage(dec.drawSrc, dx, dy);
+              const dx = snapHd(tx * TILE_SIZE + (TILE_SIZE - dec.width) * 0.5 - camX);
+              const dy = snapHd((ty + 1) * TILE_SIZE - dec.height - camY);
+              ctx.drawImage(dec.drawSrc, dx, dy, dec.width, dec.height);
             }
             if (decorId === 'torch_wall') {
               torchPositions.push({ x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE + 10 });
@@ -898,7 +943,26 @@ export class Renderer {
       const y = safeNum(sw.py, safeNum(sw.y, safeNum(sw.ty, 0)) * TILE_SIZE);
       const isOn = Boolean(sw.active || sw.on || switches[sw.id]);
       const sp = this._resolveSpriteFieldDrawable(isOn ? 'switch_on' : 'switch_off', 'down', 0);
-      ySortList.push({ kind: 'prop', drawSrc: sp.drawSrc, width: sp.width, height: sp.height, x, y, sortY: y + TILE_SIZE });
+      let orbTint = null;
+      if (sw.puzzleGroup === 'ruins_resonance') {
+        orbTint = isOn ? 'rgba(255, 68, 96, 0.72)' : 'rgba(72, 180, 255, 0.62)';
+      } else if (sw.puzzleGroup === 'woods_spirit_trio' && isOn) {
+        orbTint = sw.tone === 'dawn'
+          ? 'rgba(110, 232, 255, 0.72)'
+          : sw.tone === 'noon'
+            ? 'rgba(255, 220, 96, 0.76)'
+            : 'rgba(216, 128, 255, 0.72)';
+      }
+      ySortList.push({
+        kind: 'prop',
+        drawSrc: sp.drawSrc,
+        width: sp.width,
+        height: sp.height,
+        x,
+        y,
+        sortY: y + TILE_SIZE,
+        orbTint,
+      });
     }
 
     const NODE_SPRITE_ALIASES = {
@@ -918,30 +982,45 @@ export class Renderer {
       ySortList.push({ kind: 'prop', drawSrc: sp.drawSrc, width: sp.width, height: sp.height, x, y, sortY: y + TILE_SIZE });
     }
 
-    const npcs = map.npcs || worldEngine?.npcs || [];
+    const liveNpcs =
+      typeof worldEngine?.getActiveNpcs === 'function'
+        ? worldEngine.getActiveNpcs(gameState)
+        : null;
+    const npcs = liveNpcs || map.npcs || worldEngine?.npcs || [];
     for (const npc of npcs) {
       if (!npc || npc.visible === false) continue;
       if (npc.requireFlag && !flags[npc.requireFlag]) continue;
       if (npc.hideFlag && flags[npc.hideFlag]) continue;
-      if (typeof worldEngine?.isEntityVisible === 'function' && !worldEngine.isEntityVisible(npc, gameState)) {
+      if (!liveNpcs && typeof worldEngine?.isEntityVisible === 'function' && !worldEngine.isEntityVisible(npc, gameState)) {
         continue;
       }
       const x = safeNum(npc.px, safeNum(npc.x, safeNum(npc.tx, 0)) * TILE_SIZE);
       const y = safeNum(npc.py, safeNum(npc.y, safeNum(npc.ty, 0)) * TILE_SIZE);
       const dir = npc.dir || 'down';
-      const sp = this._resolveSpriteFieldDrawable(npc.spriteId || npc.id, dir, safeInt(npc.animFrame, 1));
+      const spId = npc.spriteId || npc.id;
+      const frame = npc.moving ? safeInt(npc.animFrame, 1) : 1;
+      const breathBob = !npc.moving && !String(spId).includes('statue')
+        ? (Math.sin(safeTime * 2.8 + (x + y) * 0.05) > 0.65 ? -0.5 : 0)
+        : 0;
+      const sp = this._resolveSpriteFieldDrawable(spId, dir, frame);
       ySortList.push({
         kind: 'actor',
         id: npc.id,
+        spriteId: spId,
         drawSrc: sp.drawSrc,
         width: sp.width,
         height: sp.height,
         x,
         y,
+        bobY: breathBob,
         sortY: y + TILE_SIZE,
         emote: npc.emote || null,
       });
     }
+
+    const leaderX = safeNum(gameState?.world?.x, 0);
+    const leaderY = safeNum(gameState?.world?.y, 0);
+    const graceActive = safeNum(worldEngine?.postBattleGraceTimer, 0) > 0;
 
     const liveSymbols =
       typeof worldEngine?.getActiveSymbols === 'function'
@@ -960,18 +1039,59 @@ export class Renderer {
         ? safeNum(sym.y, 0)
         : safeNum(sym.py, safeNum(sym.y, safeNum(sym.ty, 0)) * TILE_SIZE);
       const dir = sym.dir || 'down';
-      const stepIdx = [0, 1, 2, 1][Math.floor(safeTime * 4) % 4];
+      const animRate = sym.chasing ? 7.5 : (safeNum(sym.pauseTimer, 0) > 0 ? 2.0 : 4.5);
+      const stepIdx = [0, 1, 2, 1][Math.floor(safeTime * animRate) % 4];
       const symSpriteId = sym.spriteId || sym.enemySpriteId || sym.enemyId || 'slime_azure';
       const sp = this._resolveSpriteFieldDrawable(symSpriteId, dir, stepIdx);
       const emote = sym.emote || (sym.alertState === 'chase' || sym.alert || sym.chasing ? '!' : null);
+
+      // Draw subtle 154-degree forward stealth vision cone when patrolling near player
+      const distToLeader = Math.hypot(x - leaderX, y - leaderY);
+      if (!sym.chasing && !graceActive && distToLeader < TILE_SIZE * 7.5 && typeof ctx.arc === 'function') {
+        const cx = snapHd(x + TILE_SIZE * 0.5 - camX);
+        const cy = snapHd(y + TILE_SIZE * 0.65 - camY);
+        const sightR = (safeNum(sym.sightRange, 4) * TILE_SIZE) * 0.80;
+        const baseAng = dir === 'right' ? 0 : dir === 'down' ? Math.PI * 0.5 : dir === 'left' ? Math.PI : -Math.PI * 0.5;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, sightR, baseAng - 1.32, baseAng + 1.32);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255, 164, 72, 0.11)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 196, 108, 0.24)';
+        ctx.lineWidth = 0.75;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Species-specific organic micro-motion (flying sine float, slime squash/stretch, alert jump)
+      const phase = (x * 0.07 + y * 0.11);
+      let bobY = 0;
+      let squashX = 1;
+      let squashY = 1;
+      if (safeNum(sym.alertJump, 0) > 0) {
+        bobY -= Math.sin(Math.min(1, sym.alertJump / 0.32) * Math.PI) * 7;
+      } else if (FLYING_SPRITES.has(symSpriteId)) {
+        bobY = -3 + Math.sin(safeTime * 3.8 + phase) * 2.2;
+      } else if (SLIME_SPRITES.has(symSpriteId)) {
+        const jelly = Math.sin(safeTime * (sym.chasing ? 9.0 : 5.2) + phase) * 0.075;
+        squashX = 1 + jelly;
+        squashY = 1 - jelly;
+      }
+
       ySortList.push({
         kind: 'actor',
         id: sym.id,
+        spriteId: symSpriteId,
         drawSrc: sp.drawSrc,
         width: sp.width,
         height: sp.height,
         x,
         y,
+        bobY,
+        squashX,
+        squashY,
         sortY: y + TILE_SIZE,
         emote,
       });
@@ -980,6 +1100,8 @@ export class Renderer {
     const activeEmote = worldEngine?.activeEmote || gameState?.activeEmote || null;
     const isMoving = Boolean(worldEngine?.isMoving || worldEngine?.moving);
     const walkStep = isMoving ? [0, 1, 2, 1][Math.floor(safeTime * 8) % 4] : 1;
+    const heroAlpha = graceActive ? (0.62 + 0.32 * Math.sin(safeTime * 22)) : 1;
+    const idleHeroBob = !isMoving && Math.sin(safeTime * 3.2) > 0.65 ? -0.5 : 0;
 
     const followers = this._buildFollowers(worldEngine, gameState);
     for (const fol of followers) {
@@ -997,6 +1119,8 @@ export class Renderer {
         height: sp.height,
         x,
         y,
+        bobY: idleHeroBob,
+        alpha: heroAlpha,
         sortY: y + TILE_SIZE,
         emote,
       });
@@ -1004,8 +1128,6 @@ export class Renderer {
 
     // Leader (Kaien)
     const leader = gameState?.party?.[0];
-    const leaderX = safeNum(gameState?.world?.x, 0);
-    const leaderY = safeNum(gameState?.world?.y, 0);
     const leaderDir = gameState?.world?.dir || 'down';
     const leaderFrame = safeInt(worldEngine?.walkFrame, walkStep);
     const leaderSp = this._resolveSpriteFieldDrawable(leader?.spriteId || leader?.id || 'kaien', leaderDir, leaderFrame);
@@ -1022,6 +1144,8 @@ export class Renderer {
       height: leaderSp.height,
       x: leaderX,
       y: leaderY,
+      bobY: idleHeroBob,
+      alpha: heroAlpha,
       sortY: leaderY + TILE_SIZE,
       emote: leaderEmote,
     });
@@ -1030,22 +1154,43 @@ export class Renderer {
     ySortList.sort((a, b) => a.sortY - b.sortY);
     for (const item of ySortList) {
       if (!item.drawSrc || typeof ctx.drawImage !== 'function') continue;
-      const drawX = safeInt(item.x + Math.floor((TILE_SIZE - item.width) * 0.5) - camX, 0);
-      const drawY = safeInt(item.y + TILE_SIZE - item.height - camY, 0);
-      ctx.drawImage(item.drawSrc, drawX, drawY);
+      const w = safeNum(item.width, TILE_SIZE) * safeNum(item.squashX, 1);
+      const h = safeNum(item.height, TILE_SIZE) * safeNum(item.squashY, 1);
+      const drawX = snapHd(item.x + (TILE_SIZE - w) * 0.5 - camX);
+      const drawY = snapHd(item.y + TILE_SIZE - h + safeNum(item.bobY, 0) - camY);
+      const useAlpha = item.alpha !== undefined && item.alpha < 0.999;
+      if (useAlpha && typeof ctx.save === 'function') {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.25, Math.min(1, item.alpha));
+      }
+      ctx.drawImage(item.drawSrc, drawX, drawY, w, h);
+      if (useAlpha && typeof ctx.restore === 'function') {
+        ctx.restore();
+      }
+
+      if (item.orbTint) {
+        this._drawRadialLight(
+          ctx,
+          drawX + w * 0.5,
+          drawY + h * 0.24,
+          18 + Math.sin(safeTime * 4.5 + item.x) * 2,
+          item.orbTint,
+          'rgba(255, 255, 255, 0.05)'
+        );
+      }
 
       if (item.emote) {
         const emoteSurf = getEmoteSurface(item.emote);
         if (emoteSurf) {
           const bob = Math.round(Math.sin(safeTime * 6) * 2);
-          const ex = safeInt(item.x + Math.floor((TILE_SIZE - emoteSurf.width) * 0.5) - camX, 0);
-          const ey = safeInt(drawY - emoteSurf.height + 2 + bob, 0);
-          ctx.drawImage(emoteSurf, ex, ey);
+          const ex = snapHd(item.x + (TILE_SIZE - emoteSurf.width) * 0.5 - camX);
+          const ey = snapHd(drawY - emoteSurf.height + 2 + bob);
+          ctx.drawImage(emoteSurf, ex, ey, emoteSurf.width, emoteSurf.height);
         }
       }
     }
 
-    // 4. Overhead Canopy / Roof Pass (with 1-tile outer margin for 56x48 canopies)
+    // 4. Overhead Canopy / Roof Pass (with canopy fade when party walks underneath & subtle wind sway)
     const overStartCol = Math.max(0, startCol - 1);
     const overEndCol = Math.min(mapCols - 1, endCol + 1);
     const overStartRow = Math.max(0, startRow - 1);
@@ -1063,12 +1208,32 @@ export class Renderer {
       }
     }
 
+    const playerCenterPxX = leaderX + TILE_SIZE * 0.5;
+    const playerCenterPxY = leaderY + TILE_SIZE * 0.5;
     for (const ov of overheadDraws) {
       const dec = this._resolveDecorDrawable(ov.decorId, animFrame);
       if (!dec.drawSrc || typeof ctx.drawImage !== 'function') continue;
-      const dx = safeInt(ov.tx * TILE_SIZE + Math.floor((TILE_SIZE - dec.width) * 0.5) - camX, 0);
-      const dy = safeInt((ov.ty + 1) * TILE_SIZE - dec.height - camY, 0);
-      ctx.drawImage(dec.drawSrc, dx, dy);
+      const isCanopy = ov.decorId === 'tree_canopy' || ov.decorId === 'pine_canopy';
+      const sway = isCanopy ? Math.sin(safeTime * 1.6 + ov.tx * 0.8 + ov.ty * 0.5) * 0.75 : 0;
+      const worldBoxX = ov.tx * TILE_SIZE + (TILE_SIZE - dec.width) * 0.5;
+      const worldBoxY = (ov.ty + 1) * TILE_SIZE - dec.height;
+      const playerUnderThis =
+        isCanopy &&
+        playerCenterPxX >= worldBoxX + 4 &&
+        playerCenterPxX <= worldBoxX + dec.width - 4 &&
+        playerCenterPxY >= worldBoxY + 6 &&
+        playerCenterPxY <= worldBoxY + dec.height + 6;
+
+      const dx = snapHd(worldBoxX + sway - camX);
+      const dy = snapHd(worldBoxY - camY);
+      if (playerUnderThis && typeof ctx.save === 'function') {
+        ctx.save();
+        ctx.globalAlpha = 0.50;
+        ctx.drawImage(dec.drawSrc, dx, dy, dec.width, dec.height);
+        ctx.restore();
+      } else {
+        ctx.drawImage(dec.drawSrc, dx, dy, dec.width, dec.height);
+      }
 
       // Roof eave & ridge trim polish where roof borders non-roof
       if (ov.decorId.startsWith('roof_')) {
@@ -1168,6 +1333,7 @@ export class Renderer {
     // 6. World Particles & Screen Overlays
     this.particles.render(ctx, camX, camY);
     this.particles.renderScreenOverlays(ctx);
+    if (typeof ctx.restore === 'function') ctx.restore();
   }
 
   // ---------- Battle Renderer (10x6 Pixel-Art Tactical Battlefield) ----------
@@ -1501,6 +1667,7 @@ export class Renderer {
     const shake = this.particles.getShakeOffset();
 
     if (typeof ctx.save === 'function') ctx.save();
+    if (typeof ctx.scale === 'function') ctx.scale(HD_SCALE, HD_SCALE);
     if (typeof ctx.translate === 'function' && (shake.x !== 0 || shake.y !== 0)) {
       ctx.translate(shake.x, shake.y);
     }
@@ -1514,10 +1681,10 @@ export class Renderer {
       units = [...(battleEngine.allies || []), ...(battleEngine.enemies || [])];
     }
 
-    // 1. Pixel-Art Battle Backdrop
+    // 1. Pixel-Art Battle Backdrop (1280x720 HD drawn across 640x360 logical = 1:1 physical pixels!)
     const bgSurf = this._getBattleBackdrop(theme);
     if (bgSurf && typeof ctx.drawImage === 'function') {
-      ctx.drawImage(bgSurf, 0, 0);
+      ctx.drawImage(bgSurf, 0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
     }
 
     // 2. 10x6 Tactical Grid & Highlights over the real terrain
@@ -1574,8 +1741,11 @@ export class Renderer {
       const walkDir = facing === 'up' || facing === 'down' || facing === 'left' || facing === 'right'
         ? facing
         : (isEnemy ? 'left' : 'right');
-      const resolved = poseKey === 'walk'
-        ? this._resolveSpriteFieldDrawable(spriteId, walkDir, safeInt(unit.walkFrame, 1))
+      const useDirectionalFrame =
+        poseKey === 'walk' ||
+        (poseKey === 'idle' && visibleHp > 0 && (walkDir === 'up' || (!isEnemy && walkDir === 'down')));
+      const resolved = useDirectionalFrame
+        ? this._resolveSpriteFieldDrawable(spriteId, walkDir, poseKey === 'walk' ? safeInt(unit.walkFrame, 1) : 1)
         : this._resolveSpriteBattleDrawable(spriteId, poseKey);
 
       renderItems.push({
@@ -1584,12 +1754,13 @@ export class Renderer {
         isEnemy,
         spriteId,
         poseKey,
+        useDirectionalFrame,
         visibleHp,
         sheet: resolved.sheet,
         drawSrc: resolved.drawSrc,
         width: resolved.width,
         height: resolved.height,
-        facing,
+        facing: walkDir,
         gx,
         gy,
         sortY: gy * BATTLE_CELL_H + (visibleHp <= 0 ? 5 : 20),
@@ -1605,14 +1776,55 @@ export class Renderer {
 
       if (item.kind === 'obstacle') {
         if (item.drawSrc && typeof ctx.drawImage === 'function') {
-          const dx = safeInt(centerX - item.width * 0.5, 0);
-          const dy = safeInt(footY - item.height + 2, 0);
-          ctx.drawImage(item.drawSrc, dx, dy);
+          const dx = snapHd(centerX - item.width * 0.5);
+          const dy = snapHd(footY - item.height + 2);
+          ctx.drawImage(item.drawSrc, dx, dy, item.width, item.height);
         }
         continue;
       }
 
-      const { unit, isEnemy, spriteId, poseKey, visibleHp, sheet, drawSrc, width, height, facing } = item;
+      const { unit, isEnemy, spriteId, poseKey, useDirectionalFrame, visibleHp, sheet, drawSrc, width, height, facing } = item;
+
+      // Tactical 4-Way Facing Ring & Directional Arrowhead under alive units (makes front/side/back unmistakable!)
+      if (visibleHp > 0 && typeof ctx.beginPath === 'function' && typeof ctx.ellipse === 'function') {
+        const ringColor = isEnemy ? 'rgba(255, 84, 112, 0.72)' : 'rgba(110, 214, 255, 0.72)';
+        const backArcColor = isEnemy ? 'rgba(109, 255, 179, 0.65)' : 'rgba(255, 224, 120, 0.38)';
+        const fAng = facing === 'right' ? 0 : facing === 'down' ? Math.PI * 0.5 : facing === 'left' ? Math.PI : -Math.PI * 0.5;
+        ctx.save();
+        // Exposed back arc indicator on enemies so back-stab opportunities read instantly
+        if (isEnemy) {
+          ctx.beginPath();
+          ctx.ellipse(centerX, footY - 1.5, 14, 5.5, 0, fAng + Math.PI - 0.85, fAng + Math.PI + 0.85);
+          ctx.strokeStyle = backArcColor;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        // Front facing arc
+        ctx.beginPath();
+        ctx.ellipse(centerX, footY - 1.5, 14, 5.5, 0, fAng - 0.9, fAng + 0.9);
+        ctx.strokeStyle = ringColor;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Crisp directional chevron tip pointing in `facing`
+        const tipX = centerX + Math.cos(fAng) * 18;
+        const tipY = (footY - 1.5) + Math.sin(fAng) * 7.5;
+        const perpX = -Math.sin(fAng) * 3.2;
+        const perpY = Math.cos(fAng) * 2.2;
+        const baseX = centerX + Math.cos(fAng) * 13.5;
+        const baseY = (footY - 1.5) + Math.sin(fAng) * 5.2;
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(baseX + perpX, baseY + perpY);
+        ctx.lineTo(baseX - perpX, baseY - perpY);
+        ctx.closePath();
+        ctx.fillStyle = isEnemy ? '#ff8ca3' : '#ffe885';
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.outlineDark;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Render stepping path trail behind actively walking units
       if (poseKey === 'walk' && Array.isArray(unit.walkTrail) && unit.walkTrail.length > 0) {
@@ -1659,11 +1871,11 @@ export class Renderer {
           if (typeof ctx.save === 'function') ctx.save();
           ctx.globalAlpha = Math.max(0.08, Math.min(0.65, safeNum(ghost.alpha, 0.35)));
           if (gFlip && typeof ctx.scale === 'function') {
-            ctx.translate(safeInt(gcx, 0), 0);
+            ctx.translate(snapHd(gcx), 0);
             ctx.scale(-1, 1);
-            ctx.drawImage(gRes.drawSrc, safeInt(-gRes.width * 0.5, 0), gdy);
+            ctx.drawImage(gRes.drawSrc, snapHd(-gRes.width * 0.5), gdy, gRes.width, gRes.height);
           } else {
-            ctx.drawImage(gRes.drawSrc, safeInt(gcx - gRes.width * 0.5, 0), gdy);
+            ctx.drawImage(gRes.drawSrc, snapHd(gcx - gRes.width * 0.5), gdy, gRes.width, gRes.height);
           }
           if (typeof ctx.restore === 'function') ctx.restore();
         }
@@ -1671,22 +1883,30 @@ export class Renderer {
 
       const idHash = String(unit.id || spriteId).length * 1.37;
       let idleBob = 0;
+      let squashX = 1;
+      let squashY = 1;
       if (poseKey === 'idle' && visibleHp > 0) {
-        if (spriteId === 'abyssal_crystal' || spriteId === 'stone_gargoyle') {
-          idleBob = Math.round(Math.sin(safeTime * 4.2 + idHash) * 2.4);
+        if (FLYING_SPRITES.has(spriteId)) {
+          idleBob = Math.sin(safeTime * 4.0 + idHash) * 2.2;
+        } else if (SLIME_SPRITES.has(spriteId)) {
+          const jelly = Math.sin(safeTime * 5.2 + idHash) * 0.065;
+          squashX = 1 + jelly;
+          squashY = 1 - jelly;
         } else {
-          idleBob = Math.sin(safeTime * 4.0 + idHash) > 0.58 ? -1 : 0;
+          idleBob = Math.sin(safeTime * 3.8 + idHash) > 0.55 ? -0.75 : 0;
         }
       }
       const shakeJitter = unit.shakeTimer > 0 && unit.flashTimer > 0
         ? (Math.sin(safeTime * 95) >= 0 ? 1 : -1)
         : 0;
+      const drawW = width * squashX;
+      const drawH = height * squashY;
       const yOffset = safeNum(unit.animOffsetY, 0) + idleBob;
-      const drawX = safeInt(centerX - width * 0.5 + shakeJitter, 0);
-      const drawY = safeInt(footY - height + 4 + yOffset, 0);
+      const drawX = snapHd(centerX - drawW * 0.5 + shakeJitter);
+      const drawY = snapHd(footY - drawH + 4 + yOffset);
 
-      // Field walk frames already match left/right/up/down facing; battle poses mirror via battleFacing
-      const shouldFlip = poseKey !== 'walk' && (
+      // Field directional frames already match left/right/up/down facing; battle poses mirror via battleFacing
+      const shouldFlip = !useDirectionalFrame && (
         (facing === 'left' && sheet.battleFacing === 'right') ||
         (facing === 'right' && sheet.battleFacing === 'left')
       );
@@ -1694,12 +1914,12 @@ export class Renderer {
       if (drawSrc && typeof ctx.drawImage === 'function') {
         if (shouldFlip && typeof ctx.save === 'function' && typeof ctx.scale === 'function') {
           ctx.save();
-          ctx.translate(safeInt(centerX + shakeJitter, 0), 0);
+          ctx.translate(snapHd(centerX + shakeJitter), 0);
           ctx.scale(-1, 1);
-          ctx.drawImage(drawSrc, safeInt(-width * 0.5, 0), drawY);
+          ctx.drawImage(drawSrc, snapHd(-drawW * 0.5), drawY, drawW, drawH);
           ctx.restore();
         } else {
-          ctx.drawImage(drawSrc, drawX, drawY);
+          ctx.drawImage(drawSrc, drawX, drawY, drawW, drawH);
         }
       }
 
@@ -1802,8 +2022,8 @@ export class Renderer {
         src,
         0,
         0,
-        this.fieldViewWidth,
-        this.fieldViewHeight,
+        this.fieldViewWidth * HD_SCALE,
+        this.fieldViewHeight * HD_SCALE,
         0,
         0,
         this.displayWidth,
@@ -1819,8 +2039,8 @@ export class Renderer {
       this.virtualSurface,
       0,
       0,
-      VIRTUAL_WIDTH,
-      VIRTUAL_HEIGHT,
+      VIRTUAL_WIDTH * HD_SCALE,
+      VIRTUAL_HEIGHT * HD_SCALE,
       this.uiOffsetX,
       0,
       DISPLAY_WIDTH,

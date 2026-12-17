@@ -495,6 +495,42 @@ export class BattleUI {
     const phase = engine.phase;
     const activeUnit = getActiveUnit(engine);
 
+    // Top-right AUTO [Q] & Battle Speed [E] tactical controls (available in all live battle phases)
+    if (phase !== 'VICTORY' && phase !== 'DEFEAT') {
+      this.buttons.register({
+        id: 'battle_toggle_auto',
+        x: 734,
+        y: 18,
+        w: 66,
+        h: 50,
+        data: { type: 'toggle_auto' },
+        onClick: () => {
+          this._playSfx('confirm');
+          if (typeof engine.toggleAutoBattle === 'function') {
+            engine.toggleAutoBattle();
+          } else {
+            engine.autoBattle = !engine.autoBattle;
+          }
+        },
+      });
+      this.buttons.register({
+        id: 'battle_toggle_speed',
+        x: 804,
+        y: 18,
+        w: 64,
+        h: 50,
+        data: { type: 'toggle_speed' },
+        onClick: () => {
+          this._playSfx('cursor');
+          if (typeof engine.toggleBattleSpeed === 'function') {
+            engine.toggleBattleSpeed();
+          } else {
+            engine.battleSpeed = engine.battleSpeed === 2 ? 1 : 2;
+          }
+        },
+      });
+    }
+
     if (phase === 'PLAYER_COMMAND' && activeUnit && isHeroUnit(activeUnit)) {
       const menuX = 16;
       const menuY = 152;
@@ -512,6 +548,7 @@ export class BattleUI {
           disabled: !enabled,
           data: { type: 'cmd', idx, cmdId: cmd.id },
           onClick: () => {
+            if (engine.autoBattle) engine.setAutoBattle?.(false);
             this.commandIndex = idx;
             this._triggerCommand(engine, activeUnit, cmd.id);
           },
@@ -662,6 +699,19 @@ export class BattleUI {
 
     if (input) {
       this._lastInputIsTouch = Boolean(input.mouse?.isTouch);
+      battleEngine.setFastForward?.(Boolean(input.isSprintHeld?.()));
+
+      if (phase !== 'VICTORY' && phase !== 'DEFEAT') {
+        if (input.wasPressed?.('KeyQ')) {
+          this._playSfx('confirm');
+          battleEngine.toggleAutoBattle?.();
+        }
+        if (input.wasPressed?.('KeyE')) {
+          this._playSfx('cursor');
+          battleEngine.toggleBattleSpeed?.();
+        }
+      }
+
       const mx = input.mouse?.x ?? -1;
       const my = input.mouse?.y ?? -1;
 
@@ -759,6 +809,38 @@ export class BattleUI {
               }
             } else {
               this._playSfx('cancel');
+            }
+          } else if (phase === 'PLAYER_COMMAND' && !this.subMenu && activeUnit && isHeroUnit(activeUnit)) {
+            if (battleEngine.autoBattle) battleEngine.setAutoBattle?.(false);
+            const units = battleEngine.units || [];
+            const clickedEnemy = units.find(
+              (u) => isUnitAlive(u) && !isHeroUnit(u) && u.col === gridCell.col && u.row === gridCell.row
+            );
+            const reachable = !activeUnit.hasMoved ? getReachableTiles(battleEngine, activeUnit) : [];
+            if (
+              !activeUnit.hasMoved &&
+              hasTile(reachable, gridCell.col, gridCell.row) &&
+              (gridCell.col !== activeUnit.col || gridCell.row !== activeUnit.row)
+            ) {
+              if (isTouch && !alreadyPreviewed) {
+                this._touchPreviewCol = gridCell.col;
+                this._touchPreviewRow = gridCell.row;
+                battleEngine.beginMoveSelect?.();
+                battleEngine.updateCursor?.(gridCell.col, gridCell.row);
+                this._playSfx('cursor');
+              } else {
+                this._touchPreviewCol = null;
+                this._touchPreviewRow = null;
+                this._playSfx('step');
+                callEngine(battleEngine, ['confirmMove', 'moveActiveUnit', 'executeMove'], gridCell.col, gridCell.row);
+              }
+            } else if (clickedEnemy && !activeUnit.hasActed) {
+              if (typeof battleEngine.beginTargetSelect === 'function' && battleEngine.beginTargetSelect('attack')) {
+                battleEngine.updateCursor?.(gridCell.col, gridCell.row);
+                this.cursorCol = gridCell.col;
+                this.cursorRow = gridCell.row;
+                this._playSfx('cursor');
+              }
             }
           }
         }
@@ -864,24 +946,73 @@ export class BattleUI {
     this._updatePreviewTiles(battleEngine);
   }
 
-  _renderTurnOrderBar(ctx, battleEngine, renderer) {
-    drawWindow(ctx, 16, 10, 860, 66, { alpha: 0.92, cornerOrnaments: false });
+  _getPreviewCtbWeight(battleEngine) {
+    const activeUnit = getActiveUnit(battleEngine);
+    if (!activeUnit || !isHeroUnit(activeUnit)) return null;
+    const phase = battleEngine.phase;
+    const getW = (type, id = null) =>
+      typeof battleEngine.getActionCtbWeight === 'function'
+        ? battleEngine.getActionCtbWeight(type, id)
+        : (type === 'defend' || type === 'scraft' ? 70 : type === 'item' ? 85 : type === 'magic' ? 120 : 100);
 
-    ctx.font = `bold 13px ${FONT_FAMILY}`;
+    if (phase === 'TARGET_SELECT' && battleEngine.pendingAction) {
+      return getW(battleEngine.pendingAction.actionType, battleEngine.pendingAction.id);
+    }
+    if (phase === 'PLAYER_COMMAND') {
+      if (this.subMenu === 'item') return getW('item');
+      if (this.subMenu === 'skill' || this.subMenu === 'magic') {
+        const list = this._getUnitSkills(activeUnit, this.subMenu);
+        const entry = list[this.subIndex];
+        return entry ? getW(this.subMenu, entry.id) : null;
+      }
+      const cmd = COMMAND_DEFS[this.commandIndex]?.id;
+      if (!cmd || cmd === 'move') return null;
+      if (cmd === 'scraft') return getW('scraft', activeUnit.sCraftId);
+      if (cmd === 'skill') {
+        const first = this._getUnitSkills(activeUnit, 'skill')[0];
+        return first ? getW('skill', first.id) : 108;
+      }
+      if (cmd === 'magic') {
+        const first = this._getUnitSkills(activeUnit, 'magic')[0];
+        return first ? getW('magic', first.id) : 120;
+      }
+      return getW(cmd);
+    }
+    return null;
+  }
+
+  _renderTurnOrderBar(ctx, battleEngine, renderer) {
+    drawWindow(ctx, 16, 10, 862, 66, { alpha: 0.94, cornerOrnaments: false });
+
+    ctx.font = `bold 12px ${FONT_FAMILY}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    drawTextShadow(ctx, 'CTB 행동순', 30, 43, THEME_COLORS.textGold);
+    const previewWeight = this._getPreviewCtbWeight(battleEngine);
+    drawTextShadow(ctx, 'CTB 순번', 28, 34, THEME_COLORS.textGold);
+    if (previewWeight !== null) {
+      const wLabel = previewWeight <= 75 ? '고속' : previewWeight >= 115 ? '영창' : '표준';
+      ctx.font = `11px ${FONT_FAMILY}`;
+      drawTextShadow(ctx, `지연 ${previewWeight}(${wLabel})`, 28, 53, previewWeight <= 75 ? THEME_COLORS.positive : THEME_COLORS.textMuted);
+    }
 
-    const rawQueue = typeof battleEngine.getTurnQueue === 'function'
-      ? battleEngine.getTurnQueue(8)
-      : typeof battleEngine.getTurnOrder === 'function'
-        ? battleEngine.getTurnOrder(8)
-        : (battleEngine.turnOrder || []);
-    const queue = Array.isArray(rawQueue) ? rawQueue.slice(0, 8) : [];
+    let queue = [];
+    let nextSelfIndex = -1;
+    if (previewWeight !== null && typeof battleEngine.previewTurnQueue === 'function') {
+      const sim = battleEngine.previewTurnQueue(7, previewWeight);
+      queue = Array.isArray(sim?.queue) ? sim.queue.slice(0, 7) : [];
+      nextSelfIndex = typeof sim?.nextSelfIndex === 'number' ? sim.nextSelfIndex : -1;
+    } else {
+      const rawQueue = typeof battleEngine.getTurnQueue === 'function'
+        ? battleEngine.getTurnQueue(7)
+        : typeof battleEngine.getTurnOrder === 'function'
+          ? battleEngine.getTurnOrder(7)
+          : (battleEngine.turnOrder || []);
+      queue = Array.isArray(rawQueue) ? rawQueue.slice(0, 7) : [];
+    }
 
-    const startX = 114;
-    const slotW = 88;
-    const gap = 5;
+    const startX = 104;
+    const slotW = 86;
+    const gap = 4;
 
     queue.forEach((entry, idx) => {
       const unit = entry?.unit || entry;
@@ -891,20 +1022,29 @@ export class BattleUI {
       const sh = 50;
       const hero = isHeroUnit(unit);
       const isNow = idx === 0;
+      const isPredictedNext = idx > 0 && idx === nextSelfIndex;
 
-      ctx.fillStyle = hero ? (isNow ? '#5a2c18' : '#2a1912') : (isNow ? '#731826' : '#3d1018');
+      ctx.fillStyle = isPredictedNext
+        ? '#3f3414'
+        : hero
+          ? (isNow ? '#5a2c18' : '#2a1912')
+          : (isNow ? '#731826' : '#3d1018');
       ctx.fillRect(sx, sy, slotW, sh);
-      ctx.strokeStyle = isNow ? '#ffe394' : (hero ? '#b38844' : '#a83c4e');
-      ctx.lineWidth = isNow ? 2 : 1;
+      ctx.strokeStyle = isPredictedNext
+        ? '#74f0a2'
+        : isNow
+          ? '#ffe394'
+          : (hero ? '#b38844' : '#a83c4e');
+      ctx.lineWidth = isNow || isPredictedNext ? 2 : 1;
       ctx.strokeRect(sx, sy, slotW, sh);
 
       const portrait = resolvePortrait(renderer, unit.portraitId || unit.id);
       drawPortraitBox(
         ctx,
         portrait,
-        sx + 4,
-        sy + 5,
-        36,
+        sx + 3,
+        sy + 7,
+        34,
         unit.name || '?',
         hero ? THEME_COLORS.goldBright : '#ff7b93',
       );
@@ -913,11 +1053,34 @@ export class BattleUI {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       const shortName = String(unit.name || '').slice(0, 4);
-      drawTextShadow(ctx, shortName, sx + 44, sy + 18, isNow ? '#fff6dc' : THEME_COLORS.textPrimary);
+      drawTextShadow(ctx, shortName, sx + 41, sy + 18, isNow ? '#fff6dc' : THEME_COLORS.textPrimary);
 
-      ctx.font = `11px ${FONT_FAMILY}`;
-      const badge = isNow ? 'NOW' : (hero ? '아군' : '적');
-      drawTextShadow(ctx, badge, sx + 44, sy + 36, isNow ? THEME_COLORS.goldHighlight : THEME_COLORS.textMuted);
+      ctx.font = `bold 10px ${FONT_FAMILY}`;
+      const badge = isNow ? 'NOW' : isPredictedNext ? '▼다음턴' : (hero ? '아군' : '적');
+      const badgeCol = isNow
+        ? THEME_COLORS.goldHighlight
+        : isPredictedNext
+          ? THEME_COLORS.positive
+          : THEME_COLORS.textMuted;
+      drawTextShadow(ctx, badge, sx + 41, sy + 36, badgeCol);
+    });
+
+    // AUTO [Q] & Speed [E] Header Toggle Buttons
+    const autoOn = Boolean(battleEngine.autoBattle);
+    const spd = battleEngine.battleSpeed === 2 ? 2 : 1;
+    drawBevelButton(ctx, 734, 18, 66, 50, autoOn ? 'AUTO' : '수동', {
+      selected: autoOn,
+      accent: autoOn ? '#1e5e3a' : null,
+      fontSize: 13,
+      subLabel: '[Q]',
+      subColor: autoOn ? '#a6ffcb' : THEME_COLORS.textMuted,
+    });
+    drawBevelButton(ctx, 804, 18, 64, 50, spd === 2 ? '▶▶×2' : '▶×1', {
+      selected: spd === 2,
+      accent: spd === 2 ? '#784212' : null,
+      fontSize: 13,
+      subLabel: '[E]',
+      subColor: spd === 2 ? '#ffe394' : THEME_COLORS.textMuted,
     });
   }
 
@@ -1187,7 +1350,7 @@ export class BattleUI {
       const isTurn = activeUnit && activeUnit.id === hero.id;
       const alive = isUnitAlive(hero);
       const cp = hero.cp ?? 0;
-      const maxCp = hero.maxCp ?? 100;
+      const maxCp = hero.maxCp ?? 200;
       const sCraftReady = alive && cp >= 100;
 
       drawWindow(ctx, cx, startY, cardW, cardH, {
@@ -1210,14 +1373,16 @@ export class BattleUI {
         alive ? (isTurn ? '#fff6bd' : THEME_COLORS.textPrimary) : '#8f7d67',
       );
 
-      // Glowing S-CRAFT badge
+      // Glowing S-CRAFT & Overcharge badge
       if (sCraftReady) {
-        const pulse = 0.7 + 0.3 * Math.sin((time || 0) * 7);
+        const overBonus = Math.round(Math.max(0, cp - 100) / 2);
+        const pillLabel = cp >= 200 ? 'MAX +50%!' : overBonus >= 5 ? `S-CRAFT +${overBonus}%` : 'S-CRAFT!';
+        const pulse = 0.72 + 0.28 * Math.sin((time || 0) * 7);
         ctx.save();
         ctx.globalAlpha = pulse;
-        drawBadgePill(ctx, cx + cardW - 92, startY + 7, 82, 20, 'S-CRAFT!', {
-          bgTop: '#c43b2b',
-          bgBot: '#731712',
+        drawBadgePill(ctx, cx + cardW - 104, startY + 7, 96, 20, pillLabel, {
+          bgTop: cp >= 150 ? '#d45500' : '#c43b2b',
+          bgBot: '#6b1410',
           borderColor: '#ffe778',
           textColor: '#fff5b8',
           fontSize: 11,
@@ -1253,7 +1418,7 @@ export class BattleUI {
         `MP ${hero.mp ?? 0}/${hero.maxMp ?? 0}`,
       );
 
-      const cpRatio = cp / Math.max(1, maxCp);
+      const cpRatio = Math.min(1, cp / Math.max(1, maxCp));
       drawBar(
         ctx,
         barX,
@@ -1261,11 +1426,89 @@ export class BattleUI {
         barW,
         14,
         cpRatio,
-        sCraftReady ? THEME_COLORS.cpFull : THEME_COLORS.cpFill,
+        cp >= 150 ? '#ff7b3b' : sCraftReady ? THEME_COLORS.cpFull : THEME_COLORS.cpFill,
         '#120a08',
         `CP ${cp}/${maxCp}`,
       );
+      if (maxCp > 100) {
+        const tickX = barX + Math.round(barW * (100 / maxCp));
+        ctx.fillStyle = sCraftReady ? '#ffffff' : 'rgba(255, 227, 148, 0.75)';
+        ctx.fillRect(tickX, startY + 69, 2, 14);
+      }
     });
+  }
+
+  _renderOnTileTacticalBadges(ctx, battleEngine) {
+    if (!battleEngine || typeof battleEngine.estimateActionPreview !== 'function') return;
+    const phase = battleEngine.phase;
+    const activeUnit = getActiveUnit(battleEngine);
+    if (!activeUnit || !isHeroUnit(activeUnit)) return;
+
+    const col = this.hoverCol !== null ? this.hoverCol : this.cursorCol;
+    const row = this.hoverRow !== null ? this.hoverRow : this.cursorRow;
+    if (!inGridBounds(col, row)) return;
+
+    let overrideAction = null;
+    if (phase === 'TARGET_SELECT') {
+      const targets = getTargetableTiles(battleEngine);
+      if (targets.length > 0 && !hasTile(targets, col, row)) return;
+    } else if (phase === 'PLAYER_COMMAND' && !this.subMenu) {
+      const hoveredEnemy = (battleEngine.units || []).find(
+        (u) => isUnitAlive(u) && !isHeroUnit(u) && u.col === col && u.row === row
+      );
+      if (!hoveredEnemy) return;
+      overrideAction = { actionType: 'attack', id: null };
+    } else {
+      return;
+    }
+
+    const previews = battleEngine.estimateActionPreview(col, row, overrideAction) || [];
+    if (previews.length === 0) return;
+
+    ctx.save();
+    for (const p of previews) {
+      const tags = [];
+      if (p.kind === 'heal') {
+        tags.push(`+${p.amount}`);
+      } else if (p.kind === 'damage') {
+        tags.push(`≈${p.amount}`);
+      } else {
+        tags.push('지원');
+      }
+      if (p.flank === 'BACK') tags.push('배후×1.3');
+      else if (p.flank === 'SIDE') tags.push('측면×1.15');
+      if (p.elemRelation === 'weak') tags.push('약점!');
+      else if (p.elemRelation === 'resist') tags.push('내성');
+      if (p.hasCombo) tags.push('연계!');
+      if (p.knockback) tags.push('밀치기');
+
+      const badgeText = tags.join(' · ');
+      ctx.font = `bold 12px ${FONT_FAMILY}`;
+      const tw = Math.max(76, Math.min(220, (ctx.measureText?.(badgeText)?.width || badgeText.length * 8) + 20));
+      const bh = 24;
+      const cx = Math.round((BATTLE_ORIGIN_X + (p.col + 0.5) * BATTLE_CELL_W) * PIXEL_SCALE);
+      const by = Math.max(82, Math.round((BATTLE_ORIGIN_Y + p.row * BATTLE_CELL_H) * PIXEL_SCALE - 30));
+      const bx = Math.max(12, Math.min(DISPLAY_WIDTH - tw - 12, Math.round(cx - tw * 0.5)));
+
+      const borderCol = p.kind === 'heal'
+        ? THEME_COLORS.positive
+        : p.flank === 'BACK'
+          ? '#6dffb3'
+          : p.elemRelation === 'weak'
+            ? '#ffe066'
+            : p.flank === 'SIDE'
+              ? '#70e4ff'
+              : THEME_COLORS.goldBright;
+
+      drawBadgePill(ctx, bx, by, tw, bh, badgeText, {
+        bgTop: p.kind === 'heal' ? 'rgba(18, 68, 42, 0.94)' : 'rgba(38, 16, 20, 0.94)',
+        bgBot: 'rgba(12, 7, 9, 0.96)',
+        borderColor: borderCol,
+        textColor: borderCol,
+        fontSize: 12,
+      });
+    }
+    ctx.restore();
   }
 
   _renderSCraftCutIn(ctx, cutIn, renderer, time) {
@@ -1485,7 +1728,7 @@ export class BattleUI {
       const rise = prog * 44;
       const pop = ft.isCrit && prog < 0.16 ? 1 + (0.16 - prog) * 2.2 : 1;
       const tx = Math.round((BATTLE_ORIGIN_X + (ft.col + 0.5) * BATTLE_CELL_W) * PIXEL_SCALE);
-      const ty = Math.round((BATTLE_ORIGIN_Y + (ft.row + 0.25) * BATTLE_CELL_H) * PIXEL_SCALE - rise);
+      const ty = Math.round((BATTLE_ORIGIN_Y + (ft.row + 0.25) * BATTLE_CELL_H) * PIXEL_SCALE + (ft.yOffset || 0) * 1.35 - rise);
 
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -1538,6 +1781,7 @@ export class BattleUI {
     this._renderTurnOrderBar(ctx, battleEngine, renderer);
     this._renderHoveredInfoCard(ctx, battleEngine);
     this._renderPartyStrip(ctx, battleEngine, renderer, time);
+    this._renderOnTileTacticalBadges(ctx, battleEngine);
 
     const phase = battleEngine.phase;
     if (phase === 'PLAYER_COMMAND') {

@@ -337,6 +337,7 @@ export class GameApp {
 
     this.battleEngine = null;
     this.battleContext = null;
+    this.worldEngine.grantPostBattleGrace?.(2.2);
 
     if (afterDlg) {
       this.startDialogue(afterDlg, { afterBattle: true }, SCENES.FIELD);
@@ -580,6 +581,23 @@ export class GameApp {
       withUiOffset(() => {
         if (scene === SCENES.FIELD) {
           this.menuUI.renderFieldHud(displayCtx, this.worldEngine, this.gameState, this.elapsedTime);
+          const facingPrompt = this.worldEngine.getFacingInteraction?.(this.gameState);
+          if (facingPrompt) {
+            const label = `[A / Enter] ${facingPrompt.targetName} — ${facingPrompt.actionLabel}`;
+            displayCtx.save();
+            displayCtx.font = `bold 15px ${FONT_FAMILY}`;
+            const textW = displayCtx.measureText?.(label)?.width || label.length * 10;
+            const pw = Math.max(240, Math.min(540, Math.round(textW + 44)));
+            const px = Math.round((DISPLAY_WIDTH - pw) * 0.5);
+            drawBadgePill(displayCtx, px, 646, pw, 36, label, {
+              bgTop: 'rgba(48, 26, 18, 0.94)',
+              bgBot: 'rgba(18, 9, 6, 0.96)',
+              borderColor: THEME_COLORS.goldHighlight,
+              textColor: '#fff6dc',
+              fontSize: 15,
+            });
+            displayCtx.restore();
+          }
         } else if (scene === SCENES.DIALOGUE) {
           this.menuUI.renderFieldHud(displayCtx, this.worldEngine, this.gameState, this.elapsedTime);
           this.dialogueUI.render(displayCtx, this.renderer);
@@ -729,6 +747,40 @@ function applyPreviewMode(app, previewMode) {
         dir: 'right',
       });
     }
+  } else if (previewMode === 'ruins_puzzle') {
+    app.gameState.party.push(createRecruitHero('raven', 5));
+    app.gameState.party.push(createRecruitHero('aira', 5));
+    app.worldEngine.initMap(app.gameState, 'ashen_ruins', 'from_woods');
+    app.gameState.world.x = 16 * TILE_SIZE;
+    app.gameState.world.y = 14 * TILE_SIZE;
+    app.gameState.world.dir = 'up';
+    app.gameState.world.trail = [
+      { x: 16 * TILE_SIZE, y: 14.5 * TILE_SIZE, dir: 'up' },
+      { x: 16 * TILE_SIZE, y: 15.0 * TILE_SIZE, dir: 'up' },
+      { x: 16 * TILE_SIZE, y: 15.5 * TILE_SIZE, dir: 'up' },
+    ];
+  } else if (previewMode === 'sanctum_battle') {
+    app.gameState.party.push(createRecruitHero('raven', 9));
+    app.gameState.party.push(createRecruitHero('aira', 9));
+    app.startBattle('grp_sanctum_valen', 'preemptive', {});
+    app.battleEngine.skipIntro();
+    const kaien = app.battleEngine.getUnitById('kaien');
+    const target = app.battleEngine.getEnemies(true)[0];
+    if (kaien && target) {
+      app.battleEngine.activeUnit = kaien;
+      app.battleEngine.phase = 'PLAYER_COMMAND';
+      kaien.cp = 160;
+      kaien.col = Math.max(1, target.col - 1);
+      kaien.row = target.row;
+      kaien.visualX = kaien.col;
+      kaien.visualY = kaien.row;
+      app.battleEngine.beginTargetSelect('skill', 'sk_flame_edge');
+      app.battleUI.cursorCol = target.col;
+      app.battleUI.cursorRow = target.row;
+      app.battleUI.hoverCol = target.col;
+      app.battleUI.hoverRow = target.row;
+      app.battleUI.previewTiles = app.battleEngine.getAoEPreview(target.col, target.row);
+    }
   } else if (previewMode === 'battle' || previewMode === 'battle_move' || previewMode === 'battle_attack' || previewMode === 'battle_bow' || previewMode === 'battle_cast') {
     app.gameState.party.push(createRecruitHero('raven', 4));
     app.gameState.party.push(createRecruitHero('aira', 5));
@@ -774,11 +826,20 @@ function applyPreviewMode(app, previewMode) {
         for (let i = 0; i < 16; i += 1) app.step(1 / 60);
       }
     } else if (active) {
-      active.cp = 100;
-      app.battleEngine.beginTargetSelect('skill', active.skills?.[0] || 'sk_gale_slash');
-      app.battleUI.hoverCol = 7;
-      app.battleUI.hoverRow = 2;
-      app.battleUI.previewTiles = app.battleEngine.getAoEPreview(7, 2);
+      const target = app.battleEngine.getEnemies(true)[0];
+      active.cp = 156;
+      if (target) {
+        active.col = Math.max(1, target.col - 1);
+        active.row = target.row;
+        active.visualX = active.col;
+        active.visualY = active.row;
+        app.battleEngine.beginTargetSelect('skill', active.skills?.[0] || 'sk_gale_slash');
+        app.battleUI.cursorCol = target.col;
+        app.battleUI.cursorRow = target.row;
+        app.battleUI.hoverCol = target.col;
+        app.battleUI.hoverRow = target.row;
+        app.battleUI.previewTiles = app.battleEngine.getAoEPreview(target.col, target.row);
+      }
     }
   }
   app.render();

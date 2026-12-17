@@ -64,11 +64,19 @@ function normalizeRole(enemy) {
   return 'melee';
 }
 
-function estimateDamage(attacker, defender, skill = null, attackerPos = attacker) {
+function estimateDamage(attacker, defender, skill = null, attackerPos = attacker, overchargeMult = 1.0) {
   const isMagic = Boolean(skill?.isMagic);
-  const power = skill ? (skill.power || 1.0) : 1.0;
+  const basePower = skill ? (skill.power || 1.0) : 1.0;
+  const hasCombo = Boolean(
+    skill &&
+    Array.isArray(skill.bonusVsStatus) &&
+    skill.bonusVsStatus.some((sid) => hasStatus(defender, sid))
+  );
+  const comboMult = hasCombo ? (skill.comboMult || 1.30) : 1.0;
+  const power = basePower * overchargeMult * comboMult;
   const element = skill?.element || attacker.element || 'physical';
   const elemMult = getElementMultiplier(element, defender.weaknesses, defender.resistances);
+  const armorPierce = Math.max(0, Math.min(0.5, skill?.armorPierce || 0));
 
   let dmg;
   if (isMagic) {
@@ -77,6 +85,7 @@ function estimateDamage(attacker, defender, skill = null, attackerPos = attacker
     let defMag = defender.defMag ?? Math.round(((defender.def || 10) + (defender.mag || 10)) * 0.5);
     if (hasStatus(defender, 'def_up')) defMag = Math.round(defMag * 1.25);
     if (defender.defending) defMag = Math.round(defMag * 1.35);
+    defMag = Math.round(defMag * (1 - armorPierce));
     dmg = calcMagicalDamage({ mag, defMag, power, elemMult, variance: 1.0 });
   } else {
     let atk = attacker.atk || 10;
@@ -84,6 +93,7 @@ function estimateDamage(attacker, defender, skill = null, attackerPos = attacker
     let def = defender.def || 8;
     if (hasStatus(defender, 'def_up')) def = Math.round(def * 1.25);
     if (defender.defending) def = Math.round(def * 1.35);
+    def = Math.round(def * (1 - armorPierce));
     const flank = computeFlankBonus(attackerPos, defender, defender.dir || 'right');
     dmg = calcPhysicalDamage({
       atk,
@@ -94,6 +104,10 @@ function estimateDamage(attacker, defender, skill = null, attackerPos = attacker
       variance: 1.0,
     });
     dmg = Math.round(dmg * (1 + flank.critBonus * 0.5));
+  }
+
+  if (defender.defending) {
+    dmg = Math.max(1, Math.round(dmg * 0.60));
   }
 
   return Math.max(1, dmg);
@@ -250,7 +264,8 @@ function pickBestOffensiveAction(grid, enemy, reachable, heroes, units, opts = {
         : getAttackableTiles(enemy, tile.col, tile.row, skMin, skMax);
 
       for (const targetTile of candidates) {
-        const aoeTiles = getAoETiles(skill.shape || 'single', tile, targetTile, enemyTeam, units);
+        const aoeCenter = skill.centerOnSelf ? tile : targetTile;
+        const aoeTiles = getAoETiles(skill.shape || 'single', tile, aoeCenter, enemyTeam, units);
         const hitHeroes = heroes.filter((h) => aoeTiles.some((t) => t.col === h.col && t.row === h.row));
         if (hitHeroes.length === 0) continue;
 
@@ -484,5 +499,291 @@ export function decideEnemyAction(grid, enemy, units = [], battleState = {}, rng
   return {
     moveTo: findBestAdvanceTile(grid, enemy, reachable, heroes, units, preferRanged),
     actionType: 'wait',
+  };
+}
+
+export function chooseHeroAutoAction(engine) {
+  const hero = engine?.activeUnit;
+  if (!hero || !isAlive(hero) || getTeam(hero) !== 'hero') {
+    return { moveTo: null, actionType: 'wait' };
+  }
+
+  const allHeroes = engine.getHeroes(false);
+  const heroes = engine.getHeroes(true);
+  const enemies = engine.getEnemies(true);
+  if (enemies.length === 0) {
+    return { moveTo: null, actionType: 'wait' };
+  }
+
+  const rawReachable = hero.hasMoved
+    ? [{ col: hero.col, row: hero.row, cost: 0 }]
+    : engine.getReachableForActive();
+  const reachable = rawReachable.length > 0 ? rawReachable : [{ col: hero.col, row: hero.row, cost: 0 }];
+
+  const dangerSet = new Set((engine.telegraphedTiles || []).map((t) => tileKey(t.col, t.row)));
+  const safeReachable = reachable.filter((t) => !dangerSet.has(tileKey(t.col, t.row)));
+  const moveCandidates = safeReachable.length > 0 ? safeReachable : reachable;
+
+  const pickSafestTile = (candidates) => {
+    let best = candidates[0];
+    let bestScore = -Infinity;
+    for (const t of candidates) {
+      const minEnemyDist = Math.min(...enemies.map((e) => manhattan(t.col, t.row, e.col, e.row)));
+      const dangerPenalty = dangerSet.has(tileKey(t.col, t.row)) ? 200 : 0;
+      const score = minEnemyDist * 6 - t.cost * 0.2 - dangerPenalty;
+      if (score > bestScore) {
+        bestScore = score;
+        best = t;
+      }
+    }
+    return best;
+  };
+
+  // 1. Revive fallen allies
+  const fallen = allHeroes.filter((h) => h.hp <= 0);
+  if (fallen.length > 0) {
+    if (hero.sCraftId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+      const safeTile = pickSafestTile(moveCandidates);
+      return {
+        moveTo: moveOrNull(hero, safeTile),
+        actionType: 'scraft',
+        skillId: 'sc_saint_miracle',
+        targetCol: safeTile.col,
+        targetRow: safeTile.row,
+      };
+    }
+    if (engine.canUseItem('it_revive_leaf')) {
+      const targetFallen = fallen[0];
+      const validTiles = moveCandidates.filter((t) => manhattan(t.col, t.row, targetFallen.col, targetFallen.row) <= 2);
+      if (validTiles.length > 0) {
+        const bestTile = pickSafestTile(validTiles);
+        return {
+          moveTo: moveOrNull(hero, bestTile),
+          actionType: 'item',
+          itemId: 'it_revive_leaf',
+          targetCol: targetFallen.col,
+          targetRow: targetFallen.row,
+        };
+      }
+    }
+  }
+
+  // 2. Heal injured allies (< 60% HP)
+  const injured = heroes
+    .filter((h) => h.hp / Math.max(1, h.maxHp) < 0.60)
+    .sort((a, b) => (a.hp / Math.max(1, a.maxHp)) - (b.hp / Math.max(1, b.maxHp)));
+
+  if (injured.length > 0) {
+    const worstRatio = injured[0].hp / Math.max(1, injured[0].maxHp);
+    if ((injured.length >= 2 || worstRatio < 0.35) && hero.sCraftId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+      const safeTile = pickSafestTile(moveCandidates);
+      return {
+        moveTo: moveOrNull(hero, safeTile),
+        actionType: 'scraft',
+        skillId: 'sc_saint_miracle',
+        targetCol: safeTile.col,
+        targetRow: safeTile.row,
+      };
+    }
+
+    const healSkills = (hero.skills || [])
+      .filter((sid) => engine.canUseSkill(hero, sid))
+      .map((sid) => SKILLS[sid])
+      .filter((sk) => sk && sk.targetType === 'ally' && (sk.healRatio || 0) > 0)
+      .sort((a, b) => {
+        const aMulti = a.shape === 'all_allies' || a.shape === 'cross' ? 1 : 0;
+        const bMulti = b.shape === 'all_allies' || b.shape === 'cross' ? 1 : 0;
+        if (injured.length >= 2 && bMulti !== aMulti) return bMulti - aMulti;
+        return (b.healRatio || 0) - (a.healRatio || 0);
+      });
+
+    for (const sk of healSkills) {
+      const targetAlly = injured[0];
+      const skMin = sk.minRange ?? 0;
+      const skMax = sk.range ?? 3;
+      const validTiles = moveCandidates.filter((t) => {
+        if (sk.shape === 'all_allies') return true;
+        const d = manhattan(t.col, t.row, targetAlly.col, targetAlly.row);
+        return d >= skMin && d <= skMax;
+      });
+      if (validTiles.length > 0) {
+        const bestTile = pickSafestTile(validTiles);
+        return {
+          moveTo: moveOrNull(hero, bestTile),
+          actionType: 'skill',
+          skillId: sk.id,
+          targetCol: targetAlly.col,
+          targetRow: targetAlly.row,
+        };
+      }
+    }
+
+    const healItem = ['it_herb_high', 'it_herb_medium', 'it_herb_small'].find((id) => engine.canUseItem(id));
+    if (healItem) {
+      const targetAlly = injured[0];
+      const validTiles = moveCandidates.filter((t) => manhattan(t.col, t.row, targetAlly.col, targetAlly.row) <= 2);
+      if (validTiles.length > 0) {
+        const bestTile = pickSafestTile(validTiles);
+        return {
+          moveTo: moveOrNull(hero, bestTile),
+          actionType: 'item',
+          itemId: healItem,
+          targetCol: targetAlly.col,
+          targetRow: targetAlly.row,
+        };
+      }
+    }
+  }
+
+  // 3. Focus abyssal_crystal during Valen Phase 2
+  const crystals = enemies.filter((e) => e.enemyId === 'abyssal_crystal' || e.role === 'crystal');
+  const priorityTargets = (engine.valenPhase2 && crystals.length > 0) ? crystals : enemies;
+  const prioritySet = new Set(priorityTargets);
+
+  const offSkills = [];
+  if (hero.sCraftId && engine.canUseSkill(hero, hero.sCraftId)) {
+    const sc = SKILLS[hero.sCraftId];
+    if (sc && sc.targetType === 'enemy') offSkills.push(sc);
+  }
+  for (const sid of hero.skills || []) {
+    if (!engine.canUseSkill(hero, sid)) continue;
+    const sk = SKILLS[sid];
+    if (sk && sk.targetType === 'enemy') offSkills.push(sk);
+  }
+
+  const isRangedHero = (hero.rng ?? 1) >= 3;
+  const overchargeMult = 1 + Math.max(0, (hero.cp || 100) - 100) / 200;
+
+  let bestPlan = null;
+  let bestScore = -Infinity;
+
+  for (const tile of moveCandidates) {
+    const minEnemyDist = Math.min(...enemies.map((e) => manhattan(tile.col, tile.row, e.col, e.row)));
+    let posScore = -tile.cost * 0.2;
+    if (dangerSet.has(tileKey(tile.col, tile.row))) posScore -= 250;
+    if (isRangedHero) {
+      if (minEnemyDist >= 2 && minEnemyDist <= (hero.rng ?? 4)) posScore += 18;
+      else if (minEnemyDist <= 1) posScore -= 18;
+    }
+
+    // Evaluate offensive skills & S-Craft
+    for (const sk of offSkills) {
+      const isSCraft = sk.category === 'scraft';
+      const ocMult = isSCraft ? overchargeMult : 1.0;
+      const skMin = sk.minRange ?? 1;
+      const skMax = sk.range ?? hero.rng ?? 1;
+
+      let candidates;
+      if (sk.shape === 'all_enemies') {
+        candidates = [{ col: priorityTargets[0].col, row: priorityTargets[0].row }];
+      } else if (sk.centerOnSelf) {
+        candidates = [{ col: tile.col, row: tile.row }];
+      } else {
+        candidates = getAttackableTiles(hero, tile.col, tile.row, skMin, skMax);
+      }
+
+      for (const targetTile of candidates) {
+        const aoeCenter = sk.centerOnSelf ? tile : targetTile;
+        const aoeTiles = getAoETiles(sk.shape || 'single', tile, aoeCenter, 'hero', engine.units);
+        const hitEnemies = enemies.filter((e) => aoeTiles.some((t) => t.col === e.col && t.row === e.row));
+        if (hitEnemies.length === 0) continue;
+
+        let totalDmg = 0;
+        let bonus = 0;
+        let hitsPriority = false;
+        for (const e of hitEnemies) {
+          let estDmg = estimateDamage(hero, e, sk, tile, ocMult);
+          if (e.enemyId === 'boss_valen' && engine.valenPhase2 && crystals.length > 0) {
+            estDmg = Math.max(1, Math.round(estDmg * 0.5));
+          }
+          totalDmg += estDmg;
+          if (prioritySet.has(e)) {
+            hitsPriority = true;
+            bonus += 35;
+          }
+          if (estDmg >= e.hp) bonus += 85;
+          if ((e.weaknesses || []).includes(sk.element)) bonus += 25;
+          if (Array.isArray(sk.bonusVsStatus) && sk.bonusVsStatus.some((sid) => hasStatus(e, sid))) bonus += 30;
+          if (!sk.isMagic) {
+            const flank = computeFlankBonus(tile, e, e.dir || 'left');
+            if (flank.flank === 'BACK') bonus += 28;
+            else if (flank.flank === 'SIDE') bonus += 12;
+          }
+        }
+        if (priorityTargets !== enemies && !hitsPriority) {
+          bonus -= 40;
+        }
+        const multiBonus = (hitEnemies.length - 1) * 42;
+        const delayBonus = (sk.delayAction || 0) > 0 ? 10 : 0;
+        const score = totalDmg + bonus + multiBonus + delayBonus + posScore;
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestPlan = {
+            moveTo: moveOrNull(hero, tile),
+            actionType: isSCraft ? 'scraft' : 'skill',
+            skillId: sk.id,
+            targetCol: targetTile.col,
+            targetRow: targetTile.row,
+          };
+        }
+      }
+    }
+
+    // Evaluate basic attack
+    const atkMin = Math.max(1, hero.minRng ?? 1);
+    const atkMax = Math.max(atkMin, hero.rng ?? 1);
+    for (const e of enemies) {
+      const d = manhattan(tile.col, tile.row, e.col, e.row);
+      if (d < atkMin || d > atkMax) continue;
+      let estDmg = estimateDamage(hero, e, null, tile, 1.0);
+      if (e.enemyId === 'boss_valen' && engine.valenPhase2 && crystals.length > 0) {
+        estDmg = Math.max(1, Math.round(estDmg * 0.5));
+      }
+      const flank = computeFlankBonus(tile, e, e.dir || 'left');
+      const flankScore = flank.flank === 'BACK' ? 28 : flank.flank === 'SIDE' ? 12 : 0;
+      const prioScore = prioritySet.has(e) ? 35 : (priorityTargets !== enemies ? -40 : 0);
+      const killScore = estDmg >= e.hp ? 85 : 0;
+      const score = estDmg + flankScore + prioScore + killScore + posScore;
+      if (score > bestScore) {
+        bestScore = score;
+        bestPlan = {
+          moveTo: moveOrNull(hero, tile),
+          actionType: 'attack',
+          targetCol: e.col,
+          targetRow: e.row,
+        };
+      }
+    }
+  }
+
+  if (bestPlan) {
+    return bestPlan;
+  }
+
+  // 4. Out of range: advance safely toward priority targets
+  const advanceTile = findBestAdvanceTile(engine.grid, hero, moveCandidates, priorityTargets, engine.units, isRangedHero);
+  const destPos = advanceTile || { col: hero.col, row: hero.row };
+  const closestDist = Math.min(...enemies.map((e) => manhattan(destPos.col, destPos.row, e.col, e.row)));
+
+  // Use self/ally buff if available while advancing
+  const buffSkill = (hero.skills || [])
+    .filter((sid) => engine.canUseSkill(hero, sid))
+    .map((sid) => SKILLS[sid])
+    .find((sk) => sk && (sk.targetType === 'self' || sk.targetType === 'ally') && sk.buffEffect && !hasStatus(hero, sk.buffEffect.id));
+
+  if (buffSkill) {
+    return {
+      moveTo: advanceTile,
+      actionType: 'skill',
+      skillId: buffSkill.id,
+      targetCol: destPos.col,
+      targetRow: destPos.row,
+    };
+  }
+
+  return {
+    moveTo: advanceTile,
+    actionType: closestDist <= 2 ? 'defend' : 'wait',
   };
 }

@@ -398,6 +398,68 @@ export const DIALOGUES = Object.freeze({
       text: '《왕가의 맹세》: 어둠이 제단을 뒤덮는 날, 두 개의 봉인석을 밝혀 빛의 검과 정령의 노래로 심연을 잠재우라.',
     },
   ],
+
+  // =========================================================================
+  // Dungeon Puzzles: Spirit Trio & Ashen Ruins 4-Stone Resonance
+  // =========================================================================
+  dlg_woods_stele_hint: [
+    {
+      speaker: '정령의 삼중주 비석',
+      portraitId: 'statue_goddess',
+      emote: '...',
+      text: '《새벽의 빛이 숲을 깨우고, 한낮의 태양이 하늘을 채우며, 황혼의 노을이 잠들리라》 — 세 정령석을 새벽 → 한낮 → 황혼 순서대로 깨워라.',
+    },
+    {
+      speaker: '세리아',
+      portraitId: 'seria',
+      text: '순서가 어긋나면 빛이 흩어지는 것 같아요. 북서쪽의 새벽 정령석부터 시계 방향으로 차례차례 울려 보아요!',
+    },
+  ],
+
+  dlg_woods_spirit_solved: [
+    {
+      speaker: '세리아',
+      portraitId: 'seria',
+      emote: '!',
+      text: '세 정령석의 음색이 하나로 어우러졌어요! 숲의 정령이 우리에게 따스한 축복을 내리고 있어요!',
+    },
+    {
+      speaker: '카이엔',
+      portraitId: 'kaien',
+      emote: 'heart',
+      text: '파티 전원의 생명력과 마력이 한층 깊어졌다! (전원 최대 HP +18, 최대 MP +10, 고순도 에테르 +1, 150 G 획득!)',
+    },
+  ],
+
+  dlg_ruins_plaque_hint: [
+    {
+      speaker: '사방 공명의 석판',
+      portraitId: 'kaien',
+      emote: '...',
+      text: '《양 끝은 붉은 홍연으로 불타고, 안쪽 둘은 맑은 창공으로 가라앉을 때 성흔의 비보가 열리리라》 — 한 돌을 만지면 양옆의 돌도 함께 반전된다.',
+    },
+    {
+      speaker: '레이븐',
+      portraitId: 'raven',
+      emote: '!',
+      text: '즉, 네 개의 공명석을 [홍연 · 창공 · 창공 · 홍연] 상태로 맞추라는 거군. 지금 켜진 돌부터 차근차근 반전시켜 보자고.',
+    },
+  ],
+
+  dlg_ruins_resonance_solved: [
+    {
+      speaker: '세리아',
+      portraitId: 'seria',
+      emote: '!',
+      text: '사방의 공명석이 완벽한 대칭을 이뤘어요! 고대 마력진에서 찬란한 별빛이 피어오릅니다!',
+    },
+    {
+      speaker: '카이엔',
+      portraitId: 'kaien',
+      emote: 'heart',
+      text: '아스트랄 성흔의 가호가 검과 지팡이에 깃들었다! (파티 전원 공격력 +3, 마력 +3, 「성흔의 고대서」 획득!)',
+    },
+  ],
 });
 
 export function getDialogue(id) {

@@ -33,6 +33,7 @@ export const HERO_DEFS = Object.freeze({
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_gale_slash' },
       { unlockLevel: 1, skillId: 'sk_guard_shout' },
+      { unlockLevel: 2, skillId: 'sk_whirlwind_slash' },
       { unlockLevel: 3, skillId: 'sk_flame_edge' },
       { unlockLevel: 5, skillId: 'sk_crimson_cleave' },
       { unlockLevel: 7, skillId: 'sk_lion_heart' },

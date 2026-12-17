@@ -22,12 +22,13 @@ import {
   getAttackableTiles,
   getAoETiles,
   computeFlankBonus,
+  getKnockbackDestination,
   dirToward,
   manhattan,
   isInBounds,
   tileKey,
 } from './grid.mjs';
-import { decideEnemyAction } from './ai.mjs';
+import { decideEnemyAction, chooseHeroAutoAction } from './ai.mjs';
 
 const NEGATIVE_STATUSES = new Set(['poison', 'burn', 'slow', 'stun']);
 const TURN_END_BUFFS = new Set(['atk_up', 'def_up', 'mag_up', 'shield']);
@@ -69,6 +70,19 @@ function inferBackdrop(groupId = '') {
   return 'field';
 }
 
+export function getActionCtbWeight(actionType, id = null) {
+  if (actionType === 'defend') return 70;
+  if (actionType === 'scraft') return SKILLS[id]?.ctbWeight ?? 70;
+  if (actionType === 'wait') return 65;
+  if (actionType === 'item') return 85;
+  if (actionType === 'attack') return 100;
+  if (actionType === 'skill' || actionType === 'craft' || actionType === 'magic') {
+    const sk = SKILLS[id];
+    return sk?.ctbWeight ?? (sk?.category === 'scraft' ? 70 : sk?.isMagic ? 120 : 108);
+  }
+  return 100;
+}
+
 export class BattleEngine {
   constructor(gameState, groupId, options = {}) {
     if (!gameState || !Array.isArray(gameState.party)) {
@@ -90,6 +104,10 @@ export class BattleEngine {
     this.onBattleEnd = this.options.onBattleEnd || null;
     this.onBossPhase2 = this.options.onBossPhase2 || null;
     this.onEnemyKilled = this.options.onEnemyKilled || null;
+    this.autoBattle = Boolean(this.options.autoBattle);
+    this.battleSpeed = this.options.battleSpeed === 2 ? 2 : 1;
+    this.fastForwardHeld = false;
+    this._autoTimer = 0;
 
     this.initialSnapshot = {
       party: structuredClone(gameState.party || []),
@@ -137,6 +155,8 @@ export class BattleEngine {
     this._deferredTexts = [];
     this._deferredSfx = [];
     this.enemyThinkTimer = 0;
+    this._autoTimer = 0;
+    this.fastForwardHeld = false;
     this._onAnimDone = null;
     this.phase = 'INTRO';
     this.introTimer = this.options.instant ? 0 : 0.75;
@@ -160,12 +180,12 @@ export class BattleEngine {
       const totals = computeHeroTotalStats(hero, ITEMS);
       const startHp = Math.max(0, Math.min(totals.maxHp, safeInt(hero.hp, totals.maxHp)));
       const startMp = Math.max(0, Math.min(totals.maxMp, safeInt(hero.mp, totals.maxMp)));
-      let startCp = Math.max(0, Math.min(100, safeInt(hero.cp, 25)));
+      let startCp = Math.max(0, Math.min(200, safeInt(hero.cp, 25)));
       let actionGauge = 0;
 
       if (this.mode === 'preemptive') {
         actionGauge = 85;
-        startCp = Math.min(100, startCp + 15);
+        startCp = Math.min(200, startCp + 15);
       }
 
       const heroUnit = {
@@ -185,7 +205,7 @@ export class BattleEngine {
         mp: startMp,
         maxMp: totals.maxMp,
         cp: startCp,
-        maxCp: 100,
+        maxCp: 200,
         atk: totals.atk,
         def: totals.def,
         mag: totals.mag,
@@ -286,7 +306,7 @@ export class BattleEngine {
         drops: Array.isArray(def.drops) ? def.drops.map((d) => ({ ...d })) : [],
         col: pos.col,
         row: pos.row,
-        dir: entry.dir || 'left',
+        dir: this.mode === 'preemptive' ? 'right' : (entry.dir || 'left'),
         actionGauge: this.mode === 'ambush' ? 85 : 0,
         statuses: [],
         defending: false,
@@ -411,13 +431,15 @@ export class BattleEngine {
     }
   }
 
-  _addFloatingText(col, row, text, color = '#ffffff', isCrit = false) {
+  _addFloatingText(col, row, text, color = '#ffffff', isCrit = false, extra = {}) {
     const entry = {
       col,
       row,
       text: String(text),
       color,
       isCrit,
+      yOffset: safeNum(extra?.yOffset, 0),
+      subTag: Boolean(extra?.subTag),
       timer: isCrit ? 1.15 : 0.9,
       maxTimer: isCrit ? 1.15 : 0.9,
     };
@@ -938,6 +960,158 @@ export class BattleEngine {
     return queue;
   }
 
+  getActionCtbWeight(actionType, id = null) {
+    return getActionCtbWeight(actionType, id);
+  }
+
+  previewTurnQueue(count = 8, hypotheticalWeight = 100) {
+    const alive = this.getAliveUnits();
+    if (alive.length === 0 || count <= 0) {
+      return { queue: [], nextSelfIndex: -1 };
+    }
+
+    const queue = [];
+    const activeTakingTurn = Boolean(
+      this.activeUnit &&
+      this.activeUnit.hp > 0 &&
+      ['PLAYER_COMMAND', 'MOVE_SELECT', 'TARGET_SELECT', 'ENEMY_TURN'].includes(this.phase),
+    );
+
+    if (activeTakingTurn) {
+      queue.push(this.activeUnit);
+    }
+
+    const deltaGauge = 100 - safeNum(hypotheticalWeight, 100);
+    const sim = alive.map((u, idx) => ({
+      unit: u,
+      gauge: (activeTakingTurn && u === this.activeUnit)
+        ? Math.max(-60, safeNum(u.actionGauge, 0) + deltaGauge)
+        : safeNum(u.actionGauge, 0),
+      spd: this.getEffectiveSpd(u),
+      idx,
+    }));
+
+    let guard = 0;
+    while (queue.length < count && guard < 1000) {
+      guard++;
+      let ready = sim.filter((s) => s.gauge >= 100);
+      let tickGuard = 0;
+      while (ready.length === 0 && tickGuard < 500) {
+        tickGuard++;
+        for (const entry of sim) {
+          entry.gauge += entry.spd;
+        }
+        ready = sim.filter((s) => s.gauge >= 100);
+      }
+
+      if (ready.length === 0) break;
+
+      ready.sort((a, b) => {
+        if (b.gauge !== a.gauge) return b.gauge - a.gauge;
+        if (b.spd !== a.spd) return b.spd - a.spd;
+        if (a.unit.team !== b.unit.team) return a.unit.team === 'hero' ? -1 : 1;
+        return a.idx - b.idx;
+      });
+
+      const winner = ready[0];
+      winner.gauge -= 100;
+      queue.push(winner.unit);
+    }
+
+    const activeId = this.activeUnit?.id;
+    let nextSelfIndex = -1;
+    if (activeId != null) {
+      for (let i = 1; i < queue.length; i++) {
+        if (queue[i].id === activeId) {
+          nextSelfIndex = i;
+          break;
+        }
+      }
+    }
+
+    return { queue, nextSelfIndex };
+  }
+
+  toggleAutoBattle() {
+    this.autoBattle = !this.autoBattle;
+    this._autoTimer = 0;
+    return this.autoBattle;
+  }
+
+  setAutoBattle(on) {
+    this.autoBattle = Boolean(on);
+    this._autoTimer = 0;
+    return this.autoBattle;
+  }
+
+  toggleBattleSpeed() {
+    this.battleSpeed = this.battleSpeed === 2 ? 1 : 2;
+    return this.battleSpeed;
+  }
+
+  setBattleSpeed(mult) {
+    this.battleSpeed = mult === 2 ? 2 : 1;
+    return this.battleSpeed;
+  }
+
+  setFastForward(held) {
+    this.fastForwardHeld = Boolean(held);
+    return this.fastForwardHeld;
+  }
+
+  executeAutoHeroTurn(opts = {}) {
+    const unit = this.activeUnit;
+    if (!unit || unit.team !== 'hero' || unit.hp <= 0) return false;
+    if (!['PLAYER_COMMAND', 'MOVE_SELECT', 'TARGET_SELECT'].includes(this.phase)) return false;
+
+    if (this.phase !== 'PLAYER_COMMAND') {
+      this.pendingAction = null;
+      this.attackableTiles = [];
+      this.previewAoETiles = [];
+      this.previewMovePath = [];
+      this.phase = 'PLAYER_COMMAND';
+    }
+
+    const plan = chooseHeroAutoAction(this);
+    if (!plan) return false;
+    const animate = opts.animate ?? !this.options.instant;
+
+    const runAction = () => {
+      if (!this.activeUnit || this.activeUnit !== unit || unit.hp <= 0 || unit.hasActed) return false;
+      let ok = false;
+      if (plan.actionType === 'scraft' || plan.actionType === 'skill') {
+        ok = this.executeSkill(plan.skillId, plan.targetCol, plan.targetRow, { animate });
+      } else if (plan.actionType === 'item') {
+        ok = this.executeItem(plan.itemId, plan.targetCol, plan.targetRow, { animate });
+      } else if (plan.actionType === 'attack') {
+        ok = this.executeAttack(plan.targetCol, plan.targetRow, { animate });
+      } else if (plan.actionType === 'defend') {
+        ok = this.executeDefend({ animate });
+      } else {
+        ok = this.waitTurn({ animate: false });
+      }
+      if (!ok && this.phase === 'PLAYER_COMMAND' && this.activeUnit === unit && !unit.hasActed) {
+        ok = this.waitTurn({ animate: false });
+      }
+      return ok;
+    };
+
+    if (plan.moveTo && !unit.hasMoved && (plan.moveTo.col !== unit.col || plan.moveTo.row !== unit.row)) {
+      const moved = this.moveActiveUnit(plan.moveTo.col, plan.moveTo.row, { animate });
+      if (!moved) return false;
+      if (animate && this.phase === 'ANIMATING') {
+        const prevDone = this._onAnimDone;
+        this._onAnimDone = () => {
+          prevDone?.();
+          runAction();
+        };
+        return true;
+      }
+    }
+
+    return runAction();
+  }
+
   skipIntro() {
     if (this.phase === 'INTRO') {
       this.introTimer = 0;
@@ -982,7 +1156,8 @@ export class BattleEngine {
   }
 
   update(dt) {
-    const delta = Math.max(0, safeNum(dt, 0));
+    const speedMult = (this.battleSpeed === 2 ? 2 : 1) * (this.fastForwardHeld ? 1.75 : 1);
+    const delta = Math.max(0, safeNum(dt, 0)) * speedMult;
     if (delta <= 0) {
       this._stepVisualTimers(0);
       return;
@@ -991,12 +1166,13 @@ export class BattleEngine {
     let remaining = delta;
     const maxSubStep = 0.04;
     let safety = 0;
-    while (remaining > 1e-6 && safety < 160) {
+    while (remaining > 1e-6 && safety < 320) {
       safety += 1;
       const hasTimed =
         this.phase === 'ANIMATING' ||
         this._scheduledEvents.length > 0 ||
-        this.units.some((u) => u.motionTrack);
+        this.units.some((u) => u.motionTrack) ||
+        (this.autoBattle && this.phase === 'PLAYER_COMMAND');
       const step = hasTimed ? Math.min(maxSubStep, remaining) : remaining;
       remaining -= step;
 
@@ -1016,6 +1192,18 @@ export class BattleEngine {
         this.animTimer -= step;
         if (this.animTimer <= 0) {
           this._completeAnimation();
+        }
+        continue;
+      }
+      if (this.phase === 'PLAYER_COMMAND') {
+        if (this.autoBattle && this.activeUnit?.team === 'hero') {
+          this._autoTimer += step;
+          if (this._autoTimer >= 0.20) {
+            this._autoTimer = 0;
+            this.executeAutoHeroTurn({ animate: !this.options.instant });
+          }
+        } else {
+          this._autoTimer = 0;
         }
         continue;
       }
@@ -1103,6 +1291,7 @@ export class BattleEngine {
 
       if (unit.team === 'hero') {
         this.phase = 'PLAYER_COMMAND';
+        this._autoTimer = 0;
         this.reachableTiles = getReachableTiles(this.grid, unit, this.units);
         return unit;
       }
@@ -1178,8 +1367,11 @@ export class BattleEngine {
     unit.statuses = kept;
   }
 
-  _finishUnitTurn(unit, { withAnimationDelay = false, animDuration = 0.35 } = {}) {
+  _finishUnitTurn(unit, { withAnimationDelay = false, animDuration = 0.35, actionWeight = 100 } = {}) {
     if (unit) {
+      if (unit.hp > 0) {
+        unit.actionGauge = Math.max(-60, safeNum(unit.actionGauge, 0) + (100 - safeNum(actionWeight, 100)));
+      }
       this._tickTurnEndBuffs(unit);
     }
     this.pendingAction = null;
@@ -1337,6 +1529,9 @@ export class BattleEngine {
     const defaultMin = skill.targetType === 'ally' ? 0 : 1;
     const minRng = skill.minRange ?? defaultMin;
     const maxRng = skill.range ?? unit.rng ?? 1;
+    if (maxRng === 0 && minRng === 0) {
+      return [{ col: unit.col, row: unit.row }];
+    }
     return getAttackableTiles(unit, unit.col, unit.row, minRng, maxRng);
   }
 
@@ -1440,13 +1635,150 @@ export class BattleEngine {
       );
     }
     const skill = SKILLS[id];
+    const aoeCenter = skill?.centerOnSelf ? this.activeUnit : { col: targetCol, row: targetRow };
     return getAoETiles(
       skill?.shape || 'single',
       this.activeUnit,
-      { col: targetCol, row: targetRow },
+      aoeCenter,
       this.activeUnit.team,
       this.units,
     );
+  }
+
+  estimateActionPreview(targetCol, targetRow, overrideAction = null) {
+    const unit = this.activeUnit;
+    if (!unit || unit.hp <= 0) return [];
+    const action = overrideAction || this.pendingAction || { actionType: 'attack', id: null };
+    const { actionType, id } = action;
+    const tCol = safeInt(targetCol, unit.col);
+    const tRow = safeInt(targetRow, unit.row);
+    const results = [];
+
+    if (actionType === 'item') {
+      const item = ITEMS[id];
+      if (!item) return [];
+      const eff = item.effect || item;
+      const aoeTiles = getAoETiles(item.shape || 'single', unit, { col: tCol, row: tRow }, unit.team, this.units);
+      const seen = new Set();
+      for (const tile of aoeTiles) {
+        if (item.targetType === 'enemy') {
+          const target = this.getUnitAt(tile.col, tile.row);
+          if (!target || target.team === unit.team || seen.has(target)) continue;
+          seen.add(target);
+          const elemMult = getElementMultiplier(eff.element || 'physical', target.weaknesses, target.resistances);
+          let dmg = Math.max(1, Math.round((eff.damage || 50) * elemMult));
+          if (isValenUnit(target) && this.valenPhase2 && this.hasAliveCrystal()) {
+            dmg = Math.max(1, Math.round(dmg * 0.5));
+          }
+          results.push({
+            unit: target,
+            col: target.col,
+            row: target.row,
+            kind: 'damage',
+            amount: dmg,
+            flank: 'FRONT',
+            flankMult: 1.0,
+            elemRelation: elemMult > 1.1 ? 'weak' : elemMult < 0.9 ? 'resist' : 'neutral',
+            guaranteedHit: true,
+            hasCombo: false,
+            knockback: false,
+          });
+        } else {
+          const ally = this.units.find(
+            (u) => u.team === unit.team && u.col === tile.col && u.row === tile.row && (u.hp > 0 || eff.revive),
+          );
+          if (!ally || seen.has(ally)) continue;
+          seen.add(ally);
+          const healAmt = eff.revive && ally.hp <= 0
+            ? Math.max(1, Math.round(ally.maxHp * (eff.healRatio || 0.5)))
+            : Math.max(0, safeInt(eff.healHp, 0));
+          results.push({
+            unit: ally,
+            col: ally.col,
+            row: ally.row,
+            kind: healAmt > 0 ? 'heal' : 'buff',
+            amount: healAmt,
+            flank: 'FRONT',
+            flankMult: 1.0,
+            elemRelation: 'neutral',
+            guaranteedHit: true,
+            hasCombo: false,
+            knockback: false,
+          });
+        }
+      }
+      return results;
+    }
+
+    const isAttack = actionType === 'attack';
+    const skillId = actionType === 'scraft' ? (id || unit.sCraftId) : id;
+    const skill = isAttack ? null : SKILLS[skillId];
+    if (!isAttack && !skill) return [];
+
+    let aoeTiles;
+    if (skill?.shape === 'all_allies' && skill?.revive) {
+      aoeTiles = this.units.filter((u) => u.team === unit.team).map((u) => ({ col: u.col, row: u.row }));
+    } else if (isAttack) {
+      aoeTiles = isInBounds(tCol, tRow) ? [{ col: tCol, row: tRow }] : [];
+    } else {
+      const aoeCenter = skill.centerOnSelf ? unit : { col: tCol, row: tRow };
+      aoeTiles = getAoETiles(skill.shape || 'single', unit, aoeCenter, unit.team, this.units);
+    }
+
+    const isSCraft = skill?.category === 'scraft';
+    const overchargeMult = isSCraft ? (1 + Math.max(0, Math.max(100, unit.cp || 100) - 100) / 200) : 1.0;
+    const seen = new Set();
+
+    if (isAttack || skill.targetType === 'enemy') {
+      for (const tile of aoeTiles) {
+        const target = this.getUnitAt(tile.col, tile.row);
+        if (!target || target.team === unit.team || seen.has(target)) continue;
+        seen.add(target);
+        const calc = this._computeStrikePreview(unit, target, skill, { overchargeMult });
+        results.push({
+          unit: target,
+          col: target.col,
+          row: target.row,
+          kind: 'damage',
+          amount: calc.amount,
+          flank: calc.flank.flank,
+          flankMult: calc.flank.multiplier,
+          elemRelation: calc.elemMult > 1.1 ? 'weak' : calc.elemMult < 0.9 ? 'resist' : 'neutral',
+          guaranteedHit: calc.isMagic || isSCraft || calc.flank.flank === 'BACK',
+          hasCombo: calc.hasCombo,
+          knockback: Boolean(skill?.knockback),
+        });
+      }
+      return results;
+    }
+
+    for (const tile of aoeTiles) {
+      const ally = this.units.find(
+        (u) => u.team === unit.team && u.col === tile.col && u.row === tile.row && (u.hp > 0 || skill.revive),
+      );
+      if (!ally || seen.has(ally)) continue;
+      seen.add(ally);
+      let healAmt = 0;
+      if (skill.revive && ally.hp <= 0) {
+        healAmt = Math.max(1, Math.round(ally.maxHp * (skill.healRatio || 0.5) * overchargeMult));
+      } else if ((skill.healRatio || 0) > 0) {
+        healAmt = this._computeSupportHeal(unit, ally, skill, overchargeMult);
+      }
+      results.push({
+        unit: ally,
+        col: ally.col,
+        row: ally.row,
+        kind: healAmt > 0 ? 'heal' : 'buff',
+        amount: healAmt,
+        flank: 'FRONT',
+        flankMult: 1.0,
+        elemRelation: 'neutral',
+        guaranteedHit: true,
+        hasCombo: false,
+        knockback: false,
+      });
+    }
+    return results;
   }
 
   updateCursor(col, row) {
@@ -1514,7 +1846,7 @@ export class BattleEngine {
     if (animate) {
       this._beginVisualDeferral();
       this._resolveOffensiveStrike(unit, target, null);
-      if (unit.hp > 0) unit.cp = Math.min(100, (unit.cp || 0) + 15);
+      if (unit.hp > 0) unit.cp = Math.min(unit.maxCp || 200, (unit.cp || 0) + 15);
       unit.hasActed = true;
       this._playImpactSfx(isRanged ? 'bow' : 'slash');
       this._emitVfx(isRanged ? 'arrow_heavy' : 'slash', target.col, target.row);
@@ -1545,13 +1877,13 @@ export class BattleEngine {
       }
     } else {
       this._resolveOffensiveStrike(unit, target, null);
-      if (unit.hp > 0) unit.cp = Math.min(100, (unit.cp || 0) + 15);
+      if (unit.hp > 0) unit.cp = Math.min(unit.maxCp || 200, (unit.cp || 0) + 15);
       unit.hasActed = true;
       this._playSfx(isRanged ? 'bow' : 'slash');
       this._emitVfx(isRanged ? 'arrow_heavy' : 'slash', target.col, target.row);
     }
 
-    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: animDur });
+    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: animDur, actionWeight: 100 });
     return true;
   }
 
@@ -1577,11 +1909,20 @@ export class BattleEngine {
       unit.dir = dirToward(unit.col, unit.row, tCol, tRow);
     }
 
+    const isSCraft = skill.category === 'scraft';
+    let overchargeMult = 1.0;
+    let consumedCp = 0;
+
     unit.mp = Math.max(0, (unit.mp || 0) - (skill.mpCost || 0));
-    unit.cp = Math.max(0, (unit.cp || 0) - (skill.cpCost || 0));
+    if (isSCraft) {
+      consumedCp = Math.max(100, unit.cp || 100);
+      unit.cp = 0;
+      overchargeMult = 1 + Math.max(0, consumedCp - 100) / 200;
+    } else {
+      unit.cp = Math.max(0, (unit.cp || 0) - (skill.cpCost || 0));
+    }
 
     const animate = opts.animate ?? (unit.team === 'hero' && !this.options.instant);
-    const isSCraft = skill.category === 'scraft';
     const isBow = String(skill.vfx || '').startsWith('arrow_');
     const isCaster = Boolean(skill.isMagic || skill.targetType === 'ally');
 
@@ -1589,6 +1930,8 @@ export class BattleEngine {
       this.sCraftCutIn = {
         unit,
         skill,
+        overchargeMult,
+        consumedCp,
         timer: 1.1,
         duration: 1.1,
       };
@@ -1602,13 +1945,25 @@ export class BattleEngine {
       this._beginVisualDeferral();
     }
 
+    if (isSCraft && consumedCp >= 115) {
+      this._addFloatingText(
+        unit.col,
+        unit.row,
+        `OVERCHARGE +${Math.round((overchargeMult - 1) * 100)}%!`,
+        '#ffe066',
+        false,
+        { yOffset: -16 },
+      );
+    }
+
     let targets = [];
     const affectedTiles = [];
     if (skill.shape === 'all_allies' && skill.revive) {
       targets = this.units.filter((u) => u.team === unit.team);
       for (const u of targets) affectedTiles.push({ col: u.col, row: u.row });
     } else {
-      const aoeTiles = getAoETiles(skill.shape || 'single', unit, { col: tCol, row: tRow }, unit.team, this.units);
+      const aoeCenter = skill.centerOnSelf ? unit : { col: tCol, row: tRow };
+      const aoeTiles = getAoETiles(skill.shape || 'single', unit, aoeCenter, unit.team, this.units);
       for (const tile of aoeTiles) {
         affectedTiles.push(tile);
         this._emitVfx(skill.vfx || 'hit', tile.col, tile.row);
@@ -1620,17 +1975,17 @@ export class BattleEngine {
     if (skill.targetType === 'enemy') {
       targets = targets.filter((u) => u.team !== unit.team && u.hp > 0);
       for (const target of targets) {
-        this._resolveOffensiveStrike(unit, target, skill);
+        this._resolveOffensiveStrike(unit, target, skill, { overchargeMult });
       }
     } else {
       targets = targets.filter((u) => u.team === unit.team && (u.hp > 0 || skill.revive));
       for (const ally of targets) {
-        this._resolveSupportSkill(unit, ally, skill);
+        this._resolveSupportSkill(unit, ally, skill, { overchargeMult });
       }
     }
 
     if (unit.team === 'hero' && skill.category === 'magic' && unit.hp > 0) {
-      unit.cp = Math.min(100, (unit.cp || 0) + 5);
+      unit.cp = Math.min(unit.maxCp || 200, (unit.cp || 0) + 8);
     }
 
     unit.hasActed = true;
@@ -1686,7 +2041,11 @@ export class BattleEngine {
       }
     }
 
-    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: animDur });
+    this._finishUnitTurn(unit, {
+      withAnimationDelay: animate,
+      animDuration: animDur,
+      actionWeight: getActionCtbWeight(skill.category, skillId),
+    });
     return true;
   }
 
@@ -1787,7 +2146,7 @@ export class BattleEngine {
       this._playSfx(item.sfx || 'heal');
     }
 
-    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: 0.42 });
+    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: 0.42, actionWeight: 85 });
     return true;
   }
 
@@ -1798,17 +2157,17 @@ export class BattleEngine {
 
     unit.defending = true;
     unit.hasActed = true;
-    unit.cp = Math.min(100, (unit.cp || 0) + 10);
+    unit.cp = Math.min(unit.maxCp || 200, (unit.cp || 0) + 15);
     this._playSfx('buff');
     this._emitVfx('shield_holy', unit.col, unit.row);
     this._addFloatingText(unit.col, unit.row, '방어 태세', '#5dade2');
-    this._log(`${unit.name}은(는) 방어 태세를 취했다. (피해 경감 +35%)`);
+    this._log(`${unit.name}은(는) 방어 태세를 취했다. (피해 40% 경감 · CP +15)`);
 
     const animate = opts.animate ?? (unit.team === 'hero' && !this.options.instant);
     if (animate) {
       this._startUnitPose(unit, 'cast', 0.26, { floatPx: 2 });
     }
-    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: 0.30 });
+    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: 0.30, actionWeight: 70 });
     return true;
   }
 
@@ -1823,7 +2182,7 @@ export class BattleEngine {
     unit.hasActed = true;
     this._log(`${unit.name}은(는) 대기했다.`);
     const animate = opts.animate ?? false;
-    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: 0.15 });
+    this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: 0.15, actionWeight: 65 });
     return true;
   }
 
@@ -1862,19 +2221,110 @@ export class BattleEngine {
     }
   }
 
-  _resolveOffensiveStrike(attacker, target, skill = null) {
+  _calcHitDamage(attacker, target, skill, { power, elemMult, flank, variance = 1.0, armorPierce = 0 }) {
+    const isMagic = Boolean(skill?.isMagic);
+    let dmg;
+    if (isMagic) {
+      let mag = Math.max(1, safeNum(attacker.mag, 10));
+      if (this.hasStatus(attacker, 'mag_up')) mag = Math.round(mag * 1.25);
+
+      let defMag = Math.max(0, safeNum(target.defMag, target.def ?? 10));
+      if (this.hasStatus(target, 'def_up')) defMag = Math.round(defMag * 1.25);
+      if (target.defending) defMag = Math.round(defMag * 1.35);
+      defMag = Math.round(defMag * (1 - armorPierce));
+
+      dmg = calcMagicalDamage({
+        mag,
+        defMag,
+        power,
+        elemMult,
+        variance,
+      });
+    } else {
+      let atk = Math.max(1, safeNum(attacker.atk, 10));
+      if (this.hasStatus(attacker, 'atk_up')) atk = Math.round(atk * 1.25);
+
+      let def = Math.max(0, safeNum(target.def, 8));
+      if (this.hasStatus(target, 'def_up')) def = Math.round(def * 1.25);
+      if (target.defending) def = Math.round(def * 1.35);
+      def = Math.round(def * (1 - armorPierce));
+
+      dmg = calcPhysicalDamage({
+        atk,
+        def,
+        power,
+        flankMult: flank.multiplier,
+        elemMult,
+        variance,
+      });
+    }
+    return dmg;
+  }
+
+  _computeStrikePreview(attacker, target, skill = null, { overchargeMult = 1.0 } = {}) {
+    const isMagic = Boolean(skill?.isMagic);
+    const totalPower = skill ? safeNum(skill.power, 1.0) : 1.0;
+    const hasCombo = Boolean(
+      skill &&
+      Array.isArray(skill.bonusVsStatus) &&
+      skill.bonusVsStatus.some((sid) => this.hasStatus(target, sid)),
+    );
+    const comboMult = hasCombo ? safeNum(skill.comboMult, 1.30) : 1.0;
+    const effectivePower = totalPower * overchargeMult * comboMult;
+    const element = skill?.element || attacker.element || 'physical';
+    const elemMult = getElementMultiplier(element, target.weaknesses, target.resistances);
+    const flank = isMagic
+      ? { flank: 'FRONT', multiplier: 1.0, critBonus: 0 }
+      : computeFlankBonus(attacker, target, target.dir);
+    const armorPierce = Math.max(0, Math.min(0.5, safeNum(skill?.armorPierce, 0)));
+
+    let dmg = this._calcHitDamage(attacker, target, skill, {
+      power: effectivePower,
+      elemMult,
+      flank,
+      variance: 1.0,
+      armorPierce,
+    });
+    if (target.defending) {
+      dmg = Math.max(1, Math.round(dmg * 0.60));
+    }
+    if (isValenUnit(target) && this.valenPhase2 && this.hasAliveCrystal()) {
+      dmg = Math.max(1, Math.round(dmg * 0.5));
+    }
+    return { amount: dmg, flank, elemMult, isMagic, hasCombo };
+  }
+
+  _computeSupportHeal(caster, ally, skill, overchargeMult = 1.0) {
+    let mag = Math.max(1, safeNum(caster.mag, 10));
+    if (this.hasStatus(caster, 'mag_up')) mag = Math.round(mag * 1.25);
+
+    const ratioHeal = Math.round(ally.maxHp * skill.healRatio);
+    const magicHeal = skill.isMagic && (skill.power || 0) > 0 ? Math.round(mag * skill.power * 1.25) : 0;
+    const baseHeal = Math.max(1, Math.max(ratioHeal, Math.round(ratioHeal * 0.65 + magicHeal * 0.65)));
+    return Math.max(1, Math.round(baseHeal * overchargeMult));
+  }
+
+  _resolveOffensiveStrike(attacker, target, skill = null, strikeOpts = {}) {
     if (!attacker || !target || target.hp <= 0) return;
 
     const isMagic = Boolean(skill?.isMagic);
     const isSCraft = skill?.category === 'scraft';
     const hits = Math.max(1, safeInt(skill?.hits, 1));
-    const totalPower = skill ? safeNum(skill.power, 1.0) : 1.0;
+    const overchargeMult = safeNum(strikeOpts?.overchargeMult, 1.0);
+    const hasCombo = Boolean(
+      skill &&
+      Array.isArray(skill.bonusVsStatus) &&
+      skill.bonusVsStatus.some((sid) => this.hasStatus(target, sid)),
+    );
+    const comboMult = hasCombo ? safeNum(skill.comboMult, 1.30) : 1.0;
+    const totalPower = (skill ? safeNum(skill.power, 1.0) : 1.0) * overchargeMult * comboMult;
     const perHitPower = totalPower / hits;
     const element = skill?.element || attacker.element || 'physical';
     const elemMult = getElementMultiplier(element, target.weaknesses, target.resistances);
     const flank = isMagic
       ? { flank: 'FRONT', multiplier: 1.0, critBonus: 0 }
       : computeFlankBonus(attacker, target, target.dir);
+    const armorPierce = Math.max(0, Math.min(0.5, safeNum(skill?.armorPierce, 0)));
 
     // Evasion check for physical non-SCraft, non-BACK strikes
     if (!isMagic && !isSCraft && flank.flank !== 'BACK') {
@@ -1889,6 +2339,8 @@ export class BattleEngine {
 
     let totalDamage = 0;
     let anyCrit = false;
+    const hitCol = target.col;
+    const hitRow = target.row;
 
     for (let h = 0; h < hits; h++) {
       if (target.hp <= 0) break;
@@ -1898,42 +2350,19 @@ export class BattleEngine {
       const isCrit = this.rng.chance(critChance);
       if (isCrit) anyCrit = true;
 
-      let dmg;
-      if (isMagic) {
-        let mag = Math.max(1, safeNum(attacker.mag, 10));
-        if (this.hasStatus(attacker, 'mag_up')) mag = Math.round(mag * 1.25);
-
-        let defMag = Math.max(0, safeNum(target.defMag, target.def ?? 10));
-        if (this.hasStatus(target, 'def_up')) defMag = Math.round(defMag * 1.25);
-        if (target.defending) defMag = Math.round(defMag * 1.35);
-
-        dmg = calcMagicalDamage({
-          mag,
-          defMag,
-          power: perHitPower,
-          elemMult,
-          variance,
-        });
-      } else {
-        let atk = Math.max(1, safeNum(attacker.atk, 10));
-        if (this.hasStatus(attacker, 'atk_up')) atk = Math.round(atk * 1.25);
-
-        let def = Math.max(0, safeNum(target.def, 8));
-        if (this.hasStatus(target, 'def_up')) def = Math.round(def * 1.25);
-        if (target.defending) def = Math.round(def * 1.35);
-
-        dmg = calcPhysicalDamage({
-          atk,
-          def,
-          power: perHitPower,
-          flankMult: flank.multiplier,
-          elemMult,
-          variance,
-        });
-      }
+      let dmg = this._calcHitDamage(attacker, target, skill, {
+        power: perHitPower,
+        elemMult,
+        flank,
+        variance,
+        armorPierce,
+      });
 
       if (isCrit) {
         dmg = Math.max(1, Math.round(dmg * 1.5));
+      }
+      if (target.defending) {
+        dmg = Math.max(1, Math.round(dmg * 0.60));
       }
 
       totalDamage += this._applyDamage(attacker, target, dmg, {
@@ -1945,8 +2374,24 @@ export class BattleEngine {
     }
 
     if (hits > 1 && totalDamage > 0) {
-      const tag = anyCrit ? `CRIT! -${totalDamage}` : `${hits}HIT -${totalDamage}`;
-      this._addFloatingText(target.col, target.row, tag, anyCrit ? '#f4d03f' : '#ff6b6b', anyCrit);
+      const weakPrefix = elemMult > 1.1 ? 'WEAK! ' : '';
+      const tag = anyCrit ? `CRIT! ${weakPrefix}-${totalDamage}` : `${weakPrefix}${hits}HIT -${totalDamage}`;
+      const color = anyCrit ? '#f4d03f' : (elemMult > 1.1 ? '#ff9f43' : '#ff6b6b');
+      this._addFloatingText(hitCol, hitRow, tag, color, anyCrit);
+    }
+
+    if (!isMagic) {
+      if (flank.flank === 'BACK') {
+        this._addFloatingText(hitCol, hitRow, 'BACK ×1.30!', '#6dffb3', false, { yOffset: -15 });
+      } else if (flank.flank === 'SIDE') {
+        this._addFloatingText(hitCol, hitRow, 'SIDE ×1.15!', '#70e4ff', false, { yOffset: -15 });
+      }
+    }
+    if (elemMult < 0.9) {
+      this._addFloatingText(hitCol, hitRow, 'RESIST', '#95a5a6', false, { yOffset: 12 });
+    }
+    if (hasCombo) {
+      this._addFloatingText(hitCol, hitRow, `연계 ×${comboMult.toFixed(2)}!`, '#ffd166', false, { yOffset: -26 });
     }
 
     if (anyCrit) {
@@ -1957,7 +2402,7 @@ export class BattleEngine {
     const flankLabel = !isMagic && flank.flank !== 'FRONT' ? ` [${flank.flank}]` : '';
     this._log(`${attacker.name}의 ${actionName}${flankLabel}! ${target.name}에게 ${totalDamage} 피해!`);
 
-    // Status effect and AT delay on surviving target
+    // Status effect, AT delay, and knockback on surviving target
     if (target.hp > 0 && skill) {
       if (skill.statusEffect && this.rng.chance(skill.statusEffect.chance ?? 1)) {
         this._applyStatus(target, skill.statusEffect.id, skill.statusEffect.duration || 2);
@@ -1966,16 +2411,36 @@ export class BattleEngine {
       if ((skill.delayAction || 0) > 0) {
         const delayAmt = skill.delayAction < 1 ? Math.round(skill.delayAction * 100) : skill.delayAction;
         target.actionGauge = Math.max(-50, safeNum(target.actionGauge, 0) - delayAmt);
-        this._addFloatingText(target.col, target.row, 'DELAY!', '#f5b041');
+        this._addFloatingText(target.col, target.row, `DELAY -${delayAmt}`, '#f5b041', false, { yOffset: 14 });
+      }
+      if ((skill.knockback || 0) > 0 && totalDamage > 0 && target.hp > 0) {
+        const canMove = target.mov > 0 && !target.isBoss;
+        const kb = canMove ? getKnockbackDestination(this.grid, attacker, target, this.units) : { blocked: true };
+        if (canMove && !kb.blocked) {
+          target.col = kb.col;
+          target.row = kb.row;
+          target.visualX = kb.col;
+          target.visualY = kb.row;
+          this._addFloatingText(kb.col, kb.row, '밀치기!', '#85c1e9', false, { yOffset: -8 });
+          this._log(`${target.name}이(가) 뒤로 밀려났다!`);
+        } else {
+          const crashDmg = Math.max(1, Math.round(totalDamage * 0.25));
+          this._applyDamage(attacker, target, crashDmg, {
+            label: `충돌! -${crashDmg}`,
+            color: '#ff9f43',
+          });
+          this._log(`${target.name}이(가) 충돌 충격으로 ${crashDmg} 추가 피해를 입었다!`);
+        }
       }
     }
   }
 
-  _resolveSupportSkill(caster, ally, skill) {
+  _resolveSupportSkill(caster, ally, skill, supportOpts = {}) {
     if (!ally) return;
+    const overchargeMult = safeNum(supportOpts?.overchargeMult, 1.0);
 
     if (skill.revive && ally.hp <= 0) {
-      const revHp = Math.max(1, Math.round(ally.maxHp * (skill.healRatio || 0.5)));
+      const revHp = Math.max(1, Math.round(ally.maxHp * (skill.healRatio || 0.5) * overchargeMult));
       ally.hp = revHp;
       ally.alive = true;
       this._addFloatingText(ally.col, ally.row, `부활 +${revHp}`, '#58d68d');
@@ -1990,16 +2455,21 @@ export class BattleEngine {
     }
 
     if ((skill.healRatio || 0) > 0) {
-      let mag = Math.max(1, safeNum(caster.mag, 10));
-      if (this.hasStatus(caster, 'mag_up')) mag = Math.round(mag * 1.25);
-
-      const ratioHeal = Math.round(ally.maxHp * skill.healRatio);
-      const magicHeal = skill.isMagic && (skill.power || 0) > 0 ? Math.round(mag * skill.power * 1.25) : 0;
-      const healAmt = Math.max(1, Math.max(ratioHeal, Math.round(ratioHeal * 0.65 + magicHeal * 0.65)));
+      const healAmt = this._computeSupportHeal(caster, ally, skill, overchargeMult);
 
       ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
       this._addFloatingText(ally.col, ally.row, `+${healAmt}`, '#58d68d');
       this._log(`${caster.name}의 ${skill.name}! ${ally.name} HP +${healAmt}`);
+    }
+
+    if ((skill.grantCp || 0) > 0) {
+      const maxCp = ally.maxCp || (ally.team === 'hero' ? 200 : 100);
+      const beforeCp = ally.cp || 0;
+      ally.cp = Math.min(maxCp, beforeCp + skill.grantCp);
+      this._addFloatingText(ally.col, ally.row, `CP +${skill.grantCp}`, '#ffe066', false, { yOffset: -14 });
+      if (ally.cp > beforeCp) {
+        this._log(`${ally.name}의 CP가 ${ally.cp - beforeCp} 회복되었다!`);
+      }
     }
 
     if (skill.buffEffect && STATUS_IDS.includes(skill.buffEffect.id)) {
@@ -2072,7 +2542,8 @@ export class BattleEngine {
     if (target.hp <= 0) {
       this._handleUnitDeath(target);
     } else if (!opts.isDot && dmg > 0) {
-      target.cp = Math.min(100, (target.cp || 0) + 12);
+      const maxCp = target.maxCp || (target.team === 'hero' ? 200 : 100);
+      target.cp = Math.min(maxCp, (target.cp || 0) + 12);
     }
 
     return dmg;
@@ -2385,7 +2856,8 @@ export class BattleEngine {
       if (animate) this._beginVisualDeferral();
       else this._playSfx(skill.sfx || (skill.isMagic ? 'fire' : 'slash'));
 
-      const aoeTiles = getAoETiles(skill.shape || 'single', enemy, { col: tCol, row: tRow }, enemy.team, this.units);
+      const aoeCenter = skill.centerOnSelf ? enemy : { col: tCol, row: tRow };
+      const aoeTiles = getAoETiles(skill.shape || 'single', enemy, aoeCenter, enemy.team, this.units);
       const touched = [];
       for (const t of aoeTiles) {
         this._emitVfx(skill.vfx || 'hit', t.col, t.row);
@@ -2488,7 +2960,7 @@ export class BattleEngine {
 
     enemy.hasActed = true;
     const totalDur = actionDelay + strikeDur;
-    this._finishUnitTurn(enemy, { withAnimationDelay, animDuration: totalDur });
+    this._finishUnitTurn(enemy, { withAnimationDelay, animDuration: totalDur, actionWeight: 100 });
     return action;
   }
 
@@ -2526,7 +2998,7 @@ export class BattleEngine {
         hero.hp = Math.max(1, Math.min(totals.maxHp, unit.hp));
       }
       hero.mp = Math.max(0, Math.min(totals.maxMp, unit.mp));
-      hero.cp = Math.max(0, Math.min(100, unit.cp));
+      hero.cp = Math.max(0, Math.min(hero.maxCp || 200, unit.cp));
     }
   }
 

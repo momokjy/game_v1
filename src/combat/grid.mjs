@@ -283,7 +283,9 @@ export function getAoETiles(shape, originPos, targetPos, casterTeam, units = [])
         ? 'right'
         : dirToward(oCol, oRow, tCol, tRow);
       const vec = DIR_VECTORS[dir] || DIR_VECTORS.right;
-      for (let step = 1; step <= 4; step++) {
+      const distAlong = Math.abs(tCol - oCol) * Math.abs(vec.dx) + Math.abs(tRow - oRow) * Math.abs(vec.dy);
+      const startStep = Math.max(1, distAlong - 3);
+      for (let step = startStep; step < startStep + 4; step++) {
         rawTiles.push({ col: oCol + vec.dx * step, row: oRow + vec.dy * step });
       }
       break;
@@ -348,4 +350,33 @@ export function computeFlankBonus(attackerPos, defenderPos, defenderDir = 'left'
     return { flank: 'BACK', multiplier: 1.30, critBonus: 0.25 };
   }
   return { flank: 'FRONT', multiplier: 1.0, critBonus: 0 };
+}
+
+export function getKnockbackDestination(grid, attackerPos, targetPos, units = []) {
+  if (!attackerPos || !targetPos) {
+    return { blocked: true, reason: 'invalid', col: targetPos?.col ?? 0, row: targetPos?.row ?? 0 };
+  }
+  const cols = grid?.cols ?? BATTLE_COLS;
+  const rows = grid?.rows ?? BATTLE_ROWS;
+  const obstacles = grid?.obstacles instanceof Set ? grid.obstacles : new Set();
+
+  const dir = (attackerPos.col === targetPos.col && attackerPos.row === targetPos.row)
+    ? (attackerPos.dir || 'right')
+    : dirToward(attackerPos.col, attackerPos.row, targetPos.col, targetPos.row);
+  const vec = DIR_VECTORS[dir] || DIR_VECTORS.right;
+  const destCol = targetPos.col + vec.dx;
+  const destRow = targetPos.row + vec.dy;
+
+  if (!isInBounds(destCol, destRow, cols, rows)) {
+    return { blocked: true, reason: 'wall', col: destCol, row: destRow };
+  }
+  const key = tileKey(destCol, destRow);
+  if (obstacles.has(key)) {
+    return { blocked: true, reason: 'obstacle', col: destCol, row: destRow };
+  }
+  const occupant = (units || []).find((u) => isUnitAlive(u) && u.col === destCol && u.row === destRow);
+  if (occupant) {
+    return { blocked: true, reason: 'unit', col: destCol, row: destRow, occupant };
+  }
+  return { blocked: false, col: destCol, row: destRow };
 }

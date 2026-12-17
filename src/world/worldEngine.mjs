@@ -8,10 +8,18 @@ const WALK_SPEED = 135;
 const SPRINT_SPEED = 210;
 const SYMBOL_PATROL_SPEED = 56;
 const SYMBOL_CHASE_SPEED = 94;
+const NPC_WANDER_SPEED = 26;
 const FOLLOWER_SPACING_PX = 14;
 const MAX_TRAIL_POINTS = 48;
 const PLAYER_HALF_W = 10;
 const PLAYER_HALF_H = 10;
+
+const IDLE_LOOK_CYCLES = Object.freeze({
+  down: ['down', 'left', 'down', 'right'],
+  up: ['up', 'left', 'up', 'right'],
+  left: ['left', 'up', 'left', 'down'],
+  right: ['right', 'up', 'right', 'down'],
+});
 
 function dirFromDelta(dx, dy, fallback = 'down') {
   if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) return fallback;
@@ -28,11 +36,18 @@ function clamp(v, min, max) {
 export class WorldEngine {
   constructor() {
     this.symbolStates = new Map();
+    this.npcStates = new Map();
+    this._npcMapId = null;
+    this.postBattleGraceTimer = 0;
     this.isMoving = false;
     this._blockedPortalCooldown = 0;
     this._activeTriggerCooldown = 0;
     this._firedTriggers = new Set();
     this._stepAccum = 0;
+  }
+
+  grantPostBattleGrace(seconds = 2.0) {
+    this.postBattleGraceTimer = Math.max(this.postBattleGraceTimer, seconds);
   }
 
   getMapForState(state) {
@@ -54,6 +69,8 @@ export class WorldEngine {
     this._firedTriggers.clear();
     this._blockedPortalCooldown = 0;
     this._initSymbolsForMap(map, state);
+    this._initNpcsForMap(map);
+    this._ensureRuinsResonanceInit(state, map);
     return map;
   }
 
@@ -86,15 +103,94 @@ export class WorldEngine {
         sightRange: sym.sightRange ?? 4,
         chasing: false,
         alertTimer: 0,
+        alertJump: 0,
         emote: null,
         pauseTimer: 0,
+        animTime: 0,
       });
     }
+  }
+
+  _initNpcsForMap(map) {
+    this.npcStates.clear();
+    this._npcMapId = map.id;
+    const npcs = map.npcs || [];
+    for (let idx = 0; idx < npcs.length; idx += 1) {
+      const npc = npcs[idx];
+      const homeX = npc.x * TILE_SIZE;
+      const homeY = npc.y * TILE_SIZE;
+      this.npcStates.set(npc.id, {
+        id: npc.id,
+        npc,
+        homeX,
+        homeY,
+        px: homeX,
+        py: homeY,
+        dir: npc.dir || 'down',
+        baseDir: npc.dir || 'down',
+        moving: false,
+        animTime: 0,
+        walkFrame: 1,
+        pauseTimer: 1.0 + (idx % 3) * 0.7,
+        lookTimer: 2.2 + (idx % 4) * 0.8,
+        lookStep: 0,
+        targetPx: null,
+        targetPy: null,
+      });
+    }
+  }
+
+  _ensureRuinsResonanceInit(state, map) {
+    if (!state?.world || !map?.switches?.length) return;
+    const hasResonance = map.switches.some((sw) => sw.puzzleGroup === 'ruins_resonance');
+    if (!hasResonance) return;
+    if (!state.world.switches) state.world.switches = {};
+    if (!state.world.switches._resInit) {
+      for (const sw of map.switches) {
+        if (sw.puzzleGroup === 'ruins_resonance') {
+          state.world.switches[sw.id] = Boolean(sw.defaultOn);
+        }
+      }
+      state.world.switches._resInit = true;
+    }
+  }
+
+  ensureNpcsInitialized(state) {
+    const map = this.getMapForState(state);
+    if (!map) return;
+    const npcs = map.npcs || [];
+    if (this._npcMapId !== map.id || (this.npcStates.size === 0 && npcs.length > 0)) {
+      this._initNpcsForMap(map);
+    }
+  }
+
+  getActiveNpcs(state) {
+    this.ensureNpcsInitialized(state);
+    const flags = state?.flags || {};
+    const list = [];
+    for (const st of this.npcStates.values()) {
+      const npc = st.npc;
+      if (!npc || npc.visible === false) continue;
+      if (npc.requireFlag && !flags[npc.requireFlag]) continue;
+      if (npc.hideFlag && flags[npc.hideFlag]) continue;
+      list.push({
+        ...npc,
+        px: st.px,
+        py: st.py,
+        dir: st.dir,
+        moving: st.moving,
+        animFrame: st.walkFrame,
+        animTime: st.animTime,
+      });
+    }
+    return list;
   }
 
   ensureSymbolsInitialized(state) {
     const map = this.getMapForState(state);
     if (!map) return;
+    this.ensureNpcsInitialized(state);
+    this._ensureRuinsResonanceInit(state, map);
     const expectedIds = (map.symbols || []).filter((s) => !state.world.defeatedSymbols?.[s.id]);
     if (this.symbolStates.size === 0 && expectedIds.length > 0) {
       this._initSymbolsForMap(map, state);
@@ -175,8 +271,15 @@ export class WorldEngine {
     }
 
     // Collide lightly with NPCs and solid world objects (unopened/opened chests, switches, nodes)
+    const activeNpcs = this.getActiveNpcs(state);
+    for (const npc of activeNpcs) {
+      const ex = (npc.px ?? npc.x * TILE_SIZE) + TILE_SIZE / 2;
+      const ey = (npc.py ?? npc.y * TILE_SIZE) + TILE_SIZE / 2 + 2;
+      if (Math.abs(cx - ex) < 18 && Math.abs(cy - ey) < 16) {
+        return false;
+      }
+    }
     const blockEntities = [
-      ...(map.npcs || []),
       ...(map.chests || []),
       ...(map.switches || []),
       ...(map.nodes || []),
@@ -263,6 +366,9 @@ export class WorldEngine {
     if (!map) return;
 
     this.ensureSymbolsInitialized(state);
+    if (this.postBattleGraceTimer > 0) {
+      this.postBattleGraceTimer = Math.max(0, this.postBattleGraceTimer - dt);
+    }
     if (this._blockedPortalCooldown > 0) {
       this._blockedPortalCooldown = Math.max(0, this._blockedPortalCooldown - dt);
     }
@@ -346,8 +452,138 @@ export class WorldEngine {
       }
     }
 
-    // 4. Update symbol enemies (patrol + sight chase + preemptive/ambush check)
+    // 4. Update NPC wandering & idle animations
+    this._updateNpcs(dt, state, map);
+
+    // 5. Update symbol enemies (patrol + sight chase + preemptive/ambush check)
     this._updateSymbols(dt, state, map, callbacks);
+  }
+
+  _canNpcMoveTo(state, map, st, nextPx, nextPy) {
+    const cx = nextPx + TILE_SIZE / 2;
+    const cy = nextPy + TILE_SIZE / 2 + 4;
+    const leftTile = Math.floor((cx - PLAYER_HALF_W) / TILE_SIZE);
+    const rightTile = Math.floor((cx + PLAYER_HALF_W) / TILE_SIZE);
+    const topTile = Math.floor((cy - PLAYER_HALF_H) / TILE_SIZE);
+    const bottomTile = Math.floor((cy + PLAYER_HALF_H) / TILE_SIZE);
+
+    for (let ty = topTile; ty <= bottomTile; ty += 1) {
+      for (let tx = leftTile; tx <= rightTile; tx += 1) {
+        if (this.isTileSolid(state, map, tx, ty)) return false;
+      }
+    }
+
+    if (Math.hypot(nextPx - state.world.x, nextPy - state.world.y) < 22) {
+      return false;
+    }
+
+    const centerCy = nextPy + TILE_SIZE / 2;
+    const centerTx = Math.floor(cx / TILE_SIZE);
+    const centerTy = Math.floor(centerCy / TILE_SIZE);
+    const blockers = [
+      ...(map.portals || []),
+      ...(map.chests || []),
+      ...(map.switches || []),
+      ...(map.nodes || []),
+      ...Object.values(map.spawns || {}),
+    ];
+    for (const ent of blockers) {
+      if (ent.x === centerTx && ent.y === centerTy) return false;
+      const ex = ent.x * TILE_SIZE + TILE_SIZE / 2;
+      const ey = ent.y * TILE_SIZE + TILE_SIZE / 2;
+      if (Math.abs(cx - ex) < 20 && Math.abs(centerCy - ey) < 20) {
+        return false;
+      }
+    }
+
+    for (const other of this.npcStates.values()) {
+      if (other.id === st.id) continue;
+      if (Math.hypot(nextPx - other.px, nextPy - other.py) < 22) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  _updateNpcs(dt, state, map) {
+    const flags = state?.flags || {};
+    for (const st of this.npcStates.values()) {
+      const npc = st.npc;
+      if (!npc || npc.visible === false) continue;
+      if (npc.requireFlag && !flags[npc.requireFlag]) continue;
+      if (npc.hideFlag && flags[npc.hideFlag]) continue;
+
+      st.animTime += dt;
+      const wanderRadius = npc.wanderRadius || 0;
+
+      if (wanderRadius > 0) {
+        if (st.targetPx !== null && st.targetPy !== null) {
+          const dx = st.targetPx - st.px;
+          const dy = st.targetPy - st.py;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 2) {
+            st.px = st.targetPx;
+            st.py = st.targetPy;
+            st.targetPx = null;
+            st.targetPy = null;
+            st.moving = false;
+            st.walkFrame = 1;
+            st.pauseTimer = 1.5 + Math.abs(Math.sin(st.animTime * 13.7 + st.homeX)) * 1.5;
+          } else {
+            const step = Math.min(dist, NPC_WANDER_SPEED * dt);
+            const nextPx = st.px + (dx / dist) * step;
+            const nextPy = st.py + (dy / dist) * step;
+            if (this._canNpcMoveTo(state, map, st, nextPx, nextPy)) {
+              st.px = nextPx;
+              st.py = nextPy;
+              st.dir = dirFromDelta(dx, dy, st.dir);
+              st.moving = true;
+              st.walkFrame = [0, 1, 2, 1][Math.floor(st.animTime * 6) % 4];
+            } else {
+              st.targetPx = null;
+              st.targetPy = null;
+              st.moving = false;
+              st.walkFrame = 1;
+              st.pauseTimer = 1.5;
+            }
+          }
+        } else {
+          st.moving = false;
+          st.walkFrame = 1;
+          st.pauseTimer -= dt;
+          if (st.pauseTimer <= 0) {
+            const radiusPx = wanderRadius * TILE_SIZE;
+            const seed = st.animTime * 1.7 + st.homeX * 0.13 + st.homeY * 0.29;
+            for (let k = 0; k < 6; k += 1) {
+              const angle = (seed + k * 1.047) * 2.3;
+              const distFactor = 0.45 + 0.55 * Math.abs(Math.sin(seed * 1.9 + k * 2.1));
+              const tx = st.homeX + Math.cos(angle) * radiusPx * distFactor;
+              const ty = st.homeY + Math.sin(angle) * radiusPx * distFactor;
+              if (this._canNpcMoveTo(state, map, st, tx, ty)) {
+                st.targetPx = tx;
+                st.targetPy = ty;
+                break;
+              }
+            }
+            if (st.targetPx === null) {
+              st.pauseTimer = 1.5;
+            }
+          }
+        }
+      } else {
+        st.moving = false;
+        st.walkFrame = 1;
+        if (npc.idleLook && !npc.isHealStatue && !npc.id?.startsWith('statue_')) {
+          st.lookTimer -= dt;
+          if (st.lookTimer <= 0) {
+            st.lookStep = (st.lookStep + 1) % 4;
+            const cycle = IDLE_LOOK_CYCLES[st.baseDir] || IDLE_LOOK_CYCLES.down;
+            st.dir = cycle[st.lookStep];
+            st.lookTimer = 2.4 + ((st.homeX + st.homeY) % 3) * 0.6;
+          }
+        }
+      }
+    }
   }
 
   _updateSymbols(dt, state, map, callbacks) {
@@ -356,6 +592,10 @@ export class WorldEngine {
 
     for (const sym of this.symbolStates.values()) {
       if (state.world.defeatedSymbols?.[sym.id]) continue;
+
+      sym.animTime = (sym.animTime || 0) + dt;
+      sym.alertJump = Math.max(0, (sym.alertJump || 0) - dt);
+      sym.pauseTimer = Math.max(0, (sym.pauseTimer || 0) - dt);
 
       if (sym.alertTimer > 0) {
         sym.alertTimer = Math.max(0, sym.alertTimer - dt);
@@ -372,9 +612,10 @@ export class WorldEngine {
       const dLen = Math.max(0.001, distToPlayer);
       const facingDot = eVec.dx * (toPx / dLen) + eVec.dy * (toPy / dLen);
 
-      if (!sym.chasing && distToPlayer <= sightPx && facingDot >= -0.2) {
+      if (this.postBattleGraceTimer <= 0 && !sym.chasing && distToPlayer <= sightPx * 0.82 && facingDot > 0.22) {
         sym.chasing = true;
-        sym.alertTimer = 0.75;
+        sym.alertTimer = 0.85;
+        sym.alertJump = 0.32;
         sym.emote = '!';
         callbacks.onSymbolAlert?.(sym);
       } else if (sym.chasing && distToPlayer > sightPx * 1.6) {
@@ -395,32 +636,49 @@ export class WorldEngine {
         if (!this._isSymbolTileBlocked(state, map, nx, sym.y)) sym.x = nx;
         if (!this._isSymbolTileBlocked(state, map, sym.x, ny)) sym.y = ny;
       } else if (sym.patrol && sym.patrol.length > 1) {
-        const target = sym.patrol[sym.patrolIdx % sym.patrol.length];
-        const tx = target.x * TILE_SIZE;
-        const ty = target.y * TILE_SIZE;
-        const dx = tx - sym.x;
-        const dy = ty - sym.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 3) {
-          sym.patrolIdx = (sym.patrolIdx + 1) % sym.patrol.length;
-        } else {
-          sym.dir = dirFromDelta(dx, dy, sym.dir);
-          const step = Math.min(dist, SYMBOL_PATROL_SPEED * dt);
-          sym.x += (dx / dist) * step;
-          sym.y += (dy / dist) * step;
+        if (sym.pauseTimer <= 0) {
+          const target = sym.patrol[sym.patrolIdx % sym.patrol.length];
+          const tx = target.x * TILE_SIZE;
+          const ty = target.y * TILE_SIZE;
+          const dx = tx - sym.x;
+          const dy = ty - sym.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 3) {
+            sym.patrolIdx = (sym.patrolIdx + 1) % sym.patrol.length;
+            sym.pauseTimer = 0.45;
+          } else {
+            sym.dir = dirFromDelta(dx, dy, sym.dir);
+            const step = Math.min(dist, SYMBOL_PATROL_SPEED * dt);
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const weave = Math.sin(sym.animTime * 2.6) * 6 * dt;
+            const wx = sym.x + ux * step - uy * weave;
+            const wy = sym.y + uy * step + ux * weave;
+            if (!this._isSymbolTileBlocked(state, map, wx, wy)) {
+              sym.x = wx;
+              sym.y = wy;
+            } else {
+              const bx = sym.x + ux * step;
+              const by = sym.y + uy * step;
+              if (!this._isSymbolTileBlocked(state, map, bx, sym.y)) sym.x = bx;
+              if (!this._isSymbolTileBlocked(state, map, sym.x, by)) sym.y = by;
+            }
+          }
         }
       }
 
       // Encounter check
-      const afterDist = Math.hypot(playerCx - (sym.x + TILE_SIZE / 2), playerCy - (sym.y + TILE_SIZE / 2));
-      if (afterDist <= 22) {
-        const advantage = this._computeEncounterAdvantage(state, sym);
-        callbacks.onEncounter?.({
-          symbolId: sym.id,
-          groupId: sym.groupId,
-          advantage,
-        });
-        return;
+      if (this.postBattleGraceTimer <= 0) {
+        const afterDist = Math.hypot(playerCx - (sym.x + TILE_SIZE / 2), playerCy - (sym.y + TILE_SIZE / 2));
+        if (afterDist <= 22) {
+          const advantage = this._computeEncounterAdvantage(state, sym);
+          callbacks.onEncounter?.({
+            symbolId: sym.id,
+            groupId: sym.groupId,
+            advantage,
+          });
+          return;
+        }
       }
     }
   }
@@ -454,9 +712,9 @@ export class WorldEngine {
     return 'normal';
   }
 
-  interact(state, callbacks = {}) {
-    const map = this.getMapForState(state);
-    if (!map) return false;
+  _findFacingTarget(state, map) {
+    if (!map) return null;
+    this.ensureNpcsInitialized(state);
 
     const dirVec = DIR_VECTORS[state.world.dir || 'down'] || DIR_VECTORS.down;
     const playerCx = state.world.x + TILE_SIZE / 2;
@@ -473,88 +731,262 @@ export class WorldEngine {
       return Math.hypot(probeX - ex, probeY - ey) <= 24;
     };
 
-    // 1. NPCs & Statues
-    for (const npc of map.npcs || []) {
-      if (!matchesTile(npc)) continue;
-      if (npc.dialogueId) {
-        callbacks.onDialogue?.(npc.dialogueId, { npc });
-      } else if (npc.isHealStatue) {
-        this.healParty(state);
-        callbacks.onHeal?.(npc);
-      } else if (npc.shopType) {
-        callbacks.onOpenShop?.(npc.shopType, npc);
-      } else if (npc.isGuild) {
-        callbacks.onOpenGuild?.(npc);
+    for (const npc of this.getActiveNpcs(state)) {
+      const liveDist = Math.hypot(probeX - (npc.px + TILE_SIZE / 2), probeY - (npc.py + TILE_SIZE / 2));
+      if (matchesTile(npc) || liveDist <= 26) {
+        return { kind: 'npc', entity: npc, playerCx, playerCy };
       }
-      return true;
     }
-
-    // 2. Chests
     for (const chest of map.chests || []) {
-      if (!matchesTile(chest)) continue;
-      if (state.world.openedChests?.[chest.id]) {
-        callbacks.onNotice?.('이미 비어 있는 보물상자다.');
+      if (matchesTile(chest)) {
+        return { kind: 'chest', entity: chest, playerCx, playerCy };
+      }
+    }
+    for (const sw of map.switches || []) {
+      if (matchesTile(sw)) {
+        return { kind: 'switch', entity: sw, playerCx, playerCy };
+      }
+    }
+    for (const node of map.nodes || []) {
+      if (matchesTile(node)) {
+        return { kind: 'node', entity: node, playerCx, playerCy };
+      }
+    }
+    return null;
+  }
+
+  getFacingInteraction(state) {
+    const map = this.getMapForState(state);
+    const hit = this._findFacingTarget(state, map);
+    if (!hit) return null;
+
+    const { kind, entity } = hit;
+    if (kind === 'npc') {
+      if (entity.isGuild) {
+        return { kind: 'guild', actionLabel: '길드 의뢰', targetName: entity.name, x: entity.x, y: entity.y, px: entity.px, py: entity.py };
+      }
+      if (entity.shopType) {
+        return {
+          kind: 'shop',
+          actionLabel: entity.shopType === 'weapon' ? '대장간' : '도구점',
+          targetName: entity.name,
+          x: entity.x,
+          y: entity.y,
+          px: entity.px,
+          py: entity.py,
+        };
+      }
+      if (entity.isHealStatue) {
+        return { kind: 'heal', actionLabel: '기도·치유', targetName: entity.name, x: entity.x, y: entity.y, px: entity.px, py: entity.py };
+      }
+      return { kind: 'npc', actionLabel: '대화', targetName: entity.name, x: entity.x, y: entity.y, px: entity.px, py: entity.py };
+    }
+
+    if (kind === 'chest') {
+      if (state.world.openedChests?.[entity.id]) return null;
+      return { kind: 'chest', actionLabel: '보물상자 열기', targetName: '보물상자', x: entity.x, y: entity.y, px: entity.x * TILE_SIZE, py: entity.y * TILE_SIZE };
+    }
+
+    if (kind === 'switch') {
+      if (entity.puzzleGroup === 'woods_spirit_trio') {
+        if (state.flags?.woodsSpiritPuzzleSolved || state.world.switches?.[entity.id]) return null;
+        return { kind: 'switch', actionLabel: '정령석 깨우기', targetName: entity.name || '고대 장치', x: entity.x, y: entity.y, px: entity.x * TILE_SIZE, py: entity.y * TILE_SIZE };
+      }
+      if (entity.puzzleGroup === 'ruins_resonance') {
+        if (state.flags?.ruinsResonanceSolved) return null;
+        return { kind: 'switch', actionLabel: '공명석 반전', targetName: entity.name || '고대 장치', x: entity.x, y: entity.y, px: entity.x * TILE_SIZE, py: entity.y * TILE_SIZE };
+      }
+      if (state.world.switches?.[entity.id]) return null;
+      return { kind: 'switch', actionLabel: '장치 작동', targetName: entity.name || '고대 장치', x: entity.x, y: entity.y, px: entity.x * TILE_SIZE, py: entity.y * TILE_SIZE };
+    }
+
+    if (kind === 'node') {
+      if (entity.kind === 'tablet') {
+        return { kind: 'tablet', actionLabel: '비문 읽기', targetName: entity.name || '고대 비문', x: entity.x, y: entity.y, px: entity.x * TILE_SIZE, py: entity.y * TILE_SIZE };
+      }
+      if (state.world.collectedNodes?.[entity.id]) return null;
+      return {
+        kind: 'node',
+        actionLabel: entity.kind === 'herb' ? '약초 채집' : '조사·회수',
+        targetName: entity.name || '조사 지점',
+        x: entity.x,
+        y: entity.y,
+        px: entity.x * TILE_SIZE,
+        py: entity.y * TILE_SIZE,
+      };
+    }
+
+    return null;
+  }
+
+  _interactSwitch(state, map, sw, callbacks) {
+    if (sw.puzzleGroup === 'woods_spirit_trio') {
+      if (state.flags?.woodsSpiritPuzzleSolved) {
+        callbacks.onNotice?.('세 정령석이 조화로운 빛으로 공명하고 있다.');
         return true;
       }
-      state.world.openedChests[chest.id] = true;
-      if (chest.itemId) {
-        const qty = chest.qty || 1;
-        state.inventory[chest.itemId] = (state.inventory[chest.itemId] || 0) + qty;
-        this.recordQuestCollect(state, chest.itemId, qty);
+      const trioStones = (map.switches || []).filter((s) => s.puzzleGroup === 'woods_spirit_trio');
+      if (state.world.switches?.[sw.id]) {
+        callbacks.onNotice?.('이미 깨어난 정령석이다.');
+        return true;
       }
-      if (chest.gold) {
-        state.gold = (state.gold || 0) + chest.gold;
+      const activeCount = trioStones.filter((s) => Boolean(state.world.switches?.[s.id])).length;
+      if (sw.puzzleOrder === activeCount + 1) {
+        state.world.switches[sw.id] = true;
+        callbacks.onSwitchFlipped?.(sw);
+        if (sw.puzzleOrder < 3) {
+          callbacks.onNotice?.(`정령석이 맑은 음색으로 깨어났다! (${sw.puzzleOrder}/3)`);
+        } else {
+          state.flags.woodsSpiritPuzzleSolved = true;
+          for (const h of state.party || []) {
+            h.maxHp += 18;
+            h.hp = h.maxHp;
+            h.maxMp += 10;
+            h.mp = h.maxMp;
+          }
+          state.inventory.it_ether_high = (state.inventory.it_ether_high || 0) + 1;
+          state.gold = (state.gold || 0) + 150;
+          callbacks.onDialogue?.('dlg_woods_spirit_solved', { switchObj: sw });
+        }
+      } else {
+        for (const s of trioStones) {
+          state.world.switches[s.id] = false;
+        }
+        callbacks.onSwitchFlipped?.(sw);
+        callbacks.onNotice?.('순서가 어긋나 정령석의 빛이 모두 흩어졌다! (비석의 순서를 확인하세요)');
       }
-      callbacks.onChestOpened?.(chest);
       return true;
     }
 
-    // 3. Switches
-    for (const sw of map.switches || []) {
-      if (!matchesTile(sw)) continue;
-      if (state.world.switches?.[sw.id]) {
-        callbacks.onNotice?.('이미 작동시킨 장치다.');
+    if (sw.puzzleGroup === 'ruins_resonance') {
+      this._ensureRuinsResonanceInit(state, map);
+      if (state.flags?.ruinsResonanceSolved) {
+        callbacks.onNotice?.('사방 공명진이 완성되어 성흔의 빛으로 맥동하고 있다.');
         return true;
       }
-      state.world.switches[sw.id] = true;
-      if (sw.setsFlag) {
-        const reqs = sw.requiresAllSwitches || [sw.id];
-        if (reqs.every((id) => Boolean(state.world.switches?.[id]))) {
-          state.flags[sw.setsFlag] = true;
+      const resStones = (map.switches || [])
+        .filter((s) => s.puzzleGroup === 'ruins_resonance')
+        .sort((a, b) => (a.puzzleIndex ?? 0) - (b.puzzleIndex ?? 0));
+      const idx = sw.puzzleIndex ?? 0;
+      for (const stone of resStones) {
+        if (Math.abs((stone.puzzleIndex ?? 0) - idx) <= 1) {
+          state.world.switches[stone.id] = !Boolean(state.world.switches?.[stone.id]);
         }
       }
       callbacks.onSwitchFlipped?.(sw);
-      if (sw.dialogueId) {
-        callbacks.onDialogue?.(sw.dialogueId, { switchObj: sw });
+
+      const pattern = resStones.map((s) => Boolean(state.world.switches?.[s.id]));
+      const solved = pattern.length === 4 && pattern[0] && !pattern[1] && !pattern[2] && pattern[3];
+      if (solved) {
+        state.flags.ruinsResonanceSolved = true;
+        for (const h of state.party || []) {
+          h.atk = (h.atk || 0) + 3;
+          h.mag = (h.mag || 0) + 3;
+        }
+        state.inventory.eq_astral_tome = (state.inventory.eq_astral_tome || 0) + 1;
+        callbacks.onDialogue?.('dlg_ruins_resonance_solved', { switchObj: sw });
+      } else {
+        const labels = pattern.map((on) => (on ? '홍연' : '창공')).join('·');
+        callbacks.onNotice?.(`공명석 위상: [${labels}] (목표: 홍연·창공·창공·홍연)`);
       }
       return true;
     }
 
-    // 4. Interactive Nodes (herbs, lockbox, tablets)
-    for (const node of map.nodes || []) {
-      if (!matchesTile(node)) continue;
-      if (node.kind === 'tablet') {
-        state.world.readTablets[node.id] = true;
-        this.recordQuestInteract(state, node.id);
-        callbacks.onNodeCollected?.(node);
-        if (node.dialogueId) {
-          callbacks.onDialogue?.(node.dialogueId, { node });
+    if (state.world.switches?.[sw.id]) {
+      callbacks.onNotice?.('이미 작동시킨 장치다.');
+      return true;
+    }
+    state.world.switches[sw.id] = true;
+    if (sw.setsFlag) {
+      const reqs = sw.requiresAllSwitches || [sw.id];
+      if (reqs.every((id) => Boolean(state.world.switches?.[id]))) {
+        state.flags[sw.setsFlag] = true;
+      }
+    }
+    callbacks.onSwitchFlipped?.(sw);
+    if (sw.dialogueId) {
+      callbacks.onDialogue?.(sw.dialogueId, { switchObj: sw });
+    }
+    return true;
+  }
+
+  interact(state, callbacks = {}) {
+    const map = this.getMapForState(state);
+    const hit = this._findFacingTarget(state, map);
+    if (!hit) return false;
+
+    const { kind, entity, playerCx, playerCy } = hit;
+
+    if (kind === 'npc') {
+      const st = this.npcStates.get(entity.id);
+      if (st && !entity.isHealStatue && !entity.id?.startsWith('statue_')) {
+        const npcCx = st.px + TILE_SIZE / 2;
+        const npcCy = st.py + TILE_SIZE / 2;
+        st.dir = dirFromDelta(playerCx - npcCx, playerCy - npcCy, st.dir);
+        st.moving = false;
+        st.walkFrame = 1;
+        st.targetPx = null;
+        st.targetPy = null;
+        st.pauseTimer = Math.max(st.pauseTimer, 2.0);
+      }
+      if (entity.dialogueId) {
+        callbacks.onDialogue?.(entity.dialogueId, { npc: entity });
+      } else if (entity.isHealStatue) {
+        this.healParty(state);
+        callbacks.onHeal?.(entity);
+      } else if (entity.shopType) {
+        callbacks.onOpenShop?.(entity.shopType, entity);
+      } else if (entity.isGuild) {
+        callbacks.onOpenGuild?.(entity);
+      }
+      return true;
+    }
+
+    if (kind === 'chest') {
+      if (state.world.openedChests?.[entity.id]) {
+        callbacks.onNotice?.('이미 비어 있는 보물상자다.');
+        return true;
+      }
+      state.world.openedChests[entity.id] = true;
+      if (entity.itemId) {
+        const qty = entity.qty || 1;
+        state.inventory[entity.itemId] = (state.inventory[entity.itemId] || 0) + qty;
+        this.recordQuestCollect(state, entity.itemId, qty);
+      }
+      if (entity.gold) {
+        state.gold = (state.gold || 0) + entity.gold;
+      }
+      callbacks.onChestOpened?.(entity);
+      return true;
+    }
+
+    if (kind === 'switch') {
+      return this._interactSwitch(state, map, entity, callbacks);
+    }
+
+    if (kind === 'node') {
+      if (entity.kind === 'tablet') {
+        state.world.readTablets[entity.id] = true;
+        this.recordQuestInteract(state, entity.id);
+        callbacks.onNodeCollected?.(entity);
+        if (entity.dialogueId) {
+          callbacks.onDialogue?.(entity.dialogueId, { node: entity });
         }
         return true;
       }
-      if (state.world.collectedNodes?.[node.id]) {
+      if (state.world.collectedNodes?.[entity.id]) {
         callbacks.onNotice?.('이미 조사한 장소다.');
         return true;
       }
-      state.world.collectedNodes[node.id] = true;
-      if (node.itemId) {
-        const qty = node.qty || 1;
-        state.inventory[node.itemId] = (state.inventory[node.itemId] || 0) + qty;
-        this.recordQuestCollect(state, node.itemId, qty);
+      state.world.collectedNodes[entity.id] = true;
+      if (entity.itemId) {
+        const qty = entity.qty || 1;
+        state.inventory[entity.itemId] = (state.inventory[entity.itemId] || 0) + qty;
+        this.recordQuestCollect(state, entity.itemId, qty);
       }
-      callbacks.onNodeCollected?.(node);
-      if (node.dialogueId) {
-        callbacks.onDialogue?.(node.dialogueId, { node });
+      callbacks.onNodeCollected?.(entity);
+      if (entity.dialogueId) {
+        callbacks.onDialogue?.(entity.dialogueId, { node: entity });
       }
       return true;
     }

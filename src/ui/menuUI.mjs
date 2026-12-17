@@ -335,6 +335,7 @@ export class MenuUI {
     this.shopMode = 'buy'; // 'buy' | 'sell'
     this.shopIndex = 0;
     this.shopHeroIndex = 0;
+    this.shopQty = 1;
 
     // Guild state
     this.guildIndex = 0;
@@ -1496,12 +1497,15 @@ export class MenuUI {
       drawPortraitBox(ctx, portrait, 48, hy + 14, 76, hero.name, THEME_COLORS.goldBright);
 
       const totals = computeHeroTotalStats(hero, ITEMS || {});
+      const cp = hero.cp ?? 0;
+      const maxCp = hero.maxCp ?? 200;
       ctx.font = `bold 17px ${FONT_FAMILY}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      drawTextShadow(ctx, `${hero.name} Lv.${hero.level}`, 136, hy + 14, sel ? THEME_COLORS.goldHighlight : THEME_COLORS.textPrimary);
-      drawBar(ctx, 136, hy + 42, 162, 16, hero.hp / Math.max(1, totals.maxHp), THEME_COLORS.hpFill, '#120a08', `HP ${hero.hp}/${totals.maxHp}`);
-      drawBar(ctx, 136, hy + 64, 162, 14, hero.mp / Math.max(1, totals.maxMp), THEME_COLORS.mpFill, '#120a08', `MP ${hero.mp}/${totals.maxMp}`);
+      drawTextShadow(ctx, `${hero.name} Lv.${hero.level}`, 136, hy + 12, sel ? THEME_COLORS.goldHighlight : THEME_COLORS.textPrimary);
+      drawBar(ctx, 136, hy + 38, 162, 16, (hero.hp ?? 0) / Math.max(1, totals.maxHp), THEME_COLORS.hpFill, '#120a08', `HP ${hero.hp}/${totals.maxHp}`);
+      drawBar(ctx, 136, hy + 58, 162, 14, (hero.mp ?? 0) / Math.max(1, totals.maxMp), THEME_COLORS.mpFill, '#120a08', `MP ${hero.mp}/${totals.maxMp}`);
+      drawBar(ctx, 136, hy + 76, 162, 13, cp / Math.max(1, maxCp), cp >= 100 ? THEME_COLORS.cpFull : THEME_COLORS.cpFill, '#120a08', `CP ${cp}/${maxCp}`);
     });
 
     ctx.font = `bold 16px ${FONT_FAMILY}`;
@@ -1698,11 +1702,15 @@ export class MenuUI {
       });
       const portrait = resolvePortrait(renderer, hero.portraitId || hero.id);
       drawPortraitBox(ctx, portrait, 48, hy + 14, 76, hero.name, THEME_COLORS.goldBright);
+      const cp = hero.cp ?? 0;
+      const maxCp = hero.maxCp ?? 200;
       ctx.font = `bold 17px ${FONT_FAMILY}`;
       ctx.textAlign = 'left';
-      drawTextShadow(ctx, `${hero.name} Lv.${hero.level}`, 136, hy + 24, sel ? THEME_COLORS.goldHighlight : THEME_COLORS.textPrimary);
+      ctx.textBaseline = 'top';
+      drawTextShadow(ctx, `${hero.name} Lv.${hero.level}`, 136, hy + 18, sel ? THEME_COLORS.goldHighlight : THEME_COLORS.textPrimary);
       ctx.font = `14px ${FONT_FAMILY}`;
-      drawTextShadow(ctx, hero.role || '', 136, hy + 54, THEME_COLORS.textMuted);
+      drawTextShadow(ctx, hero.role || '', 136, hy + 46, THEME_COLORS.textMuted);
+      drawBar(ctx, 136, hy + 72, 162, 14, cp / Math.max(1, maxCp), cp >= 100 ? THEME_COLORS.cpFull : THEME_COLORS.cpFill, '#120a08', `CP ${cp}/${maxCp}`);
     });
 
     const hero = party[this.heroIndex];
@@ -1716,8 +1724,12 @@ export class MenuUI {
       const sk = SKILLS?.[sid];
       if (!sk) return;
       const sy = 136 + idx * 68;
-      const isSCraft = sid === hero.sCraftId || sk.isSCraft;
+      const isSCraft = sid === hero.sCraftId || sk.isSCraft || sk.category === 'scraft';
       const costStr = sk.mpCost ? `MP ${sk.mpCost}` : `CP ${sk.cpCost ?? 100}`;
+      const baseDesc = sk.desc || sk.description || '';
+      const descStr = isSCraft && !baseDesc.includes('오버차지')
+        ? `${baseDesc} (CP 100~200 오버차지 시 최대 +50% 위력)`
+        : baseDesc;
 
       drawWindow(ctx, 364, sy, 878, 58, {
         alpha: 0.88,
@@ -1731,8 +1743,20 @@ export class MenuUI {
       drawTextShadow(ctx, `${costStr} · 범위 ${sk.shape || sk.aoeShape || 'single'}`, 1224, sy + 12, THEME_COLORS.textGold);
       ctx.font = `14px ${FONT_FAMILY}`;
       ctx.textAlign = 'left';
-      drawTextShadow(ctx, sk.desc || sk.description || '', 382, sy + 36, THEME_COLORS.textMuted);
+      drawTextShadow(ctx, descStr, 382, sy + 36, THEME_COLORS.textMuted);
     });
+
+    const heroCp = hero.cp ?? 0;
+    const heroMaxCp = hero.maxCp ?? 200;
+    ctx.font = `bold 14px ${FONT_FAMILY}`;
+    ctx.textAlign = 'left';
+    drawTextShadow(
+      ctx,
+      `현재 CP: ${heroCp}/${heroMaxCp} · S-Craft는 CP 100~200 오버차지 시 최대 +50% 위력`,
+      366,
+      618,
+      heroCp >= 100 ? THEME_COLORS.cpFull : THEME_COLORS.textGold,
+    );
   }
 
   _renderQuestsTab(ctx, gameState, renderer = null) {
@@ -1818,28 +1842,72 @@ export class MenuUI {
 
   // ==================== SHOP SCREEN ====================
 
-  _buyShopItem(gameState, item) {
+  _getShopContext(gameState, shopType) {
+    const list = this.shopMode === 'buy'
+      ? getShopItems(shopType)
+      : this._getInventoryEntries(gameState).filter((e) => (e.def.price || 0) > 0);
+
+    if (list.length === 0) {
+      this.shopIndex = 0;
+    } else if (this.shopIndex >= list.length) {
+      this.shopIndex = list.length - 1;
+    } else if (this.shopIndex < 0) {
+      this.shopIndex = 0;
+    }
+
+    const focusedRaw = list[this.shopIndex] || null;
+    const focused = focusedRaw ? (this.shopMode === 'buy' ? focusedRaw : focusedRaw.def) : null;
+    const slot = getItemSlot(focused);
+    const unitPrice = focused
+      ? (this.shopMode === 'buy'
+        ? (focused.price ?? 0)
+        : (focused.sellPrice ?? Math.max(1, Math.floor((focused.price || 10) * 0.5))))
+      : 0;
+
+    let maxQty = 1;
+    if (focused && !slot) {
+      if (this.shopMode === 'buy') {
+        const affordable = unitPrice > 0 ? Math.floor((gameState?.gold || 0) / unitPrice) : 10;
+        maxQty = Math.max(1, Math.min(10, affordable));
+      } else {
+        maxQty = Math.max(1, focusedRaw?.qty ?? gameState?.inventory?.[focused.id] ?? 1);
+      }
+    }
+
+    const qty = slot ? 1 : Math.max(1, Math.min(maxQty, Math.floor(this.shopQty || 1)));
+    return { list, focusedRaw, focused, slot, unitPrice, maxQty, qty };
+  }
+
+  _buyShopItem(gameState, item, qty = this.shopQty || 1) {
     if (!gameState || !item) return;
-    if ((gameState.gold || 0) < item.price) {
+    const count = Math.max(1, Math.floor(qty || 1));
+    const totalCost = (item.price || 0) * count;
+    if ((gameState.gold || 0) < totalCost) {
       this._playSfx('cancel');
       this._showToast('골드가 부족합니다!');
       return;
     }
-    gameState.gold -= item.price;
+    gameState.gold -= totalCost;
     if (!gameState.inventory) gameState.inventory = {};
-    gameState.inventory[item.id] = (gameState.inventory[item.id] || 0) + 1;
+    gameState.inventory[item.id] = (gameState.inventory[item.id] || 0) + count;
+    this.shopQty = 1;
     this._playSfx('confirm');
-    this._showToast(`${item.name} 구매 완료!`);
+    this._showToast(count > 1 ? `${item.name} ×${count} 구매 완료!` : `${item.name} 구매 완료!`);
   }
 
-  _sellInventoryItem(gameState, entry) {
+  _sellInventoryItem(gameState, entry, qty = this.shopQty || 1) {
     if (!gameState || !entry) return;
+    const owned = Math.max(0, gameState.inventory?.[entry.id] || 0);
+    if (owned <= 0) return;
+    const count = Math.max(1, Math.min(owned, Math.floor(qty || 1)));
     const sellPrice = entry.def.sellPrice ?? Math.max(1, Math.floor((entry.def.price || 10) * 0.5));
-    gameState.gold = (gameState.gold || 0) + sellPrice;
-    gameState.inventory[entry.id] = Math.max(0, (gameState.inventory[entry.id] || 0) - 1);
+    const totalGain = sellPrice * count;
+    gameState.gold = (gameState.gold || 0) + totalGain;
+    gameState.inventory[entry.id] = Math.max(0, owned - count);
     if (gameState.inventory[entry.id] === 0) delete gameState.inventory[entry.id];
+    this.shopQty = 1;
     this._playSfx('confirm');
-    this._showToast(`${entry.def.name} 판매 (+${sellPrice} G)`);
+    this._showToast(count > 1 ? `${entry.def.name} ×${count} 판매 (+${totalGain} G)` : `${entry.def.name} 판매 (+${totalGain} G)`);
   }
 
   _syncShopButtons(gameState, shopType, callbacks) {
@@ -1854,6 +1922,7 @@ export class MenuUI {
         this._playSfx('cursor');
         this.shopMode = 'buy';
         this.shopIndex = 0;
+        this.shopQty = 1;
       },
     });
     this.buttons.register({
@@ -1866,6 +1935,7 @@ export class MenuUI {
         this._playSfx('cursor');
         this.shopMode = 'sell';
         this.shopIndex = 0;
+        this.shopQty = 1;
       },
     });
     this.buttons.register({
@@ -1876,13 +1946,12 @@ export class MenuUI {
       h: 40,
       onClick: () => {
         this._playSfx('cancel');
+        this.shopQty = 1;
         callbacks?.onClose?.();
       },
     });
 
-    const list = this.shopMode === 'buy'
-      ? getShopItems(shopType)
-      : this._getInventoryEntries(gameState).filter((e) => (e.def.price || 0) > 0);
+    const { list, focusedRaw, focused, slot, unitPrice, maxQty, qty } = this._getShopContext(gameState, shopType);
 
     list.slice(0, 9).forEach((entry, idx) => {
       this.buttons.register({
@@ -1893,26 +1962,92 @@ export class MenuUI {
         h: 46,
         data: { type: 'shop_row', idx, entry },
         onClick: () => {
-          this.shopIndex = idx;
-          if (this.shopMode === 'buy') this._buyShopItem(gameState, entry);
-          else this._sellInventoryItem(gameState, entry);
+          if (this.shopIndex !== idx) {
+            this.shopIndex = idx;
+            this.shopQty = 1;
+          }
+          const entryDef = this.shopMode === 'buy' ? entry : entry.def;
+          const actionQty = getItemSlot(entryDef) ? 1 : (this.shopQty || 1);
+          if (this.shopMode === 'buy') this._buyShopItem(gameState, entry, actionQty);
+          else this._sellInventoryItem(gameState, entry, actionQty);
         },
       });
     });
 
-    (gameState?.party || []).forEach((hero, idx) => {
+    if (focused && slot) {
+      (gameState?.party || []).slice(0, 4).forEach((hero, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        this.buttons.register({
+          id: `shop_hero_${idx}`,
+          x: 726 + col * 266,
+          y: 332 + row * 138,
+          w: 254,
+          h: 126,
+          onClick: () => {
+            this._playSfx('cursor');
+            this.shopHeroIndex = idx;
+          },
+        });
+      });
+    } else if (focused && !slot) {
       this.buttons.register({
-        id: `shop_hero_${idx}`,
-        x: 726 + idx * 128,
-        y: 348,
-        w: 120,
-        h: 36,
+        id: 'shop_qty_dec',
+        x: 752,
+        y: 362,
+        w: 46,
+        h: 38,
+        disabled: qty <= 1,
         onClick: () => {
           this._playSfx('cursor');
-          this.shopHeroIndex = idx;
+          this.shopQty = Math.max(1, Math.floor(this.shopQty || 1) - 1);
         },
       });
-    });
+      this.buttons.register({
+        id: 'shop_qty_inc',
+        x: 930,
+        y: 362,
+        w: 46,
+        h: 38,
+        disabled: qty >= maxQty,
+        onClick: () => {
+          this._playSfx('cursor');
+          this.shopQty = Math.min(maxQty, Math.floor(this.shopQty || 1) + 1);
+        },
+      });
+      this.buttons.register({
+        id: 'shop_qty_max',
+        x: 992,
+        y: 362,
+        w: 88,
+        h: 38,
+        disabled: maxQty <= 1,
+        onClick: () => {
+          this._playSfx('cursor');
+          this.shopQty = maxQty;
+        },
+      });
+    }
+
+    if (focused) {
+      const totalPrice = unitPrice * qty;
+      const canConfirm = this.shopMode === 'buy'
+        ? (gameState?.gold || 0) >= totalPrice
+        : Boolean(focusedRaw && (focusedRaw.qty ?? 0) > 0);
+      this.buttons.register({
+        id: 'shop_confirm_action',
+        x: 734,
+        y: 626,
+        w: 506,
+        h: 48,
+        disabled: !canConfirm,
+        onClick: () => {
+          const actionQty = slot ? 1 : Math.max(1, Math.min(maxQty, Math.floor(this.shopQty || 1)));
+          if (this.shopMode === 'buy') this._buyShopItem(gameState, focused, actionQty);
+          else this._sellInventoryItem(gameState, focusedRaw, actionQty);
+        },
+      });
+    }
   }
 
   updateShop(arg0, arg1, arg2, arg3, arg4) {
@@ -1937,7 +2072,10 @@ export class MenuUI {
     const my = input.mouse?.y ?? -1;
     if (input.mouse?.inside) {
       const hit = this.buttons.hitTest(mx, my, false);
-      if (hit?.data?.type === 'shop_row') this.shopIndex = hit.data.idx;
+      if (hit?.data?.type === 'shop_row' && hit.data.idx !== this.shopIndex) {
+        this.shopIndex = hit.data.idx;
+        this.shopQty = 1;
+      }
     }
     if (input.mouse?.justClicked) {
       this.buttons.clickAt(mx, my);
@@ -1945,29 +2083,195 @@ export class MenuUI {
     }
     if (input.mouse?.justRightClicked || input.isCancelPressed?.()) {
       this._playSfx('cancel');
+      this.shopQty = 1;
       callbacks?.onClose?.();
       return;
     }
 
-    const list = this.shopMode === 'buy'
-      ? getShopItems(shopType)
-      : this._getInventoryEntries(gameState).filter((e) => (e.def.price || 0) > 0);
+    const { list, focusedRaw, focused, qty } = this._getShopContext(gameState, shopType);
 
     const dir = input.getDirPressed?.();
     if (dir === 'left' || dir === 'right') {
       this.shopMode = this.shopMode === 'buy' ? 'sell' : 'buy';
       this.shopIndex = 0;
+      this.shopQty = 1;
       this._playSfx('cursor');
     } else if (dir === 'up' && list.length > 0) {
       this.shopIndex = (this.shopIndex - 1 + list.length) % list.length;
+      this.shopQty = 1;
       this._playSfx('cursor');
     } else if (dir === 'down' && list.length > 0) {
       this.shopIndex = (this.shopIndex + 1) % list.length;
+      this.shopQty = 1;
       this._playSfx('cursor');
-    } else if (input.isConfirmPressed?.() && list[this.shopIndex]) {
-      if (this.shopMode === 'buy') this._buyShopItem(gameState, list[this.shopIndex]);
-      else this._sellInventoryItem(gameState, list[this.shopIndex]);
+    } else if (input.isConfirmPressed?.() && focused) {
+      if (this.shopMode === 'buy') this._buyShopItem(gameState, focused, qty);
+      else this._sellInventoryItem(gameState, focusedRaw, qty);
     }
+  }
+
+  _renderShopEquipComparisonGrid(ctx, gameState, focused, slot, renderer) {
+    const party = (gameState?.party || []).slice(0, 4);
+    if (party.length === 0) {
+      ctx.font = `15px ${FONT_FAMILY}`;
+      ctx.textAlign = 'center';
+      drawTextShadow(ctx, '파티원이 없습니다.', 986, 450, THEME_COLORS.textMuted);
+      return;
+    }
+
+    party.forEach((hero, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const cardX = 726 + col * 266;
+      const cardY = 332 + row * 138;
+      const cardW = 254;
+      const cardH = 126;
+
+      const equippable = canHeroEquip(hero, focused);
+      const currentId = hero.equipment?.[slot];
+      const isCurrentlyEquipped = currentId === focused.id;
+      const currentDef = currentId ? ITEMS?.[currentId] : null;
+      const equippedText = currentDef ? `장착중: ${currentDef.name}` : '비어 있음';
+
+      drawWindow(ctx, cardX, cardY, cardW, cardH, {
+        alpha: equippable ? 0.94 : 0.55,
+        cornerOrnaments: false,
+        shadow: false,
+        borderOuter: equippable ? THEME_COLORS.bronzeMid : '#3b2b20',
+        borderInner: isCurrentlyEquipped
+          ? '#ffe394'
+          : equippable
+            ? '#b38844'
+            : '#5a4332',
+      });
+
+      ctx.save();
+      if (!equippable) {
+        ctx.globalAlpha = 0.55;
+      }
+
+      drawPortraitBox(
+        ctx,
+        resolvePortrait(renderer, hero.portraitId || hero.id),
+        cardX + 10,
+        cardY + 10,
+        48,
+        hero.name || '',
+        equippable ? THEME_COLORS.goldBright : '#7a6858',
+      );
+
+      ctx.font = `bold 15px ${FONT_FAMILY}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      drawTextShadow(
+        ctx,
+        hero.name || '',
+        cardX + 66,
+        cardY + 12,
+        equippable ? THEME_COLORS.goldHighlight : THEME_COLORS.textMuted,
+      );
+
+      ctx.font = `12px ${FONT_FAMILY}`;
+      drawTextShadow(
+        ctx,
+        equippedText,
+        cardX + 66,
+        cardY + 34,
+        currentDef ? THEME_COLORS.textPrimary : THEME_COLORS.textMuted,
+      );
+
+      ctx.fillStyle = 'rgba(179, 136, 68, 0.25)';
+      ctx.fillRect(cardX + 10, cardY + 64, cardW - 20, 1);
+
+      if (!equippable) {
+        ctx.font = `bold 13px ${FONT_FAMILY}`;
+        drawTextShadow(ctx, '장착 불가', cardX + 12, cardY + 82, THEME_COLORS.negative);
+      } else if (isCurrentlyEquipped) {
+        drawBadgePill(ctx, cardX + 12, cardY + 75, 114, 28, '현재 장착중', {
+          bgTop: '#4e3914',
+          bgBot: '#291c08',
+          borderColor: '#ffe394',
+          textColor: '#ffe394',
+          fontSize: 13,
+        });
+      } else {
+        const deltas = computeEquipStatDeltas(hero, slot, focused);
+        if (deltas.length === 0) {
+          ctx.font = `13px ${FONT_FAMILY}`;
+          drawTextShadow(ctx, '변화 없음', cardX + 12, cardY + 82, THEME_COLORS.textMuted);
+        } else {
+          deltas.slice(0, 4).forEach((d, di) => {
+            const bx = cardX + 10 + (di % 2) * 118;
+            const by = cardY + 71 + Math.floor(di / 2) * 25;
+            const isPos = d.diff > 0;
+            const badgeColor = isPos ? THEME_COLORS.positive : THEME_COLORS.negative;
+            const sign = isPos ? '▲+' : '▼';
+            drawBadgePill(ctx, bx, by, 112, 21, `${d.label} ${sign}${d.diff}`, {
+              bgTop: isPos ? '#183d28' : '#4a181c',
+              bgBot: isPos ? '#0d2216' : '#290b0e',
+              borderColor: badgeColor,
+              textColor: badgeColor,
+              fontSize: 12,
+            });
+          });
+        }
+      }
+
+      ctx.restore();
+    });
+  }
+
+  _renderShopQuantityBox(ctx, gameState, unitPrice, qty, maxQty) {
+    drawWindow(ctx, 734, 344, 506, 114, {
+      alpha: 0.9,
+      cornerOrnaments: false,
+      shadow: false,
+      borderInner: '#8c6636',
+    });
+
+    drawBevelButton(ctx, 752, 362, 46, 38, '-', {
+      disabled: qty <= 1,
+      fontSize: 18,
+    });
+    drawBevelButton(ctx, 930, 362, 46, 38, '+', {
+      disabled: qty >= maxQty,
+      fontSize: 18,
+    });
+    drawBevelButton(ctx, 992, 362, 88, 38, '최대', {
+      selected: maxQty > 1 && qty === maxQty,
+      disabled: maxQty <= 1,
+      fontSize: 15,
+    });
+
+    const totalCost = unitPrice * qty;
+    const canAfford = this.shopMode === 'sell' || (gameState?.gold || 0) >= totalCost;
+
+    ctx.save();
+    ctx.font = `bold 16px ${FONT_FAMILY}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    drawTextShadow(ctx, `수량: ${qty}개`, 864, 381, THEME_COLORS.textPrimary);
+
+    ctx.font = `14px ${FONT_FAMILY}`;
+    ctx.textAlign = 'left';
+    drawTextShadow(
+      ctx,
+      `${this.shopMode === 'buy' ? '단가' : '판매 단가'}: ${unitPrice} G`,
+      754,
+      428,
+      THEME_COLORS.textMuted,
+    );
+
+    ctx.font = `bold 17px ${FONT_FAMILY}`;
+    ctx.textAlign = 'right';
+    drawTextShadow(
+      ctx,
+      `합계: ${totalCost} G`,
+      1220,
+      428,
+      canAfford ? THEME_COLORS.goldHighlight : THEME_COLORS.negative,
+    );
+    ctx.restore();
   }
 
   renderShop(ctx, gameState, shopType = 'weapon', renderer = null) {
@@ -1991,9 +2295,7 @@ export class MenuUI {
     drawBevelButton(ctx, 1094, 34, 150, 40, '나가기 (Esc)', { accent: '#631d25', fontSize: 15 });
 
     drawWindow(ctx, 18, 98, 684, 598, { alpha: 0.95, filigree: true });
-    const list = this.shopMode === 'buy'
-      ? getShopItems(shopType)
-      : this._getInventoryEntries(gameState).filter((e) => (e.def.price || 0) > 0);
+    const { list, focusedRaw, focused, slot, unitPrice, maxQty, qty } = this._getShopContext(gameState, shopType);
 
     if (list.length === 0) {
       ctx.font = `17px ${FONT_FAMILY}`;
@@ -2029,8 +2331,6 @@ export class MenuUI {
 
     // Right: comparison & description panel
     drawWindow(ctx, 712, 98, 550, 598, { alpha: 0.95, filigree: true, title: '장비 비교 & 상세 정보' });
-    const focusedRaw = list[this.shopIndex];
-    const focused = focusedRaw ? (this.shopMode === 'buy' ? focusedRaw : focusedRaw.def) : null;
     if (focused) {
       drawItemIconBox(ctx, resolveItemIcon(renderer, focused.id), 734, 124, 76, {
         borderColor: getItemAccentColor(focused),
@@ -2040,9 +2340,10 @@ export class MenuUI {
       ctx.textBaseline = 'top';
       drawTextShadow(ctx, focused.name, 826, 128, THEME_COLORS.goldHighlight);
       ctx.font = `14px ${FONT_FAMILY}`;
+      const priceLabel = this.shopMode === 'buy' ? `구매가 ${unitPrice} G` : `판매가 ${unitPrice} G`;
       drawTextShadow(
         ctx,
-        `${itemTypeLabel(focused)} · 구매가 ${focused.price ?? 0} G · 보유 ${gameState.inventory?.[focused.id] || 0}`,
+        `${itemTypeLabel(focused)} · ${priceLabel} · 보유 ${gameState.inventory?.[focused.id] || 0}`,
         826,
         160,
         THEME_COLORS.textMuted,
@@ -2059,50 +2360,36 @@ export class MenuUI {
         drawTextShadow(ctx, statLine, 734, 296, THEME_COLORS.positive);
       }
 
-      const slot = getItemSlot(focused);
       if (slot) {
-        const party = gameState.party || [];
-        party.forEach((hero, idx) => {
-          drawBevelButton(ctx, 726 + idx * 128, 348, 120, 36, hero.name, {
-            selected: idx === this.shopHeroIndex,
-            fontSize: 14,
-          });
-        });
-        const hero = party[this.shopHeroIndex] || party[0];
-        if (hero) {
-          const equippable = canHeroEquip(hero, focused);
-          ctx.font = `bold 16px ${FONT_FAMILY}`;
-          drawTextShadow(
-            ctx,
-            equippable ? `${hero.name} 장착 시 변화:` : `${hero.name}은(는) 장착할 수 없습니다.`,
-            734,
-            406,
-            equippable ? THEME_COLORS.textGold : THEME_COLORS.negative,
-          );
-          if (equippable) {
-            const deltas = computeEquipStatDeltas(hero, slot, focused);
-            if (deltas.length === 0) {
-              ctx.font = `15px ${FONT_FAMILY}`;
-              drawTextShadow(ctx, '현재 장비와 능력치 동일', 734, 440, THEME_COLORS.textMuted);
-            } else {
-              deltas.forEach((d, i) => {
-                ctx.font = `bold 17px ${FONT_FAMILY}`;
-                drawTextShadow(
-                  ctx,
-                  `${d.label} ${d.diff > 0 ? '+' : ''}${d.diff}`,
-                  734 + (i % 2) * 200,
-                  440 + Math.floor(i / 2) * 32,
-                  d.diff > 0 ? THEME_COLORS.positive : THEME_COLORS.negative,
-                );
-              });
-            }
-          }
-        }
+        this._renderShopEquipComparisonGrid(ctx, gameState, focused, slot, renderer);
+      } else {
+        this._renderShopQuantityBox(ctx, gameState, unitPrice, qty, maxQty);
       }
+
+      const totalPrice = unitPrice * qty;
+      const canConfirm = this.shopMode === 'buy'
+        ? (gameState.gold || 0) >= totalPrice
+        : Boolean(focusedRaw && (focusedRaw.qty ?? 0) > 0);
+      drawBevelButton(
+        ctx,
+        734,
+        626,
+        506,
+        48,
+        this.shopMode === 'buy' ? '구매하기 (Enter)' : '판매하기 (Enter)',
+        {
+          selected: canConfirm,
+          disabled: !canConfirm,
+          accent: canConfirm ? '#5a2228' : null,
+          fontSize: 18,
+          subLabel: `${totalPrice} G`,
+          subColor: canConfirm ? THEME_COLORS.goldHighlight : THEME_COLORS.negative,
+        },
+      );
     }
 
     if (this.toastText) {
-      drawBadgePill(ctx, 430, 646, 420, 38, this.toastText, {
+      drawBadgePill(ctx, 120, 634, 480, 38, this.toastText, {
         bgTop: '#1f5438',
         bgBot: '#103020',
         borderColor: THEME_COLORS.positive,
