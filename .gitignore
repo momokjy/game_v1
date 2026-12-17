@@ -1,0 +1,16 @@
+# Python bytecode cache
+__pycache__/
+*.py[cod]
+
+# Node dependencies / logs
+node_modules/
+npm-debug.log*
+
+# Environment & secrets
+.env
+.env.*
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.tmp

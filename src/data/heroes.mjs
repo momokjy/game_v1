@@ -1,0 +1,192 @@
+import { createHeroInstance } from '../core/contracts.mjs';
+
+export const HERO_DEFS = Object.freeze({
+  kaien: {
+    id: 'kaien',
+    name: '카이엔',
+    title: '왕립 변경기사',
+    role: '전위 기사',
+    element: 'fire',
+    portraitId: 'kaien',
+    baseHp: 145,
+    baseMp: 28,
+    baseAtk: 24,
+    baseDef: 16,
+    baseMag: 11,
+    baseSpd: 15,
+    baseCrit: 0.12,
+    baseEva: 0.06,
+    mov: 4,
+    rng: 1,
+    minRng: 1,
+    startCp: 30,
+    growth: {
+      hp: 24,
+      mp: 4,
+      atk: 4.2,
+      def: 2.8,
+      mag: 1.5,
+      spd: 1.8,
+    },
+    sCraftId: 'sc_crimson_dawn',
+    skills: ['sk_gale_slash', 'sk_guard_shout'],
+    skillProgression: [
+      { unlockLevel: 1, skillId: 'sk_gale_slash' },
+      { unlockLevel: 1, skillId: 'sk_guard_shout' },
+      { unlockLevel: 3, skillId: 'sk_flame_edge' },
+      { unlockLevel: 5, skillId: 'sk_crimson_cleave' },
+      { unlockLevel: 7, skillId: 'sk_lion_heart' },
+    ],
+    startEquip: {
+      weapon: 'eq_bronze_sword',
+      armor: 'eq_leather_mail',
+      accessory: null,
+    },
+  },
+
+  seria: {
+    id: 'seria',
+    name: '세리아',
+    title: '루미나 정령사제',
+    role: '회복·성령술사',
+    element: 'holy',
+    portraitId: 'seria',
+    baseHp: 105,
+    baseMp: 56,
+    baseAtk: 12,
+    baseDef: 11,
+    baseMag: 24,
+    baseSpd: 14,
+    baseCrit: 0.08,
+    baseEva: 0.07,
+    mov: 3,
+    rng: 2,
+    minRng: 1,
+    startCp: 25,
+    growth: {
+      hp: 16,
+      mp: 9,
+      atk: 1.6,
+      def: 2.0,
+      mag: 4.0,
+      spd: 1.7,
+    },
+    sCraftId: 'sc_saint_miracle',
+    skills: ['sk_heal_prayer', 'sk_holy_judgment'],
+    skillProgression: [
+      { unlockLevel: 1, skillId: 'sk_heal_prayer' },
+      { unlockLevel: 1, skillId: 'sk_holy_judgment' },
+      { unlockLevel: 3, skillId: 'sk_purify_breeze' },
+      { unlockLevel: 4, skillId: 'sk_radiant_aegis' },
+      { unlockLevel: 6, skillId: 'sk_celestial_choir' },
+      { unlockLevel: 8, skillId: 'sk_seraph_ray' },
+    ],
+    startEquip: {
+      weapon: 'eq_oak_staff',
+      armor: 'eq_acolyte_robe',
+      accessory: null,
+    },
+  },
+
+  raven: {
+    id: 'raven',
+    name: '레이븐',
+    title: '바람의 자유 용병',
+    role: '원거리 궁수',
+    element: 'physical',
+    portraitId: 'raven',
+    baseHp: 118,
+    baseMp: 30,
+    baseAtk: 22,
+    baseDef: 12,
+    baseMag: 10,
+    baseSpd: 19,
+    baseCrit: 0.16,
+    baseEva: 0.12,
+    mov: 4,
+    rng: 4,
+    minRng: 1,
+    startCp: 35,
+    growth: {
+      hp: 18,
+      mp: 4,
+      atk: 3.8,
+      def: 2.1,
+      mag: 1.4,
+      spd: 2.4,
+    },
+    sCraftId: 'sc_tempest_barrage',
+    skills: ['sk_piercing_arrow', 'sk_venom_shot'],
+    skillProgression: [
+      { unlockLevel: 1, skillId: 'sk_piercing_arrow' },
+      { unlockLevel: 2, skillId: 'sk_venom_shot' },
+      { unlockLevel: 3, skillId: 'sk_pinning_bolt' },
+      { unlockLevel: 5, skillId: 'sk_arrow_rain' },
+      { unlockLevel: 7, skillId: 'sk_hawk_eye' },
+    ],
+    startEquip: {
+      weapon: 'eq_hunter_bow',
+      armor: 'eq_leather_mail',
+      accessory: 'eq_lucky_coin',
+    },
+  },
+
+  aira: {
+    id: 'aira',
+    name: '아이라',
+    title: '실피드 원소마도사',
+    role: '광역 마도사',
+    element: 'lightning',
+    portraitId: 'aira',
+    baseHp: 98,
+    baseMp: 64,
+    baseAtk: 10,
+    baseDef: 10,
+    baseMag: 27,
+    baseSpd: 16,
+    baseCrit: 0.1,
+    baseEva: 0.08,
+    mov: 3,
+    rng: 4,
+    minRng: 1,
+    startCp: 30,
+    growth: {
+      hp: 15,
+      mp: 10,
+      atk: 1.2,
+      def: 1.8,
+      mag: 4.5,
+      spd: 2.0,
+    },
+    sCraftId: 'sc_astral_cataclysm',
+    skills: ['sk_fire_bolt', 'sk_ice_lance'],
+    skillProgression: [
+      { unlockLevel: 1, skillId: 'sk_fire_bolt' },
+      { unlockLevel: 2, skillId: 'sk_ice_lance' },
+      { unlockLevel: 4, skillId: 'sk_thunder_arc' },
+      { unlockLevel: 5, skillId: 'sk_arcane_surge' },
+      { unlockLevel: 7, skillId: 'sk_meteor_flare' },
+    ],
+    startEquip: {
+      weapon: 'eq_apprentice_tome',
+      armor: 'eq_mage_coat',
+      accessory: 'eq_spirit_ring',
+    },
+  },
+});
+
+export function getStarterParty() {
+  return [
+    createHeroInstance(HERO_DEFS.kaien, 1),
+    createHeroInstance(HERO_DEFS.seria, 1),
+  ];
+}
+
+export function createRecruitHero(heroId, level = null) {
+  const def = HERO_DEFS[heroId];
+  if (!def) {
+    throw new Error(`Unknown heroId: ${heroId}`);
+  }
+  const defaultLv = heroId === 'raven' ? 3 : heroId === 'aira' ? 5 : 1;
+  return createHeroInstance(def, level ?? defaultLv);
+}
