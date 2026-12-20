@@ -1,4 +1,5 @@
 import { BATTLE_COLS, BATTLE_ROWS, DIR_VECTORS } from '../core/constants.mjs';
+import { TERRAIN_TYPES } from './terrain.mjs';
 
 const CARDINAL_DELTAS = Object.freeze([
   { dx: 1, dy: 0 },
@@ -31,7 +32,7 @@ function isSameUnit(a, b) {
   return false;
 }
 
-export function createBattleGrid(obstacles = []) {
+export function createBattleGrid(obstacles = [], terrainCells = []) {
   const obstacleSet = new Set();
   const obstacleList = [];
 
@@ -52,11 +53,22 @@ export function createBattleGrid(obstacles = []) {
     }
   }
 
+  const terrain = new Map();
+  for (const cell of Array.isArray(terrainCells) ? terrainCells : []) {
+    if (!cell || !TERRAIN_TYPES[cell.type]) continue;
+    const col = Math.floor(cell.col);
+    const row = Math.floor(cell.row);
+    const key = tileKey(col, row);
+    if (!isInBounds(col, row, BATTLE_COLS, BATTLE_ROWS) || obstacleSet.has(key)) continue;
+    terrain.set(key, { col, row, type: cell.type, turns: cell.turns ?? null });
+  }
+
   return {
     cols: BATTLE_COLS,
     rows: BATTLE_ROWS,
     obstacles: obstacleSet,
     obstacleList,
+    terrain,
   };
 }
 
@@ -379,4 +391,32 @@ export function getKnockbackDestination(grid, attackerPos, targetPos, units = []
     return { blocked: true, reason: 'unit', col: destCol, row: destRow, occupant };
   }
   return { blocked: false, col: destCol, row: destRow };
+}
+
+/**
+ * 협공 상대 찾기: 공격자와 대상을 사이에 두고 정확히 마주 선(인접한) 같은 편 유닛.
+ * 근접 거리(1칸)에서만 성립한다.
+ */
+export function findPincerPartner(attacker, target, units = []) {
+  if (!attacker || !target) return null;
+  if (manhattan(attacker.col, attacker.row, target.col, target.row) !== 1) return null;
+  const col = target.col * 2 - attacker.col;
+  const row = target.row * 2 - attacker.row;
+  const team = getUnitTeam(attacker);
+  return (units || []).find((u) => (
+    isUnitAlive(u) && !isSameUnit(u, attacker) && getUnitTeam(u) === team &&
+    u.col === col && u.row === row && (u.mov ?? 1) > 0
+  )) || null;
+}
+
+/** 적 한 명이 다음 차례에 이동 후 공격할 수 있는 모든 칸(위협 범위). */
+export function getThreatTiles(grid, unit, units = []) {
+  const reach = getReachableTiles(grid, unit, units);
+  const seen = new Map();
+  for (const from of reach) {
+    for (const t of getAttackableTiles(unit, from.col, from.row, unit?.minRng ?? 1, unit?.rng ?? 1)) {
+      seen.set(tileKey(t.col, t.row), t);
+    }
+  }
+  return [...seen.values()];
 }

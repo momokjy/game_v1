@@ -1,3 +1,4 @@
+import { fixJosa } from '../core/korean.mjs';
 import {
   BATTLE_COLS,
   BATTLE_ROWS,
@@ -13,8 +14,23 @@ import {
 import { createRNG } from '../core/rng.mjs';
 import { SKILLS } from '../data/skills.mjs';
 import { ITEMS } from '../data/items.mjs';
-import { ENEMIES, ENEMY_GROUPS } from '../data/enemies.mjs';
-import { HERO_DEFS } from '../data/heroes.mjs';
+import { collectGearFx } from '../data/equipment.mjs';
+import {
+  applyGearOnHit, applyGearOpening, applyGearRegen, applyGearThorns, gainCp, getGearCritMult, getGearPierce, getGearStrikeMods,
+  getPartyBonus, getSkillMpCost,
+} from './gearCombat.mjs';
+import { rollBattleLoot } from '../core/loot.mjs';
+import { getBondFx, mergeFx } from '../core/partyOps.mjs';
+import {
+  BLIND_MISS, advanceAlly, applyRegenStatus, applySkillAftermath, dashToTarget, findDashTile, getArmorMult, getSkillElement, getTraitMods, isBlinded, trySteal,
+} from './companionCombat.mjs';
+import { ENEMIES, getEnemyGroup } from '../data/enemies.mjs';
+import { getHeroDef } from '../data/roster.mjs';
+import { getUltimate } from '../data/ultimates.mjs';
+import { BOSS_SCRIPTS } from '../data/bossScripts.mjs';
+import { scaleEnemyDef } from '../data/wildlands.mjs';
+import { getFollowLevel } from '../data/enemyTuning.mjs';
+import { getDifficulty, getEasierDifficulty } from '../data/difficulty.mjs';
 import {
   createBattleGrid,
   getReachableTiles,
@@ -27,11 +43,20 @@ import {
   manhattan,
   isInBounds,
   tileKey,
+  findPincerPartner,
+  getThreatTiles,
 } from './grid.mjs';
+import {
+  getTerrainAt,
+  getTerrainDef,
+  getTerrainStrikeModifiers,
+  getHazardDamage,
+  isHazardTerrain,
+} from './terrain.mjs';
 import { decideEnemyAction, chooseHeroAutoAction } from './ai.mjs';
 
-const NEGATIVE_STATUSES = new Set(['poison', 'burn', 'slow', 'stun']);
-const TURN_END_BUFFS = new Set(['atk_up', 'def_up', 'mag_up', 'shield']);
+const NEGATIVE_STATUSES = new Set(['poison', 'burn', 'slow', 'stun', 'blind', 'armor_break', 'mark']);
+const TURN_END_BUFFS = new Set(['atk_up', 'def_up', 'mag_up', 'shield', 'regen', 'taunt']);
 
 const HERO_SLOTS = Object.freeze([
   { col: 2, row: 2 },
@@ -39,6 +64,35 @@ const HERO_SLOTS = Object.freeze([
   { col: 1, row: 3 },
   { col: 2, row: 4 },
 ]);
+
+/** 성흔 가속: CP를 태워 다음 차례를 즉시 가져온다. */
+export const DRIVE_CP_COST = 60;
+
+/** 기세 칸: 다섯 번째 차례마다 먼저 도달한 쪽이 보너스를 얻는다. 순서는 고정이라 앞당기거나 늦춰 노릴 수 있다. */
+const TURN_BONUS_INTERVAL = 5;
+const TURN_BONUS_CYCLE = Object.freeze(['crit', 'cp', 'power', 'heal']);
+export const TURN_BONUS_INFO = Object.freeze({
+  crit: { id: 'crit', name: '회심', short: '회심', color: '#ffd166', desc: '이번 차례의 공격이 반드시 치명타' },
+  cp: { id: 'cp', name: '투지', short: '투지', color: '#ff9f43', desc: '차례 시작 시 CP +30' },
+  power: { id: 'power', name: '맹공', short: '맹공', color: '#ff6b6b', desc: '이번 차례의 피해 +25%' },
+  heal: { id: 'heal', name: '활력', short: '활력', color: '#58d68d', desc: '차례 시작 시 HP 12% 회복' },
+});
+
+export const STATUS_LABELS = Object.freeze({
+  poison: '중독',
+  burn: '화상',
+  slow: '둔화',
+  stun: '기절',
+  atk_up: '공격 상승',
+  def_up: '방어 상승',
+  mag_up: '마력 상승',
+  shield: '보호막',
+  regen: '재생',
+  taunt: '도발',
+  blind: '실명',
+  armor_break: '갑옷 파손',
+  mark: '표식',
+});
 
 const CRYSTAL_SLOTS = Object.freeze([
   { col: 8, row: 1 },
@@ -63,7 +117,7 @@ function isCrystalUnit(unit) {
   return unit.enemyId === 'abyssal_crystal' || unit.role === 'crystal';
 }
 
-function inferBackdrop(groupId = '') {
+export function inferBackdrop(groupId = '') {
   if (groupId.includes('woods')) return 'woods';
   if (groupId.includes('ruins')) return 'ruins';
   if (groupId.includes('sanctum')) return 'sanctum';
@@ -88,7 +142,7 @@ export class BattleEngine {
     if (!gameState || !Array.isArray(gameState.party)) {
       throw new Error('BattleEngine requires gameState with a valid party array');
     }
-    const group = ENEMY_GROUPS[groupId];
+    const group = getEnemyGroup(groupId);
     if (!group) {
       throw new Error(`Unknown enemy group: ${groupId}`);
     }
@@ -116,11 +170,13 @@ export class BattleEngine {
       stats: structuredClone(gameState.stats || {}),
     };
 
+    this.difficulty = getDifficulty(this.options.difficulty ? { options: this.options } : gameState);
+
     this._initBattle();
   }
 
   _initBattle() {
-    this.grid = createBattleGrid(this.group.obstacles || []);
+    this.grid = createBattleGrid(this.group.obstacles || [], this.group.terrain || []);
     this.backdrop = this.group.backdrop || inferBackdrop(this.groupId);
     this.bgm = this.group.bgm || (this.group.isBoss ? 'boss' : 'battle');
     this.isBossBattle = Boolean(this.group.isBoss);
@@ -137,14 +193,27 @@ export class BattleEngine {
     this.telegraphedTiles = [];
     this.lastValenAction = null;
     this.sCraftCutIn = null;
+    this.ultimate = null;
+    this.phaseCard = null;
+    this.gatherTiles = [];
+    this.safeTiles = [];
+    this.summonCount = 0;
+    this._strikeTally = null;
     this.floatingTexts = [];
     this.vfxEvents = [];
     this.battleLog = [];
     this.turnsTaken = 0;
     this.maxDamageDealt = 0;
     this.enemiesKilled = [];
+    this.stolenItems = [];
     this.victorySummary = null;
     this.crystalSpawnCount = 0;
+    this.tactics = { breaks: 0, pincers: 0, backs: 0, counters: 0, hazards: 0, drives: 0, heroKos: 0 };
+    this.hitStopTimer = 0;
+    this._moveOrigin = null;
+    this._deferredMoments = [];
+    this._deferredFollowups = [];
+    this._deferredSplits = [];
 
     this.animTimer = 0;
     this.animClock = 0;
@@ -168,6 +237,7 @@ export class BattleEngine {
     } else {
       this.banner = { text: this.group.name || '전투 개시!', subtext: '', color: '#f4d03f', timer: 1.1 };
     }
+    this.bossIntro = null;
 
     const occupied = new Set();
 
@@ -188,14 +258,17 @@ export class BattleEngine {
         startCp = Math.min(200, startCp + 15);
       }
 
+      const gear = mergeFx(collectGearFx(hero.equipment, ITEMS), getBondFx(this.gameState, hero.id));
       const heroUnit = {
+        gear,
         id: hero.id,
         sourceId: hero.id,
         name: hero.name,
         team: 'hero',
         isBoss: false,
         role: hero.role || 'hero',
-        spriteId: hero.id,
+        spriteId: getHeroDef(hero.id)?.spriteId || hero.id,
+        flipSprite: Boolean(getHeroDef(hero.id)?.flipSprite),
         portraitId: hero.portraitId || hero.id,
         width: 32,
         height: 48,
@@ -216,11 +289,12 @@ export class BattleEngine {
         mov: totals.mov,
         rng: totals.rng,
         minRng: totals.minRng,
-        element: hero.element || 'physical',
+        element: gear.atkElement || hero.element || 'physical',
         weaknesses: [],
         resistances: [],
         skills: [...(hero.skills || [])],
         sCraftId: hero.sCraftId || null,
+        trait: getHeroDef(hero.id)?.trait || null,
         col: pos.col,
         row: pos.row,
         dir: this.mode === 'ambush' ? 'left' : 'right',
@@ -242,6 +316,7 @@ export class BattleEngine {
         flashTimer: 0,
         shakeTimer: 0,
       };
+      applyGearOpening(heroUnit);
       this.units.push(heroUnit);
     }
 
@@ -265,67 +340,15 @@ export class BattleEngine {
       const pos = this._findNearestFreeTile(entry.col, entry.row, occupied);
       occupied.add(tileKey(pos.col, pos.row));
 
-      const maxHp = Math.max(1, safeInt(def.maxHp ?? def.hp, 50));
-      const maxMp = Math.max(0, safeInt(def.mp, 0));
+      this.units.push(this._createEnemyUnit(def, { id: unitId, pos, dir: entry.dir }));
+    }
 
-      const enemyUnit = {
-        id: unitId,
-        enemyId: entry.enemyId,
-        name: def.name,
-        team: 'enemy',
-        isBoss: Boolean(def.isBoss),
-        role: def.role || def.aiRole || 'melee',
-        aiRole: def.aiRole || def.role || 'melee',
-        spriteId: def.spriteId || entry.enemyId,
-        portraitId: def.spriteId || entry.enemyId,
-        width: safeInt(def.width, 32),
-        height: safeInt(def.height, 48),
-        level: safeInt(def.level, 1),
-        hp: maxHp,
-        maxHp,
-        mp: maxMp,
-        maxMp,
-        cp: 0,
-        maxCp: 100,
-        atk: Math.max(1, safeInt(def.atk, 10)),
-        def: Math.max(0, safeInt(def.def, 8)),
-        mag: Math.max(0, safeInt(def.mag, 10)),
-        defMag: Math.max(0, safeInt(def.defMag ?? def.def, 8)),
-        spd: Math.max(1, safeInt(def.spd, 10)),
-        crit: safeNum(def.crit, 0.05),
-        eva: safeNum(def.eva, 0.03),
-        mov: Math.max(0, safeInt(def.mov, 3)),
-        rng: Math.max(1, safeInt(def.rng, 1)),
-        minRng: Math.max(1, safeInt(def.minRng, 1)),
-        element: def.element || 'physical',
-        weaknesses: [...(def.weaknesses || [])],
-        resistances: [...(def.resistances || [])],
-        skills: [...(def.skills || [])],
-        xp: Math.max(0, safeInt(def.xp, 0)),
-        gold: Math.max(0, safeInt(def.gold, 0)),
-        drops: Array.isArray(def.drops) ? def.drops.map((d) => ({ ...d })) : [],
-        col: pos.col,
-        row: pos.row,
-        dir: this.mode === 'preemptive' ? 'right' : (entry.dir || 'left'),
-        actionGauge: this.mode === 'ambush' ? 85 : 0,
-        statuses: [],
-        defending: false,
-        abyssalArmor: false,
-        hasMoved: false,
-        hasActed: false,
-        alive: true,
-        visualX: pos.col,
-        visualY: pos.row,
-        animOffsetY: 0,
-        animPose: 'idle',
-        walkFrame: 1,
-        displayHp: maxHp,
-        afterimages: [],
-        motionTrack: null,
-        flashTimer: 0,
-        shakeTimer: 0,
-      };
-      this.units.push(enemyUnit);
+    const boss = this.units.find((u) => u.isBoss && u.script);
+    if (boss && !this.options.instant) {
+      this.introTimer = 2.6;
+      this.banner = null;
+      this.bossIntro = { unit: boss, kicker: boss.script.title, title: boss.name, text: boss.script.tagline, subtext: '', duration: 2.6 };
+      this._playSfx('ult_focus');
     }
 
     const firstHero = this.units.find((u) => u.team === 'hero');
@@ -335,6 +358,91 @@ export class BattleEngine {
     if (this.options.instant) {
       this.skipIntro();
     }
+  }
+
+  _getPartyLevel() {
+    const party = this.gameState.party || [];
+    return party.reduce((sum, h) => sum + safeInt(h.level, 1), 0) / Math.max(1, party.length);
+  }
+
+  _createEnemyUnit(baseDef, { id, pos, dir = 'left' }) {
+    const diff = this.difficulty;
+    const def = scaleEnemyDef(baseDef, this.group.targetLevel || getFollowLevel(baseDef, this._getPartyLevel()));
+    const maxHp = Math.max(1, Math.round(safeInt(def.maxHp ?? def.hp, 50) * diff.hp));
+    const maxMp = Math.max(0, safeInt(def.mp, 0));
+
+    return {
+      id,
+      enemyId: def.id,
+      name: def.name,
+      team: 'enemy',
+      isBoss: Boolean(def.isBoss),
+      role: def.role || def.aiRole || 'melee',
+      aiRole: def.aiRole || def.role || 'melee',
+      spriteId: def.spriteId || def.id,
+      portraitId: def.spriteId || def.id,
+      width: safeInt(def.width, 32),
+      height: safeInt(def.height, 48),
+      level: safeInt(def.level, 1),
+      hp: maxHp,
+      maxHp,
+      mp: maxMp,
+      maxMp,
+      cp: 0,
+      maxCp: 100,
+      atk: Math.max(1, Math.round(safeInt(def.atk, 10) * diff.power)),
+      def: Math.max(0, safeInt(def.def, 8)),
+      mag: Math.max(0, Math.round(safeInt(def.mag, 10) * diff.power)),
+      defMag: Math.max(0, safeInt(def.defMag ?? def.def, 8)),
+      spd: Math.max(1, Math.round(safeInt(def.spd, 10) * diff.spd)),
+      crit: safeNum(def.crit, 0.05),
+      eva: safeNum(def.eva, 0.03),
+      mov: Math.max(0, safeInt(def.mov, 3)),
+      rng: Math.max(1, safeInt(def.rng, 1)),
+      minRng: Math.max(1, safeInt(def.minRng, 1)),
+      element: def.element || 'physical',
+      weaknesses: [...(def.weaknesses || [])],
+      resistances: [...(def.resistances || [])],
+      skills: [...(def.skills || [])],
+      xp: Math.max(0, safeInt(def.xp, 0)),
+      gold: Math.max(0, safeInt(def.gold, 0)),
+      drops: Array.isArray(def.drops) ? def.drops.map((d) => ({ ...d })) : [],
+      elite: Boolean(def.elite),
+      gearPool: def.gearPool || null,
+      noLoot: Boolean(def.noLoot),
+      sureLoot: Boolean(def.sureLoot),
+      fleeAfter: safeInt(def.fleeAfter, 0),
+      immune: def.immune || null,
+      species: def.species || null,
+      charge: def.charge ? { ...def.charge } : null,
+      chargeCd: def.charge ? Math.max(0, safeInt(def.charge.openAfter, 1)) : 0,
+      enrage: def.enrage || null,
+      script: BOSS_SCRIPTS[def.id] || null,
+      phaseIndex: 0,
+      scriptStep: 0,
+      totem: def.totem || null,
+      novaPoise: safeInt(def.novaPoise, 0),
+      col: pos.col,
+      row: pos.row,
+      dir: this.mode === 'preemptive' ? 'right' : (dir || 'left'),
+      actionGauge: this.mode === 'ambush' ? 85 : 0,
+      statuses: [],
+      defending: false,
+      abyssalArmor: false,
+      hasMoved: false,
+      hasActed: false,
+      alive: true,
+      visualX: pos.col,
+      visualY: pos.row,
+      animOffsetY: 0,
+      animPose: 'idle',
+      walkFrame: 1,
+      displayHp: maxHp,
+      afterimages: [],
+      motionTrack: null,
+      flashTimer: 0,
+      shakeTimer: 0,
+    };
   }
 
   _findFreeHeroSlot(preferred, occupied) {
@@ -389,7 +497,15 @@ export class BattleEngine {
     return best || { col: startCol, row: startRow };
   }
 
-  retryBattle() {
+  retryBattle({ ease = false } = {}) {
+    this.retryCount = (this.retryCount || 0) + 1;
+    if (ease) {
+      const easier = getEasierDifficulty(this.difficulty.id);
+      if (easier) {
+        this.difficulty = easier;
+        this.gameState.options = { ...(this.gameState.options || {}), difficulty: easier.id };
+      }
+    }
     this.gameState.party = structuredClone(this.initialSnapshot.party);
     this.gameState.inventory = structuredClone(this.initialSnapshot.inventory);
     this.gameState.gold = this.initialSnapshot.gold;
@@ -461,16 +577,31 @@ export class BattleEngine {
     this._playSfx(sfxId);
   }
 
+  /** 화면에서 타격이 닿는 순간에 실행한다. 연출을 미루지 않는 중이면 곧바로 실행한다. */
+  _atImpact(fn) {
+    if (this._deferVisuals) this._deferredMoments.push(fn);
+    else fn();
+  }
+
   _beginVisualDeferral() {
     this._deferVisuals = true;
+    this._deferredMoments = [];
     this._deferredImpacts = [];
     this._deferredVfx = [];
     this._deferredTexts = [];
     this._deferredSfx = [];
+    this._deferredFollowups = [];
+    this._deferredSplits = [];
   }
 
   _takeDeferredBatch(targetUnitSet = null) {
     this._deferVisuals = false;
+    const moments = this._deferredMoments;
+    this._deferredMoments = [];
+    const followups = this._deferredFollowups;
+    const splits = this._deferredSplits;
+    this._deferredFollowups = [];
+    this._deferredSplits = [];
     const impacts = this._deferredImpacts;
     const vfxList = this._deferredVfx;
     const texts = this._deferredTexts;
@@ -484,6 +615,8 @@ export class BattleEngine {
       vfxList,
       texts,
       sfx,
+      followups,
+      splits,
       apply: () => {
         for (const s of sfx) this._playSfx(s);
         for (const v of vfxList) this._emitVfx(v.vfxId, v.col, v.row, v.opts);
@@ -492,14 +625,182 @@ export class BattleEngine {
         if (targetUnitSet) {
           for (const u of targetUnitSet) u.displayHp = u.hp;
         }
+        for (const moment of moments) moment();
       },
     };
+  }
+
+  /** 타격 순간 화면을 아주 짧게 멈춰 무게감을 준다. 남은 연출 시간도 같은 만큼 늘린다. */
+  _addHitStop(seconds) {
+    if (this.options.instant || !(seconds > 0)) return;
+    const extra = Math.max(0, seconds - this.hitStopTimer);
+    this.hitStopTimer = Math.max(this.hitStopTimer, seconds);
+    if (this.phase === 'ANIMATING') this.animTimer += extra;
+  }
+
+  /**
+   * 연타 기술은 한 방씩 끊어 보여주고, 협공·반격은 본 타격 뒤에 이어 붙인다.
+   * @returns {number} 기본 연출보다 더 필요한 시간(초)
+   */
+  _scheduleImpactBatch(at, batch, { gap = 0.10 } = {}) {
+    const maxHits = Math.max(1, ...batch.splits.map((sp) => sp.hits.length));
+    for (let h = 0; h < maxHits - 1; h += 1) {
+      this._scheduleAt(at + h * gap, () => {
+        let struck = false;
+        for (const sp of batch.splits) {
+          const dmg = sp.hits[h];
+          if (!(dmg > 0)) continue;
+          struck = true;
+          const dealt = sp.hits.slice(0, h + 1).reduce((a, b) => a + b, 0);
+          const u = sp.target;
+          u.displayHp = Math.max(1, sp.hpBefore - dealt);
+          u.flashTimer = 0.14;
+          u.shakeTimer = 0.18;
+          u.animPose = 'hit';
+          this._emitVfx('hit', sp.col, sp.row);
+          this._addFloatingText(
+            sp.col + (h % 2 === 0 ? -0.22 : 0.22),
+            sp.row,
+            `-${dmg}`,
+            '#ffd9a0',
+            false,
+            { yOffset: -4 - h * 5 },
+          );
+        }
+        if (struck) {
+          this._playSfx('hit');
+          this._addHitStop(0.03);
+          this.particles?.triggerShake?.(2, 0.1);
+        }
+      });
+    }
+    const mainAt = at + (maxHits - 1) * gap;
+    this._scheduleAt(mainAt, () => batch.apply());
+    const lead = (maxHits - 1) * gap;
+    return Math.max(lead, lead + this._scheduleFollowups(mainAt, batch.followups));
+  }
+
+  /** 협공·반격을 하나씩 이어 붙인다. 더 필요한 시간(초)을 돌려준다. */
+  _scheduleFollowups(from, followups) {
+    let extra = 0;
+    followups.forEach((fu, i) => {
+      const t = from + 0.12 + i * 0.22;
+      this._startUnitLunge(fu.unit, fu.col, fu.row, {
+        startDelay: t,
+        dashDur: 0.10,
+        holdDur: 0.10,
+        returnDur: 0.12,
+        poseOnStrike: 'attack',
+      });
+      this._scheduleAt(t + 0.10, () => {
+        this._playSfx(fu.sfx || 'slash');
+        this._emitVfx(fu.vfx || 'slash', fu.col, fu.row);
+        this._addFloatingText(fu.col, fu.row, fu.text, fu.color, false, { yOffset: -8 });
+        fu.target.flashTimer = 0.18;
+        fu.target.shakeTimer = 0.2;
+        this._addHitStop(0.04);
+      });
+      extra = 0.30 + i * 0.22;
+    });
+    return extra;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 필살기 전용 장면
+  // ---------------------------------------------------------------------------
+
+  /** 공격을 계산하기 전에 부른다. 밀려나거나 쓰러지기 전의 자리를 장면에 남겨 둔다. */
+  _beginUltimate(skill, { unit, targets = [], tiles = [], focusTile = null, delay = 0, overcharge = 0 }) {
+    const plan = getUltimate(skill.id);
+    if (!plan) return null;
+    const spot = (u) => ({ col: u.col, row: u.row });
+    const lead = delay + plan.cutIn;
+    const ult = {
+      ...plan,
+      skillId: skill.id,
+      name: skill.name,
+      element: skill.element || 'physical',
+      unit,
+      caster: spot(unit),
+      targets: targets.map(spot),
+      tiles: tiles.map(spot),
+      allies: this.units.filter((u) => u.team === unit.team && u.hp > 0).map(spot),
+      focusTile: focusTile ? spot(focusTile) : null,
+      lead,
+      startAt: this.animClock + lead,
+      t: -lead,
+      hits: 0,
+      total: 0,
+      hitPulseAt: -9,
+      skipped: false,
+    };
+    this.ultimate = ult;
+    this._strikeTally = [];
+    const openCutIn = () => {
+      this.sCraftCutIn = { unit, skill, overcharge, shout: plan.shout, timer: plan.cutIn, duration: plan.cutIn };
+      this._playSfx('scraft');
+    };
+    if (delay > 0) this._scheduleAt(delay, openCutIn);
+    else openCutIn();
+    for (const [at, sfxId] of plan.sfx) {
+      this._scheduleAt(lead + at, () => {
+        if (!ult.skipped || at >= ult.finalAt) this._playSfx(sfxId);
+      });
+    }
+    return ult;
+  }
+
+  /** 계산해 둔 피해를 장면의 타격 시각에 맞춰 나눠 보여 준다. 전체 연출 시간(초)을 돌려준다. */
+  _scheduleUltimate(ult, batch) {
+    const struck = (this._strikeTally || []).filter((entry) => entry.dealt > 0);
+    this._strikeTally = null;
+    const total = struck.reduce((sum, entry) => sum + entry.dealt, 0);
+    const share = ult.hitAt.length > 0 ? 0.54 / ult.hitAt.length : 0;
+    ult.hitAt.forEach((at, i) => {
+      this._scheduleAt(ult.lead + at, () => {
+        for (const { target, before, dealt, col, row } of struck) {
+          const part = Math.max(1, Math.round(dealt * share));
+          target.displayHp = Math.max(1, before - part * (i + 1));
+          target.flashTimer = 0.14;
+          target.shakeTimer = 0.2;
+          target.animPose = 'hit';
+          ult.total = Math.min(total, ult.total + part);
+          this._addFloatingText(col + (i % 2 ? 0.24 : -0.24), row, `-${part}`, '#ffd9a0', false, { yOffset: -6 - i * 6 });
+        }
+        if (struck.length === 0) return;
+        ult.hits += 1;
+        ult.hitPulseAt = ult.t;
+        this._addHitStop(0.05);
+      });
+    });
+    const end = ult.lead + ult.length;
+    // 결정타 순간에는 피해 숫자만 남기고, 상태 변화는 장면이 걷힌 뒤에 알려 준다
+    const notes = batch.texts.filter((ft) => ft.subTag || !/-\d+$/.test(ft.text) || /지연/.test(ft.text));
+    batch.texts.splice(0, batch.texts.length, ...batch.texts.filter((ft) => !notes.includes(ft)));
+    if (notes.length > 0) this._scheduleAt(end - 0.1, () => this.floatingTexts.push(...notes));
+    this._scheduleAt(ult.lead + ult.finalAt, () => {
+      ult.total = total;
+      if (struck.length > 0) ult.hits += 1;
+      ult.hitPulseAt = ult.t;
+      batch.apply();
+      this._addHitStop(0.12);
+    });
+    return (notes.length > 0 ? end + 0.25 : end) + this._scheduleFollowups(end - 0.1, batch.followups);
+  }
+
+  /** 장면을 빨리 감는다. 판정은 이미 끝나 있으므로 결과는 달라지지 않는다. */
+  skipUltimate() {
+    if (!this.ultimate || this.ultimate.skipped) return false;
+    this.ultimate.skipped = true;
+    return true;
   }
 
   _triggerTargetImpact(imp) {
     const target = imp.target;
     if (!target) return;
     target.displayHp = imp.hpAfter ?? target.hp;
+    const slideFrom = target.visualHold;
+    target.visualHold = null;
     if (imp.kind === 'miss') {
       const dx = imp.attacker ? target.col - imp.attacker.col : 1;
       const dy = imp.attacker ? target.row - imp.attacker.row : 0;
@@ -536,6 +837,29 @@ export class BattleEngine {
     const len = Math.hypot(kx, ky) || 1;
     const recoilMag = imp.isCrit ? 0.34 : 0.22;
     if (Math.abs(kx) < 0.01 && Math.abs(ky) < 0.01) kx = target.team === 'enemy' ? 1 : -1;
+    const isKill = imp.hpAfter <= 0;
+    this._addHitStop(isKill ? 0.11 : imp.isCrit ? 0.08 : 0.04);
+    if (isKill) {
+      this.particles?.spawnBattleVfx?.('defeat_burst', target.col, target.row, { isBoss: target.isBoss });
+      this.particles?.triggerShake?.(target.isBoss ? 8 : 4, target.isBoss ? 0.5 : 0.24);
+    } else {
+      this.particles?.spawnBattleVfx?.(imp.isCrit ? 'impact_crit' : 'impact', target.col, target.row, {
+        dirX: kx / len,
+        dirY: ky / len,
+      });
+    }
+    if (slideFrom && (slideFrom.col !== target.col || slideFrom.row !== target.row)) {
+      target.motionTrack = {
+        kind: 'slide',
+        startAt: this.animClock,
+        duration: 0.24,
+        fromX: slideFrom.col,
+        fromY: slideFrom.row,
+      };
+      this.particles?.spawnBattleVfx?.('walk_dust', slideFrom.col, slideFrom.row);
+      if (imp.isCrit) this.particles?.triggerShake?.(5, 0.24);
+      return;
+    }
     target.motionTrack = {
       kind: 'recoil',
       startAt: this.animClock,
@@ -545,8 +869,8 @@ export class BattleEngine {
       offsetX: (kx / len) * recoilMag,
       offsetY: (ky / len) * recoilMag,
     };
-    if (imp.isCrit) {
-      this.particles?.triggerShake?.(4, 0.22);
+    if (!isKill) {
+      this.particles?.triggerShake?.(imp.isCrit ? 5 : 1.6, imp.isCrit ? 0.24 : 0.1);
     }
   }
 
@@ -688,7 +1012,15 @@ export class BattleEngine {
         }
       }
 
+      if ((u.displayHp ?? u.hp) <= 0 && u.hp <= 0) u.deathTimer = (u.deathTimer || 0) + stepDt;
+      else u.deathTimer = 0;
+
       const tr = u.motionTrack;
+      if (!tr && u.visualHold) {
+        u.visualX = u.visualHold.col;
+        u.visualY = u.visualHold.row;
+        continue;
+      }
       if (!tr) {
         u.visualX += (u.col - u.visualX) * lerpAlpha;
         u.visualY += (u.row - u.visualY) * lerpAlpha;
@@ -778,6 +1110,20 @@ export class BattleEngine {
           u.animPose = (u.displayHp ?? u.hp) <= 0 ? 'down' : 'idle';
           u.motionTrack = null;
         }
+      } else if (tr.kind === 'slide') {
+        const p = Math.min(1, el / tr.duration);
+        const ease = 1 - (1 - p) * (1 - p) * (1 - p);
+        u.visualX = tr.fromX + (u.col - tr.fromX) * ease;
+        u.visualY = tr.fromY + (u.row - tr.fromY) * ease;
+        u.animOffsetY = -Math.sin(p * Math.PI) * 3;
+        u.animPose = 'hit';
+        if (p >= 1) {
+          u.visualX = u.col;
+          u.visualY = u.row;
+          u.animOffsetY = 0;
+          u.animPose = (u.displayHp ?? u.hp) <= 0 ? 'down' : 'idle';
+          u.motionTrack = null;
+        }
       } else if (tr.kind === 'recoil') {
         const p = Math.min(1, el / tr.duration);
         const env = p < 0.3 ? (p / 0.3) : Math.max(0, 1 - (p - 0.3) / 0.7);
@@ -827,8 +1173,12 @@ export class BattleEngine {
     this._deferredVfx = [];
     this._deferredTexts = [];
     this._deferredSfx = [];
+    this._deferredFollowups = [];
+    this._deferredSplits = [];
+    this.hitStopTimer = 0;
     for (const u of this.units) {
       u.motionTrack = null;
+      u.visualHold = null;
       u.afterimages = [];
       u.walkTrail = [];
       u.visualX = u.col;
@@ -841,7 +1191,7 @@ export class BattleEngine {
 
   _log(message) {
     if (!message) return;
-    this.battleLog.push(message);
+    this.battleLog.push(fixJosa(message));
     if (this.battleLog.length > 50) {
       this.battleLog.shift();
     }
@@ -853,6 +1203,10 @@ export class BattleEngine {
 
   _applyStatus(unit, statusId, duration = 2, extra = {}) {
     if (!unit || unit.hp <= 0 || !STATUS_IDS.includes(statusId)) return;
+    if (unit.gear?.immune?.includes(statusId) || unit.immune?.includes(statusId)) {
+      this._addFloatingText(unit.col, unit.row, '면역', '#bfe8ff', false, { yOffset: 12 });
+      return;
+    }
     if (!Array.isArray(unit.statuses)) unit.statuses = [];
     const existing = unit.statuses.find((s) => s.id === statusId);
     const dur = Math.max(1, safeInt(duration, 2));
@@ -862,6 +1216,18 @@ export class BattleEngine {
     } else {
       unit.statuses.push({ id: statusId, duration: dur, ...extra });
     }
+    if (statusId === 'stun' && unit.casting && !unit.isBoss) {
+      this._breakCast(unit, null);
+    }
+  }
+
+  /** 버프 배율. 스킬 데이터의 value를 그대로 쓰고, 값이 없으면 25%로 본다. */
+  _getBuffMult(unit, statusId) {
+    const st = Array.isArray(unit?.statuses)
+      ? unit.statuses.find((x) => x.id === statusId && x.duration > 0)
+      : null;
+    if (!st) return 1;
+    return 1 + Math.max(0, safeNum(st.value, 0.25));
   }
 
   _cleanseNegativeStatuses(unit) {
@@ -902,9 +1268,11 @@ export class BattleEngine {
   }
 
   getBattleStateForAI() {
+    const valen = this.units.find((u) => isValenUnit(u));
+    const novaTiles = valen?.casting?.kind === 'nova' ? valen.casting.tiles : [];
     return {
       valenPhase2: this.valenPhase2,
-      telegraphedTiles: this.telegraphedTiles.map((t) => ({ col: t.col, row: t.row })),
+      telegraphedTiles: novaTiles.map((t) => ({ col: t.col, row: t.row })),
       lastValenAction: this.lastValenAction,
       turnsTaken: this.turnsTaken,
     };
@@ -964,7 +1332,24 @@ export class BattleEngine {
     return getActionCtbWeight(actionType, id);
   }
 
-  previewTurnQueue(count = 8, hypotheticalWeight = 100) {
+  /** 대기열 index번째 차례가 전투 전체에서 몇 번째 차례인지. 기세 칸 표시에 쓴다. */
+  getTurnNumberAt(index) {
+    const activeTakingTurn = this.activeUnit &&
+      this.activeUnit.hp > 0 &&
+      ['PLAYER_COMMAND', 'MOVE_SELECT', 'TARGET_SELECT', 'ENEMY_TURN'].includes(this.phase);
+    return this.turnsTaken + index + (activeTakingTurn ? 0 : 1);
+  }
+
+  getTurnBonusFor(turnNumber) {
+    if (!(turnNumber > 0) || turnNumber % TURN_BONUS_INTERVAL !== 0) return null;
+    const id = TURN_BONUS_CYCLE[(turnNumber / TURN_BONUS_INTERVAL - 1) % TURN_BONUS_CYCLE.length];
+    return TURN_BONUS_INFO[id];
+  }
+
+  /**
+   * @param {Map<string, number>|null} gaugeShifts 유닛 id별 게이지 감소량(지연 미리보기)
+   */
+  previewTurnQueue(count = 8, hypotheticalWeight = 100, gaugeShifts = null) {
     const alive = this.getAliveUnits();
     if (alive.length === 0 || count <= 0) {
       return { queue: [], nextSelfIndex: -1 };
@@ -986,7 +1371,7 @@ export class BattleEngine {
       unit: u,
       gauge: (activeTakingTurn && u === this.activeUnit)
         ? Math.max(-60, safeNum(u.actionGauge, 0) + deltaGauge)
-        : safeNum(u.actionGauge, 0),
+        : Math.max(-60, safeNum(u.actionGauge, 0) - safeNum(gaugeShifts?.get?.(u.id), 0)),
       spd: this.getEffectiveSpd(u),
       idx,
     }));
@@ -1045,12 +1430,13 @@ export class BattleEngine {
   }
 
   toggleBattleSpeed() {
-    this.battleSpeed = this.battleSpeed === 2 ? 1 : 2;
-    return this.battleSpeed;
+    return this.setBattleSpeed(this.battleSpeed === 2 ? 1 : 2);
   }
 
   setBattleSpeed(mult) {
     this.battleSpeed = mult === 2 ? 2 : 1;
+    // 전투 중에 고른 속도는 설정에도 남아 다음 전투까지 이어진다
+    if (this.gameState) this.gameState.options = { ...(this.gameState.options || {}), battleSpeed: this.battleSpeed };
     return this.battleSpeed;
   }
 
@@ -1144,6 +1530,11 @@ export class BattleEngine {
       }
     }
 
+    if (this.phaseCard) {
+      this.phaseCard.timer -= delta;
+      if (this.phaseCard.timer <= 0) this.phaseCard = null;
+    }
+
     if (this.banner) {
       this.banner.timer -= delta;
       if (this.banner.timer <= 0) {
@@ -1151,12 +1542,24 @@ export class BattleEngine {
       }
     }
 
-    this.animClock += delta;
-    this._tickUnitChoreography(delta);
+    let motionDelta = delta;
+    if (this.hitStopTimer > 0) {
+      const frozen = Math.min(this.hitStopTimer, motionDelta);
+      this.hitStopTimer -= frozen;
+      motionDelta -= frozen;
+      if (motionDelta <= 0) return;
+    }
+    this.animClock += motionDelta;
+    if (this.ultimate) {
+      this.ultimate.t = this.animClock - this.ultimate.startAt;
+      if (this.ultimate.t >= this.ultimate.length) this.ultimate = null;
+    }
+    this._tickUnitChoreography(motionDelta);
   }
 
   update(dt) {
-    const speedMult = (this.battleSpeed === 2 ? 2 : 1) * (this.fastForwardHeld ? 1.75 : 1);
+    let speedMult = (this.battleSpeed === 2 ? 2 : 1) * (this.fastForwardHeld ? 1.75 : 1);
+    if (this.ultimate) speedMult *= this.ultimate.skipped ? 12 : this.options.shortCinematics ? 2.2 : 1;
     const delta = Math.max(0, safeNum(dt, 0)) * speedMult;
     if (delta <= 0) {
       this._stepVisualTimers(0);
@@ -1237,6 +1640,8 @@ export class BattleEngine {
     this.previewAoETiles = [];
     this.previewMovePath = [];
 
+    for (const u of this.units) u.phaseGuard = false;
+
     const maxAttempts = this.units.length * 4 + 24;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const alive = this.getAliveUnits();
@@ -1267,7 +1672,13 @@ export class BattleEngine {
       const unit = ready[0];
       unit.actionGauge -= 100;
       unit.defending = false;
+      unit.staggered = false;
+      unit.driveUsed = false;
+      unit.movedTiles = 0;
+      unit.turnBonus = null;
+      this._moveOrigin = null;
       this.turnsTaken += 1;
+      this._tickTerrainDurations();
 
       this._processTurnStartStatuses(unit);
       if (this._checkVictoryOrDefeat()) return null;
@@ -1277,7 +1688,7 @@ export class BattleEngine {
       this._tickTurnStartStatuses(unit);
 
       if (isStunned) {
-        this._addFloatingText(unit.col, unit.row, 'STUN!', '#f1c40f');
+        this._addFloatingText(unit.col, unit.row, '기절!', '#f1c40f');
         this._log(`${unit.name}은(는) 기절 상태라 행동할 수 없다!`);
         this._tickTurnEndBuffs(unit);
         continue;
@@ -1286,6 +1697,7 @@ export class BattleEngine {
       this.activeUnit = unit;
       unit.hasMoved = false;
       unit.hasActed = false;
+      this._applyTurnBonus(unit);
       this.cursorCol = unit.col;
       this.cursorRow = unit.row;
 
@@ -1308,26 +1720,114 @@ export class BattleEngine {
     if (!unit || unit.hp <= 0 || !Array.isArray(unit.statuses)) return;
 
     if (this.hasStatus(unit, 'poison')) {
-      const dmg = Math.max(1, Math.round(unit.maxHp * 0.08));
+      const dmg = Math.max(1, Math.round(unit.maxHp * (unit.isBoss ? 0.03 : 0.08)));
       this._applyDamage(null, unit, dmg, {
         label: `중독 -${dmg}`,
         color: '#a569bd',
         bypassShield: true,
         isDot: true,
       });
-      this._log(`${unit.name}은(는) 중독 피해 ${dmg}을(를) 입었다.`);
+      this._log(`${unit.name}은(는) 중독으로 ${dmg} 피해를 입었다.`);
     }
 
     if (unit.hp > 0 && this.hasStatus(unit, 'burn')) {
-      const dmg = Math.max(1, Math.round(unit.maxHp * 0.10));
+      const dmg = Math.max(1, Math.round(unit.maxHp * (unit.isBoss ? 0.035 : 0.10)));
       this._applyDamage(null, unit, dmg, {
         label: `화상 -${dmg}`,
         color: '#e67e22',
         bypassShield: true,
         isDot: true,
       });
-      this._log(`${unit.name}은(는) 화상 피해 ${dmg}을(를) 입었다.`);
+      this._log(`${unit.name}은(는) 화상으로 ${dmg} 피해를 입었다.`);
     }
+
+    if (unit.hp > 0) this._processTurnStartTerrain(unit);
+    if (unit.hp > 0) applyGearRegen(this, unit);
+    applyRegenStatus(this, unit);
+  }
+
+  /** 차례 시작 시 발밑 지형과 고유 특성을 처리한다. */
+  _processTurnStartTerrain(unit) {
+    const cell = getTerrainAt(this.grid, unit.col, unit.row);
+    if (isHazardTerrain(cell)) {
+      this._applyHazard(unit, cell);
+    } else if (cell?.type === 'sigil') {
+      if (unit.team === 'hero') {
+        const before = unit.cp || 0;
+        unit.cp = Math.min(unit.maxCp || 200, before + 15);
+        if (unit.cp > before) this._addFloatingText(unit.col, unit.row, `문양 CP +${unit.cp - before}`, '#ff9fc0');
+      } else if (unit.hp < unit.maxHp && !isCrystalUnit(unit)) {
+        const amt = Math.max(1, Math.round(unit.maxHp * (unit.isBoss ? 0.012 : 0.04)));
+        unit.hp = Math.min(unit.maxHp, unit.hp + amt);
+        unit.displayHp = unit.hp;
+        this._addFloatingText(unit.col, unit.row, `문양 +${amt}`, '#58d68d');
+      }
+    }
+
+    if (unit.hp > 0 && unit.trait?.id === 'saint_grace') {
+      for (const ally of this.getHeroes(true)) {
+        if (manhattan(ally.col, ally.row, unit.col, unit.row) > 1 || ally.hp >= ally.maxHp) continue;
+        const amt = Math.max(1, Math.round(ally.maxHp * 0.05));
+        ally.hp = Math.min(ally.maxHp, ally.hp + amt);
+        ally.displayHp = ally.hp;
+        this._addFloatingText(ally.col, ally.row, `가호 +${amt}`, '#9df0b8');
+      }
+    }
+  }
+
+  _applyHazard(unit, cell, { pushed = false } = {}) {
+    const dmg = unit.gear?.safeStep ? 0 : getHazardDamage(cell, unit);
+    if (dmg <= 0 || unit.hp <= 0) return 0;
+    const def = getTerrainDef(cell);
+    const dealt = this._applyDamage(null, unit, dmg, {
+      label: `${def.short} -${dmg}`,
+      color: def.color,
+      bypassShield: true,
+      isDot: true,
+    });
+    this._emitVfx(cell.type === 'ember' ? 'fire' : 'roots', unit.col, unit.row);
+    if (pushed && cell.type === 'ember') this._applyStatus(unit, 'burn', 2);
+    this._log(`${unit.name}이(가) ${def.name}에서 ${dealt} 피해를 입었다.`);
+    return dealt;
+  }
+
+  _tickTerrainDurations() {
+    const map = this.grid?.terrain;
+    if (!(map instanceof Map)) return;
+    for (const [key, cell] of map) {
+      if (cell.turns == null) continue;
+      cell.turns -= 1;
+      if (cell.turns <= 0) map.delete(key);
+    }
+  }
+
+  /** 화염 기술이 수풀에 닿으면 수풀이 사라지고 잠시 불타는 땅이 된다. */
+  _igniteTiles(tiles, element) {
+    if (element !== 'fire') return;
+    for (const t of tiles || []) {
+      const cell = getTerrainAt(this.grid, t.col, t.row);
+      if (cell?.type !== 'thicket') continue;
+      this.grid.terrain.set(tileKey(t.col, t.row), { col: t.col, row: t.row, type: 'ember', turns: 9 });
+      this._addFloatingText(t.col, t.row, '수풀 발화!', '#ff8a4c', false, { yOffset: 10 });
+      this._log('수풀에 불이 옮겨붙었다!');
+    }
+  }
+
+  _applyTurnBonus(unit) {
+    const bonus = this.getTurnBonusFor(this.turnsTaken);
+    if (!bonus || isCrystalUnit(unit)) return;
+    unit.turnBonus = bonus.id;
+    this._addFloatingText(unit.col, unit.row, `기세 · ${bonus.name}!`, bonus.color, false, { yOffset: -18 });
+    this._log(`${unit.name}이(가) 기세를 잡았다: ${bonus.desc}`);
+    if (bonus.id === 'cp') {
+      unit.cp = Math.min(unit.maxCp || 200, (unit.cp || 0) + 30);
+    } else if (bonus.id === 'heal') {
+      const ratio = unit.team === 'enemy' && unit.isBoss ? 0.02 : 0.12;
+      const amt = Math.max(1, Math.round(unit.maxHp * ratio));
+      unit.hp = Math.min(unit.maxHp, unit.hp + amt);
+      unit.displayHp = unit.hp;
+    }
+    if (unit.team === 'hero') this._playSfx('buff');
   }
 
   _tickTurnStartStatuses(unit) {
@@ -1367,11 +1867,33 @@ export class BattleEngine {
     unit.statuses = kept;
   }
 
+  /** 국면이 깊어진 보스는 공격과 영창을, 마지막 국면에서는 큰 기술과 공격을 이어서 한다. */
+  _wantsChain(enemy, actionType) {
+    const phases = enemy.script?.phases;
+    const rotation = phases?.[enemy.phaseIndex || 0]?.rotation;
+    if (!rotation || enemy.chain) return false;
+    const depth = (enemy.phaseIndex || 0) + (this.difficulty.relentless ? 1 : 0);
+    if (depth < 1) return false;
+    const next = rotation[(enemy.scriptStep || 0) % rotation.length];
+    if (actionType === 'attack' || actionType === 'skill') return next.startsWith('cast:');
+    return actionType === 'charge_release' && depth >= phases.length - 1 && next === 'strike';
+  }
+
+  _chainTurn(unit) {
+    const top = Math.max(100, ...this.getAliveUnits().filter((u) => u !== unit).map((u) => safeNum(u.actionGauge, 0)));
+    unit.actionGauge = top + 1;
+    this._addFloatingText(unit.col, unit.row, '연속 행동!', '#ff9b6b', true, { yOffset: -22 });
+  }
+
   _finishUnitTurn(unit, { withAnimationDelay = false, animDuration = 0.35, actionWeight = 100 } = {}) {
     if (unit) {
       if (unit.hp > 0) {
         unit.actionGauge = Math.max(-60, safeNum(unit.actionGauge, 0) + (100 - safeNum(actionWeight, 100)));
+        if (unit.isBoss && unit.casting) this._grantReaction(unit);
+        else if (unit.chain) this._chainTurn(unit);
       }
+      unit.turnBonus = null;
+      this._moveOrigin = null;
       this._tickTurnEndBuffs(unit);
     }
     this.pendingAction = null;
@@ -1450,6 +1972,7 @@ export class BattleEngine {
 
     const prevCol = unit.col;
     const prevRow = unit.row;
+    const prevDir = unit.dir;
     const path = findPath(this.grid, unit, col, row, this.units);
     const moved = col !== prevCol || row !== prevRow;
     const animate = Boolean(opts.animate) && !this.options.instant && moved;
@@ -1466,6 +1989,8 @@ export class BattleEngine {
     }
 
     unit.hasMoved = true;
+    unit.movedTiles = moved ? Math.max(1, path.length || manhattan(prevCol, prevRow, col, row)) : 0;
+    this._moveOrigin = moved ? { unitId: unit.id, col: prevCol, row: prevRow, dir: prevDir } : null;
     this.reachableTiles = [];
     this.cursorCol = col;
     this.cursorRow = row;
@@ -1496,9 +2021,295 @@ export class BattleEngine {
     return true;
   }
 
+  /** 행동하기 전이라면 이번 차례의 이동을 되돌릴 수 있다. */
+  canUndoMove() {
+    const unit = this.activeUnit;
+    return Boolean(
+      unit && unit.team === 'hero' && unit.hasMoved && !unit.hasActed &&
+      this.phase === 'PLAYER_COMMAND' &&
+      this._moveOrigin && this._moveOrigin.unitId === unit.id,
+    );
+  }
+
+  undoMove() {
+    if (!this.canUndoMove()) return false;
+    const unit = this.activeUnit;
+    const { col, row, dir } = this._moveOrigin;
+    unit.col = col;
+    unit.row = row;
+    unit.visualX = col;
+    unit.visualY = row;
+    unit.dir = dir;
+    unit.hasMoved = false;
+    unit.movedTiles = 0;
+    this._moveOrigin = null;
+    this.cursorCol = col;
+    this.cursorRow = row;
+    this.reachableTiles = getReachableTiles(this.grid, unit, this.units);
+    this._playSfx('cancel');
+    return true;
+  }
+
+  /** 살아 있는 적이 다음 차례에 공격할 수 있는 칸과, 그 칸을 노리는 적의 수. */
+  getThreatMap() {
+    const map = new Map();
+    for (const enemy of this.getEnemies(true)) {
+      if (enemy.casting) continue;
+      for (const t of getThreatTiles(this.grid, enemy, this.units)) {
+        const k = tileKey(t.col, t.row);
+        map.set(k, (map.get(k) || 0) + 1);
+      }
+    }
+    return map;
+  }
+
+  getThreatTilesFor(unit) {
+    if (!unit || unit.hp <= 0) return [];
+    return getThreatTiles(this.grid, unit, this.units);
+  }
+
+  getTerrainAt(col, row) {
+    return getTerrainAt(this.grid, col, row);
+  }
+
+  // ---------- 성흔 가속 (CP 60 → 다음 차례 즉시 획득) ----------
+
+  canUseDrive(unitOrId) {
+    const unit = typeof unitOrId === 'string' ? this.getUnitById(unitOrId) : unitOrId;
+    if (!unit || unit.team !== 'hero' || unit.hp <= 0 || unit === this.activeUnit) return false;
+    if (unit.driveUsed || (unit.cp || 0) < DRIVE_CP_COST || this.hasStatus(unit, 'stun')) return false;
+    if (!['PLAYER_COMMAND', 'ENEMY_TURN'].includes(this.phase)) return false;
+    return this.getTurnQueue(2)[1] !== unit;
+  }
+
+  useDrive(unitOrId) {
+    const unit = typeof unitOrId === 'string' ? this.getUnitById(unitOrId) : unitOrId;
+    if (!this.canUseDrive(unit)) return false;
+    unit.cp -= DRIVE_CP_COST;
+    unit.driveUsed = true;
+    const top = Math.max(100, ...this.getAliveUnits().filter((u) => u !== unit).map((u) => safeNum(u.actionGauge, 0)));
+    unit.actionGauge = top + 1;
+    this.tactics.drives += 1;
+    this._addFloatingText(unit.col, unit.row, '성흔 가속!', '#ffe066', true, { yOffset: -14 });
+    this._emitVfx('buff_gold', unit.col, unit.row);
+    this._playSfx('buff');
+    this._log(`${unit.name}이(가) CP ${DRIVE_CP_COST}을 태워 다음 차례를 끌어당겼다!`);
+    return true;
+  }
+
+  // ---------- 영창 · 저지 ----------
+
+  _refreshDangerTiles() {
+    const seen = new Map();
+    const gather = [];
+    const safe = [];
+    for (const u of this.units) {
+      if (u.hp <= 0 || !u.casting) continue;
+      if (u.casting.safe) safe.push(...u.casting.safe);
+      if (u.casting.shared) {
+        gather.push(...u.casting.tiles);
+        continue;
+      }
+      for (const t of u.casting.tiles) seen.set(tileKey(t.col, t.row), { col: t.col, row: t.row });
+    }
+    this.telegraphedTiles = [...seen.values()];
+    this.gatherTiles = gather; // 함께 나눠 받아야 하는 칸
+    this.safeTiles = safe;
+  }
+
+  /** 예고를 본 영웅 모두가 한 번은 움직일 수 있도록 보스의 다음 차례를 늦춘다. */
+  _grantReaction(caster) {
+    const ticks = this.getHeroes(true).map((h) => Math.max(0, 100 - safeNum(h.actionGauge, 0)) / Math.max(1, this.getEffectiveSpd(h)));
+    if (ticks.length === 0) return;
+    const want = 99 - this.getEffectiveSpd(caster) * Math.ceil(Math.max(...ticks));
+    caster.actionGauge = Math.max(-260, Math.min(safeNum(caster.actionGauge, 0), want));
+  }
+
+  _beginCast(unit, { kind, skillId, tiles, poise, safe = null, shared = false }) {
+    unit.casting = {
+      safe,
+      shared,
+      kind,
+      skillId,
+      skillName: SKILLS[skillId]?.name || '대기술',
+      tiles: tiles.map((t) => ({ col: t.col, row: t.row })),
+      poise,
+      maxPoise: poise,
+    };
+    this._refreshDangerTiles();
+  }
+
+  /** 한 번의 타격이 영창을 얼마나 흔드는지. 배후·지연·밀치기·약점·필살기가 크게 흔든다. */
+  _calcPoiseDamage(skill, { flank = 'FRONT', elemMult = 1, isCrit = false, attacker = null } = {}) {
+    let amt = skill ? 18 : 15;
+    if (skill?.category === 'scraft') amt = 80;
+    if (flank === 'BACK') amt += 16;
+    else if (flank === 'SIDE') amt += 8;
+    if ((skill?.delayAction || 0) > 0) {
+      const d = skill.delayAction < 1 ? skill.delayAction * 100 : skill.delayAction;
+      amt += Math.round(d * 0.8);
+    }
+    if ((skill?.knockback || 0) > 0) amt += 14;
+    amt += skill?.poiseBonus || 0;
+    if (elemMult > 1.1) amt += 14;
+    if (isCrit) amt += 8;
+    return Math.round(amt * (1 + (attacker?.gear?.poise || 0)) * (attacker?.trait?.id === 'breaker' ? 1.5 : 1));
+  }
+
+  _damagePoise(target, amount, attacker) {
+    if (!target?.casting || target.hp <= 0 || amount <= 0) return false;
+    target.casting.poise = Math.max(0, target.casting.poise - amount);
+    if (target.casting.poise <= 0) {
+      this._breakCast(target, attacker);
+      return true;
+    }
+    return false;
+  }
+
+  _breakCast(unit, attacker) {
+    if (!unit?.casting) return;
+    const { kind, skillName } = unit.casting;
+    unit.casting = null;
+    unit.staggered = true;
+    unit.actionGauge = Math.max(-60, safeNum(unit.actionGauge, 0) - 45);
+    if (unit.charge) unit.chargeCd = Math.max(1, safeInt(unit.charge.cooldown, 3));
+    if (kind === 'nova') this.lastValenAction = 'detonate_nova';
+    this._refreshDangerTiles();
+    this.tactics.breaks += 1;
+    if (attacker?.team === 'hero' && attacker.hp > 0) {
+      attacker.cp = Math.min(attacker.maxCp || 200, (attacker.cp || 0) + 20);
+    }
+    this._addFloatingText(unit.col, unit.row, '영창 저지!', '#7df9ff', true, { yOffset: -24 });
+    this._emitVfx('break_shatter', unit.col, unit.row);
+    this._playImpactSfx('break');
+    this.banner = {
+      text: '영창 저지!',
+      subtext: `${unit.name}의 【${skillName}】 중단 · 무방비 (받는 피해 +25%)`,
+      color: '#7df9ff',
+      timer: 1.5,
+    };
+    this._log(`${unit.name}의 【${skillName}】 영창을 저지했다!`);
+  }
+
+  _triggerEnrage(unit) {
+    const en = unit?.enrage;
+    if (!en || unit.enraged) return;
+    unit.enraged = true;
+    if (en.buff) this._applyStatus(unit, en.buff.id, en.buff.duration || 3, { value: en.buff.value, justApplied: true });
+    if (en.terrain) this._spreadTerrain(en.terrain, en.terrainCount, en.turns);
+    this.banner = { text: en.text, subtext: en.subtext || '', color: '#ff7a5c', timer: 1.9 };
+    this._log(en.text);
+    this._playImpactSfx('scraft');
+  }
+
+  // ---------------------------------------------------------------------------
+  // 보스 국면
+  // ---------------------------------------------------------------------------
+
+  _nextPhase(unit) {
+    return unit?.script?.phases?.[(unit.phaseIndex || 0) + 1] || null;
+  }
+
+  /** 필살기 장면이 흐르는 중이면 걷힌 뒤에, 아니면 곧바로 실행한다. */
+  _afterScene(fn) {
+    if (this.ultimate && !this.options.instant) this._scheduleAt(Math.max(0, this.ultimate.length - this.ultimate.t) + 0.05, fn);
+    else fn();
+  }
+
+  /** 보스가 다음 국면으로 넘어간다. 영창은 끊기고 해로운 상태가 풀리며, 곧 반격에 나선다. */
+  _shiftPhase(unit) {
+    const next = this._nextPhase(unit);
+    if (!next) return;
+    unit.phaseIndex = (unit.phaseIndex || 0) + 1;
+    unit.scriptStep = 0;
+    unit.phaseGuard = true;
+    if (next.unique === 'valen') {
+      this._triggerValenPhase2(unit);
+      return;
+    }
+    if (unit.casting) {
+      unit.casting = null;
+      this._refreshDangerTiles();
+    }
+    unit.chargeCd = 0;
+    this._cleanseNegativeStatuses(unit);
+    unit.actionGauge = Math.max(safeNum(unit.actionGauge, 0), 40);
+    for (const [stat, mult] of Object.entries(next.mult || {})) unit[stat] = Math.round(unit[stat] * mult);
+    if (next.buff) this._applyStatus(unit, next.buff.id, next.buff.duration || 3, { value: next.buff.value, justApplied: true });
+    if (next.terrain) this._spreadTerrain(next.terrain.type, next.terrain.count, next.terrain.turns);
+    this._log(next.text);
+    this._atImpact(() => this._afterScene(() => this._showPhaseCard(unit, next)));
+  }
+
+  _showPhaseCard(unit, phase) {
+    const duration = 1.9;
+    this.phaseCard = {
+      unit,
+      name: phase.name,
+      text: phase.text,
+      subtext: phase.subtext,
+      index: unit.phaseIndex + 1,
+      total: unit.script.phases.length,
+      timer: duration,
+      duration,
+    };
+    this.audio?.setTempo?.(1 + unit.phaseIndex * 0.06);
+    if (this.phase === 'ANIMATING') this.animTimer = Math.max(this.animTimer, duration + 0.1);
+    unit.flashTimer = 0.3;
+    this._playSfx('ult_boom');
+    this._emitVfx('scraft_abyss', unit.col, unit.row);
+    this.particles?.triggerShake?.(8, 0.7);
+  }
+
+  /** 영웅들의 발치에 위험한 지형을 퍼뜨린다. */
+  _spreadTerrain(type, count = 3, turns = 8) {
+    const occupied = new Set(this.getAliveUnits().map((u) => tileKey(u.col, u.row)));
+    const cand = [];
+    for (const h of this.getHeroes(true)) {
+      for (const [dx, dy] of [[1, 0], [0, 1], [0, -1], [-1, 0]]) {
+        const col = h.col + dx;
+        const row = h.row + dy;
+        const k = tileKey(col, row);
+        if (!isInBounds(col, row) || this.grid.obstacles.has(k) || occupied.has(k) || this.grid.terrain.has(k)) continue;
+        if (!cand.some((c) => c.col === col && c.row === row)) cand.push({ col, row });
+      }
+    }
+    for (const c of cand.slice(0, safeInt(count, 3))) {
+      this.grid.terrain.set(tileKey(c.col, c.row), { ...c, type, turns: safeInt(turns, 8) });
+      this._emitVfx(type === 'ember' ? 'fire' : 'roots', c.col, c.row);
+    }
+  }
+
+  /** 보스가 부르는 부하. 보스 곁의 빈칸에 나타난다. */
+  _summonEnemies(caller, enemyId, count) {
+    const def = ENEMIES[enemyId];
+    const spawned = [];
+    for (let i = 0; def && i < count; i += 1) {
+      const row = caller.row + (i % 2 ? 2 : -2);
+      const pos = this._findNearestFreeTile(caller.col, Math.max(0, Math.min(BATTLE_ROWS - 1, row)));
+      if (!pos || this.getUnitAt(pos.col, pos.row)) break;
+      this.summonCount += 1;
+      const unit = this._createEnemyUnit(def, { id: `${enemyId}_s${this.summonCount}`, pos });
+      unit.summoned = true;
+      unit.xp = 0;
+      unit.gold = 0;
+      unit.drops = [];
+      unit.flashTimer = 0.4;
+      this.units.push(unit);
+      spawned.push(unit);
+    }
+    return spawned;
+  }
+
   getTargetTilesForAction(actionType, id = null) {
     const unit = this.activeUnit;
     if (!unit) return [];
+
+    if (actionType === 'defend') {
+      return [[1, 0], [0, 1], [-1, 0], [0, -1]]
+        .map(([dx, dy]) => ({ col: unit.col + dx, row: unit.row + dy }))
+        .filter((t) => isInBounds(t.col, t.row));
+    }
 
     if (actionType === 'attack') {
       return getAttackableTiles(unit, unit.col, unit.row, unit.minRng, unit.rng);
@@ -1532,7 +2343,7 @@ export class BattleEngine {
     if (maxRng === 0 && minRng === 0) {
       return [{ col: unit.col, row: unit.row }];
     }
-    return getAttackableTiles(unit, unit.col, unit.row, minRng, maxRng);
+    return getAttackableTiles(unit, unit.col, unit.row, skill.notSelf ? Math.max(1, minRng) : minRng, maxRng);
   }
 
   canUseSkill(unit, skillId) {
@@ -1540,14 +2351,14 @@ export class BattleEngine {
     const skill = SKILLS[skillId];
     if (!skill) return false;
     if (skill.category === 'scraft' && (unit.cp || 0) < 100) return false;
-    if ((unit.mp || 0) < (skill.mpCost || 0)) return false;
+    if ((unit.mp || 0) < getSkillMpCost(unit, skill)) return false;
     if ((unit.cp || 0) < (skill.cpCost || 0)) return false;
     return true;
   }
 
   canUseItem(itemId) {
     const item = ITEMS[itemId];
-    if (!item || item.type !== 'consumable') return false;
+    if (!item || item.type !== 'consumable' || item.fieldOnly) return false;
     return (this.gameState.inventory?.[itemId] || 0) > 0;
   }
 
@@ -1564,7 +2375,7 @@ export class BattleEngine {
       if (!this.canUseSkill(unit, resolvedId)) return false;
     } else if (actionType === 'item') {
       if (!this.canUseItem(resolvedId)) return false;
-    } else if (actionType !== 'attack') {
+    } else if (actionType !== 'attack' && actionType !== 'defend') {
       return false;
     }
 
@@ -1588,8 +2399,35 @@ export class BattleEngine {
     if (!tiles || tiles.length === 0) return null;
     const tileSet = new Set(tiles.map((t) => tileKey(t.col, t.row)));
 
+    if (actionType === 'defend') {
+      const { activeUnit } = this;
+      const dir = this._dirToNearestThreat(activeUnit);
+      return tiles.find((t) => dirToward(activeUnit.col, activeUnit.row, t.col, t.row) === dir) || tiles[0];
+    }
+
+    // 예상 피해가 가장 큰(마무리·저지 가능하면 최우선) 적에게 커서를 둔다
+    const bestEnemy = () => {
+      let best = null;
+      let bestScore = -Infinity;
+      for (const e of this.getEnemies(true)) {
+        if (!tileSet.has(tileKey(e.col, e.row))) continue;
+        let score = 0;
+        for (const r of this.estimateActionPreview(e.col, e.row, { actionType, id })) {
+          if (r.kind !== 'damage') continue;
+          score += Math.min(r.amount, r.unit.hp) * (r.hitChance ?? 1);
+          if (r.amount >= r.unit.hp) score += 60;
+          if (r.willBreak) score += 80;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          best = e;
+        }
+      }
+      return best;
+    };
+
     if (actionType === 'attack') {
-      return this.getEnemies(true).find((e) => tileSet.has(tileKey(e.col, e.row))) || tiles[0];
+      return bestEnemy() || tiles[0];
     }
 
     if (actionType === 'item') {
@@ -1607,7 +2445,7 @@ export class BattleEngine {
 
     const skill = SKILLS[id];
     if (skill?.targetType === 'enemy') {
-      return this.getEnemies(true).find((e) => tileSet.has(tileKey(e.col, e.row))) || tiles[0];
+      return bestEnemy() || tiles[0];
     }
     if (skill?.targetType === 'ally') {
       const injured = this.getHeroes(true)
@@ -1624,6 +2462,7 @@ export class BattleEngine {
     if (actionType === 'attack') {
       return isInBounds(targetCol, targetRow) ? [{ col: targetCol, row: targetRow }] : [];
     }
+    if (actionType === 'defend') return [];
     if (actionType === 'item') {
       const item = ITEMS[id];
       return getAoETiles(
@@ -1653,6 +2492,7 @@ export class BattleEngine {
     const tCol = safeInt(targetCol, unit.col);
     const tRow = safeInt(targetRow, unit.row);
     const results = [];
+    if (actionType === 'defend') return results;
 
     if (actionType === 'item') {
       const item = ITEMS[id];
@@ -1666,7 +2506,7 @@ export class BattleEngine {
           if (!target || target.team === unit.team || seen.has(target)) continue;
           seen.add(target);
           const elemMult = getElementMultiplier(eff.element || 'physical', target.weaknesses, target.resistances);
-          let dmg = Math.max(1, Math.round((eff.damage || 50) * elemMult));
+          let dmg = Math.max(1, Math.round((eff.damage || 50) * elemMult * (1 + (unit.gear?.itemPower || 0))));
           if (isValenUnit(target) && this.valenPhase2 && this.hasAliveCrystal()) {
             dmg = Math.max(1, Math.round(dmg * 0.5));
           }
@@ -1691,7 +2531,7 @@ export class BattleEngine {
           seen.add(ally);
           const healAmt = eff.revive && ally.hp <= 0
             ? Math.max(1, Math.round(ally.maxHp * (eff.healRatio || 0.5)))
-            : Math.max(0, safeInt(eff.healHp, 0));
+            : Math.max(0, Math.round(safeInt(eff.healHp, 0) * (1 + (unit.gear?.itemPower || 0))));
           results.push({
             unit: ally,
             col: ally.col,
@@ -1747,6 +2587,15 @@ export class BattleEngine {
           guaranteedHit: calc.isMagic || isSCraft || calc.flank.flank === 'BACK',
           hasCombo: calc.hasCombo,
           knockback: Boolean(skill?.knockback),
+          hitChance: calc.hitChance,
+          critChance: calc.critChance,
+          tags: calc.tags,
+          poise: calc.poise,
+          willBreak: calc.willBreak,
+          pincer: calc.pincer,
+          counter: calc.counter,
+          knockInto: calc.knockInto,
+          delay: calc.delay,
         });
       }
       return results;
@@ -1800,8 +2649,18 @@ export class BattleEngine {
   confirmTarget(col = this.cursorCol, row = this.cursorRow, opts = {}) {
     if (!this.pendingAction) return false;
     const { actionType, id } = this.pendingAction;
+    if (actionType === 'defend') {
+      const unit = this.activeUnit;
+      const dir = col === unit.col && row === unit.row ? unit.dir : dirToward(unit.col, unit.row, col, row);
+      return this.executeDefend({ ...opts, dir });
+    }
     if (actionType === 'attack') {
       return this.executeAttack(col, row, opts);
+    }
+    // 아무에게도 닿지 않는 시전은 막아 CP·MP·차례를 헛되이 쓰지 않게 한다
+    if (this.estimateActionPreview(col, row).length === 0) {
+      this._addFloatingText(col, row, '대상이 없습니다', '#ffd9a0');
+      return false;
     }
     if (actionType === 'item') {
       return this.executeItem(id, col, row, opts);
@@ -1841,12 +2700,14 @@ export class BattleEngine {
 
     const isRanged = (unit.rng ?? 1) >= 3 || unit.id === 'raven';
     const animate = opts.animate ?? (unit.team === 'hero' && !this.options.instant);
+    const hitCol = target.col;
+    const hitRow = target.row;
     let animDur = 0.35;
 
     if (animate) {
       this._beginVisualDeferral();
       this._resolveOffensiveStrike(unit, target, null);
-      if (unit.hp > 0) unit.cp = Math.min(unit.maxCp || 200, (unit.cp || 0) + 15);
+      gainCp(unit, 15);
       unit.hasActed = true;
       this._playImpactSfx(isRanged ? 'bow' : 'slash');
       this._emitVfx(isRanged ? 'arrow_heavy' : 'slash', target.col, target.row);
@@ -1862,22 +2723,20 @@ export class BattleEngine {
             duration: 0.18,
           });
         });
-        this._scheduleAt(0.28, () => batch.apply());
-        animDur = 0.50;
+        animDur = 0.50 + this._scheduleImpactBatch(0.28, batch);
       } else {
         this._playSfx('step');
-        this._startUnitLunge(unit, target.col, target.row, {
+        this._startUnitLunge(unit, hitCol, hitRow, {
           dashDur: 0.14,
           holdDur: 0.18,
           returnDur: 0.14,
           poseOnStrike: 'attack',
         });
-        this._scheduleAt(0.14, () => batch.apply());
-        animDur = 0.48;
+        animDur = 0.48 + this._scheduleImpactBatch(0.14, batch);
       }
     } else {
       this._resolveOffensiveStrike(unit, target, null);
-      if (unit.hp > 0) unit.cp = Math.min(unit.maxCp || 200, (unit.cp || 0) + 15);
+      gainCp(unit, 15);
       unit.hasActed = true;
       this._playSfx(isRanged ? 'bow' : 'slash');
       this._emitVfx(isRanged ? 'arrow_heavy' : 'slash', target.col, target.row);
@@ -1913,7 +2772,7 @@ export class BattleEngine {
     let overchargeMult = 1.0;
     let consumedCp = 0;
 
-    unit.mp = Math.max(0, (unit.mp || 0) - (skill.mpCost || 0));
+    unit.mp = Math.max(0, (unit.mp || 0) - getSkillMpCost(unit, skill));
     if (isSCraft) {
       consumedCp = Math.max(100, unit.cp || 100);
       unit.cp = 0;
@@ -1926,17 +2785,20 @@ export class BattleEngine {
     const isBow = String(skill.vfx || '').startsWith('arrow_');
     const isCaster = Boolean(skill.isMagic || skill.targetType === 'ally');
 
+    const staged = isSCraft && animate && Boolean(getUltimate(skillId));
     if (isSCraft) {
-      this.sCraftCutIn = {
-        unit,
-        skill,
-        overchargeMult,
-        consumedCp,
-        timer: 1.1,
-        duration: 1.1,
-      };
-      this._playSfx('scraft');
-      this._log(`${unit.name}의 S-크래프트 【${skill.name}】 발동!`);
+      if (!staged) {
+        this.sCraftCutIn = {
+          unit,
+          skill,
+          overchargeMult,
+          consumedCp,
+          timer: 1.1,
+          duration: 1.1,
+        };
+        this._playSfx('scraft');
+      }
+      this._log(`${unit.name}의 성흔 오의 【${skill.name}】 발동!`);
     } else if (!animate) {
       this._playSfx(skill.sfx || (skill.isMagic ? 'fire' : 'slash'));
     }
@@ -1945,7 +2807,7 @@ export class BattleEngine {
       this._beginVisualDeferral();
     }
 
-    if (isSCraft && consumedCp >= 115) {
+    if (isSCraft && !staged && consumedCp >= 115) {
       this._addFloatingText(
         unit.col,
         unit.row,
@@ -1972,11 +2834,24 @@ export class BattleEngine {
       }
     }
 
+    const ult = staged
+      ? this._beginUltimate(skill, {
+        unit,
+        targets: targets.filter((u) => (skill.targetType === 'enemy') === (u.team !== unit.team) && (u.hp > 0 || skill.revive)),
+        tiles: affectedTiles,
+        focusTile: skill.shape === 'all_enemies' || skill.targetType !== 'enemy' ? null : { col: tCol, row: tRow },
+        overcharge: overchargeMult - 1,
+      })
+      : null;
+
     if (skill.targetType === 'enemy') {
       targets = targets.filter((u) => u.team !== unit.team && u.hp > 0);
+      const allowPincer = targets.length === 1 && (skill.shape || 'single') === 'single';
+      if (skill.dash && targets[0] && manhattan(unit.col, unit.row, targets[0].col, targets[0].row) >= 1) dashToTarget(this, unit, targets[0]);
       for (const target of targets) {
-        this._resolveOffensiveStrike(unit, target, skill, { overchargeMult });
+        this._resolveOffensiveStrike(unit, target, skill, { overchargeMult, allowPincer });
       }
+      this._igniteTiles(affectedTiles, skill.element);
     } else {
       targets = targets.filter((u) => u.team === unit.team && (u.hp > 0 || skill.revive));
       for (const ally of targets) {
@@ -1984,8 +2859,9 @@ export class BattleEngine {
       }
     }
 
+    if (unit.hp > 0) applySkillAftermath(this, unit, skill);
     if (unit.team === 'hero' && skill.category === 'magic' && unit.hp > 0) {
-      unit.cp = Math.min(unit.maxCp || 200, (unit.cp || 0) + 8);
+      gainCp(unit, 8);
     }
 
     unit.hasActed = true;
@@ -1996,13 +2872,34 @@ export class BattleEngine {
         this._playImpactSfx(skill.sfx || (skill.isMagic ? 'fire' : 'slash'));
       }
       const batch = this._takeDeferredBatch(targets);
+      let extraDur = 0;
 
-      if (isSCraft) {
+      if (ult) {
+        const { lead } = ult;
+        const span = ult.length;
+        this._startUnitPose(unit, 'cast', lead + 0.4, { floatPx: 4 });
+        if (ult.hideCaster) {
+          // 어둠이나 하늘로 사라졌다가 장면이 끝날 때 돌아온다
+        } else if (skill.targetType === 'enemy' && !isCaster && ult.stance !== 'bow') {
+          const first = ult.hitAt[0] ?? ult.finalAt;
+          this._startUnitLunge(unit, tCol, tRow, {
+            startDelay: lead + first - 0.14,
+            dashDur: 0.12,
+            holdDur: Math.max(0.3, ult.finalAt - first + 0.25),
+            returnDur: 0.2,
+            poseOnStrike: 'attack',
+          });
+        } else {
+          this._startUnitPose(unit, ult.stance === 'bow' ? 'attack' : 'cast', span - 0.8, { startDelay: lead + 0.4, floatPx: ult.stance === 'bow' ? 0 : 7 });
+        }
+        animDur = this._scheduleUltimate(ult, batch);
+      } else if (isSCraft) {
         this._startUnitPose(unit, 'cast', 0.56, { floatPx: 4 });
         this.particles?.spawnBattleVfx?.('cast_circle', unit.col, unit.row, { element: skill.element || 'fire' });
         if (skill.targetType === 'enemy' && !isCaster && !isBow) {
-          this._startUnitLunge(unit, tCol, tRow, { startDelay: 0.54, dashDur: 0.14, holdDur: 0.24, returnDur: 0.16, poseOnStrike: 'attack' });
-          this._scheduleAt(0.68, () => batch.apply());
+          const multi = Math.max(1, safeInt(skill.hits, 1)) - 1;
+          this._startUnitLunge(unit, tCol, tRow, { startDelay: 0.54, dashDur: 0.14, holdDur: 0.24 + multi * 0.1, returnDur: 0.16, poseOnStrike: 'attack' });
+          extraDur = this._scheduleImpactBatch(0.68, batch);
         } else if (isBow) {
           this._startUnitPose(unit, 'attack', 0.42, { startDelay: 0.52, backStep: 0.1 });
           this._scheduleAt(0.58, () => {
@@ -2011,12 +2908,12 @@ export class BattleEngine {
               this.particles?.spawnBattleVfx?.('arrow_fly', tile.col, tile.row, { fromCol: unit.col, fromRow: unit.row, duration: 0.18 });
             }
           });
-          this._scheduleAt(0.74, () => batch.apply());
+          extraDur = this._scheduleImpactBatch(0.74, batch);
         } else {
           this._startUnitPose(unit, 'cast', 0.42, { startDelay: 0.54, floatPx: 6 });
-          this._scheduleAt(0.66, () => batch.apply());
+          extraDur = this._scheduleImpactBatch(0.66, batch);
         }
-        animDur = 1.15;
+        animDur = 1.15 + extraDur;
       } else if (isBow) {
         this._startUnitPose(unit, 'attack', 0.42, { backStep: 0.08 });
         this._scheduleAt(0.10, () => {
@@ -2026,18 +2923,15 @@ export class BattleEngine {
             this.particles?.spawnBattleVfx?.('arrow_fly', tile.col, tile.row, { fromCol: unit.col, fromRow: unit.row, duration: 0.18 });
           }
         });
-        this._scheduleAt(0.28, () => batch.apply());
-        animDur = 0.50;
+        animDur = 0.50 + this._scheduleImpactBatch(0.28, batch);
       } else if (isCaster) {
         this._startUnitPose(unit, 'cast', 0.46, { floatPx: 3.5 });
         this.particles?.spawnBattleVfx?.('cast_circle', unit.col, unit.row, { element: skill.element || 'holy' });
-        this._scheduleAt(0.22, () => batch.apply());
-        animDur = 0.52;
+        animDur = 0.52 + this._scheduleImpactBatch(0.22, batch);
       } else {
         this._playSfx('step');
         this._startUnitLunge(unit, tCol, tRow, { dashDur: 0.15, holdDur: 0.20, returnDur: 0.14, poseOnStrike: 'attack' });
-        this._scheduleAt(0.15, () => batch.apply());
-        animDur = 0.52;
+        animDur = 0.52 + this._scheduleImpactBatch(0.15, batch);
       }
     }
 
@@ -2083,12 +2977,13 @@ export class BattleEngine {
         appliedAny = true;
         touchedUnits.push(target);
         const elemMult = getElementMultiplier(eff.element || 'physical', target.weaknesses, target.resistances);
-        const dmg = Math.max(1, Math.round((eff.damage || 50) * elemMult));
+        const dmg = Math.max(1, Math.round((eff.damage || 50) * elemMult * (1 + (unit.gear?.itemPower || 0))));
         this._applyDamage(unit, target, dmg, { elemMult });
         if (target.hp > 0 && eff.statusEffect && this.rng.chance(eff.statusEffect.chance ?? 1)) {
           this._applyStatus(target, eff.statusEffect.id, eff.statusEffect.duration || 2);
         }
         this._emitVfx(eff.element || 'fire', tile.col, tile.row);
+        this._igniteTiles([tile], eff.element);
       } else {
         const ally = this.units.find(
           (u) => u.team === unit.team && u.col === tile.col && u.row === tile.row && (u.hp > 0 || eff.revive),
@@ -2108,7 +3003,7 @@ export class BattleEngine {
           this._addFloatingText(ally.col, ally.row, '정화!', '#85c1e9');
         }
         if ((eff.healHp || 0) > 0 && ally.hp > 0) {
-          const healAmt = Math.max(1, safeInt(eff.healHp, 0));
+          const healAmt = Math.max(1, Math.round(safeInt(eff.healHp, 0) * (1 + (unit.gear?.itemPower || 0))));
           ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
           this._addFloatingText(ally.col, ally.row, `+${healAmt}`, '#58d68d');
         }
@@ -2116,6 +3011,15 @@ export class BattleEngine {
           const mpAmt = Math.max(1, safeInt(eff.healMp, 0));
           ally.mp = Math.min(ally.maxMp, ally.mp + mpAmt);
           this._addFloatingText(ally.col, ally.row, `+${mpAmt} MP`, '#5dade2');
+        }
+        if ((eff.grantCp || 0) > 0 && ally.hp > 0) {
+          const got = gainCp(ally, eff.grantCp);
+          this._addFloatingText(ally.col, ally.row, `투지 +${got}`, '#ffe066', false, { yOffset: -12 });
+        }
+        for (const buff of eff.buffs || []) {
+          if (ally.hp <= 0) break;
+          this._applyStatus(ally, buff.id, buff.duration || 3, { value: buff.value, justApplied: ally === unit });
+          this._addFloatingText(ally.col, ally.row, STATUS_LABELS[buff.id] || buff.id, '#5dade2', false, { yOffset: -20 });
         }
         this._queueDeferredImpact('support', unit, ally, false);
         this._emitVfx('heal', tile.col, tile.row);
@@ -2157,11 +3061,12 @@ export class BattleEngine {
 
     unit.defending = true;
     unit.hasActed = true;
-    unit.cp = Math.min(unit.maxCp || 200, (unit.cp || 0) + 15);
+    unit.dir = opts.dir || this._dirToNearestThreat(unit);
+    gainCp(unit, 15);
     this._playSfx('buff');
     this._emitVfx('shield_holy', unit.col, unit.row);
     this._addFloatingText(unit.col, unit.row, '방어 태세', '#5dade2');
-    this._log(`${unit.name}은(는) 방어 태세를 취했다. (피해 40% 경감 · CP +15)`);
+    this._log(`${unit.name}은(는) 방어 태세를 취했다. (피해 40% 경감 · 정면 근접 공격 반격 · CP +15)`);
 
     const animate = opts.animate ?? (unit.team === 'hero' && !this.options.instant);
     if (animate) {
@@ -2180,6 +3085,7 @@ export class BattleEngine {
     if (!unit || unit.team !== 'hero' || unit.hp <= 0 || unit.hasActed) return false;
     if (!['PLAYER_COMMAND', 'MOVE_SELECT', 'TARGET_SELECT'].includes(this.phase)) return false;
     unit.hasActed = true;
+    unit.dir = opts.dir || this._dirToNearestThreat(unit);
     this._log(`${unit.name}은(는) 대기했다.`);
     const animate = opts.animate ?? false;
     this._finishUnitTurn(unit, { withAnimationDelay: animate, animDuration: 0.15, actionWeight: 65 });
@@ -2190,11 +3096,34 @@ export class BattleEngine {
     return this.waitTurn(opts);
   }
 
+  /** 가장 가까운 적 쪽 방향. 차례를 마칠 때 등을 보이지 않게 한다. */
+  _dirToNearestThreat(unit) {
+    const foes = this.units.filter((u) => u.hp > 0 && u.team !== unit.team);
+    if (foes.length === 0) return unit.dir;
+    let best = foes[0];
+    let bestDist = Infinity;
+    for (const f of foes) {
+      const d = manhattan(unit.col, unit.row, f.col, f.row);
+      if (d < bestDist) {
+        bestDist = d;
+        best = f;
+      }
+    }
+    return dirToward(unit.col, unit.row, best.col, best.row);
+  }
+
+  canFlee() {
+    return !this.isBossBattle && this.group.canFlee !== false && this.options.canFlee !== false;
+  }
+
+  /** 전투 이탈. 보상은 없고 적은 필드에 그대로 남는다. */
   flee() {
-    if (this.isBossBattle || this.group.canFlee === false) return false;
-    this._syncPartyToGameState({ reviveDead: false });
+    if (!this.canFlee() || this.phase !== 'PLAYER_COMMAND' || this.activeUnit?.team !== 'hero') return false;
+    this._syncPartyToGameState({ reviveDead: true });
+    this.fled = true;
     this.phase = 'VICTORY';
-    this.onBattleEnd?.({ result: 'fled' });
+    this.activeUnit = null;
+    this.onBattleEnd?.({ result: 'fled', stolen: this.stolenItems });
     return true;
   }
 
@@ -2226,10 +3155,10 @@ export class BattleEngine {
     let dmg;
     if (isMagic) {
       let mag = Math.max(1, safeNum(attacker.mag, 10));
-      if (this.hasStatus(attacker, 'mag_up')) mag = Math.round(mag * 1.25);
+      mag = Math.round(mag * this._getBuffMult(attacker, 'mag_up'));
 
       let defMag = Math.max(0, safeNum(target.defMag, target.def ?? 10));
-      if (this.hasStatus(target, 'def_up')) defMag = Math.round(defMag * 1.25);
+      defMag = Math.round(defMag * this._getBuffMult(target, 'def_up'));
       if (target.defending) defMag = Math.round(defMag * 1.35);
       defMag = Math.round(defMag * (1 - armorPierce));
 
@@ -2242,10 +3171,10 @@ export class BattleEngine {
       });
     } else {
       let atk = Math.max(1, safeNum(attacker.atk, 10));
-      if (this.hasStatus(attacker, 'atk_up')) atk = Math.round(atk * 1.25);
+      atk = Math.round(atk * this._getBuffMult(attacker, 'atk_up'));
 
       let def = Math.max(0, safeNum(target.def, 8));
-      if (this.hasStatus(target, 'def_up')) def = Math.round(def * 1.25);
+      def = Math.round(def * this._getBuffMult(target, 'def_up') * getArmorMult(target));
       if (target.defending) def = Math.round(def * 1.35);
       def = Math.round(def * (1 - armorPierce));
 
@@ -2261,8 +3190,55 @@ export class BattleEngine {
     return dmg;
   }
 
+  /** 지형·특성·기세·무방비 보정. 예측과 실제 판정이 반드시 같은 값을 쓰도록 한 곳에 모은다. */
+  _getStrikeModifiers(attacker, target, element, isMagic, { flankId = 'FRONT', hasCombo = false } = {}) {
+    const terrain = getTerrainStrikeModifiers(this.grid, attacker, target, { element });
+    const gear = getGearStrikeMods(attacker, target, { element, isMagic, flankId, hasCombo });
+    const trait = getTraitMods(attacker, target, { isMagic, flankId, units: this.units });
+    let mult = terrain.mult * gear.mult * trait.mult;
+    const tags = [...terrain.tags, ...gear.tags, ...trait.tags];
+    const dist = manhattan(attacker.col, attacker.row, target.col, target.row);
+    if (attacker.trait?.id === 'charge_instinct' && !isMagic && (attacker.movedTiles || 0) > 0) {
+      const pct = Math.min(4, attacker.movedTiles) * 4;
+      mult *= 1 + pct / 100;
+      tags.push(`돌격 +${pct}%`);
+    }
+    if (attacker.trait?.id === 'marksman' && !isMagic && dist >= 3) {
+      mult *= 1.12;
+      tags.push('저격 +12%');
+    }
+    if (target.staggered) {
+      mult *= 1.25;
+      tags.push('무방비 +25%');
+    }
+    if (attacker.turnBonus === 'power') {
+      mult *= 1.25;
+      tags.push('맹공 +25%');
+    }
+    return { mult, evaBonus: terrain.evaBonus, tags };
+  }
+
+  _getPincerDamage(partner, target, lead = null) {
+    const atk = Math.max(safeNum(partner.atk, 10), Math.round(safeNum(partner.mag, 10) * 0.8));
+    const bond = Math.max(partner.gear?.pincer || 0, lead?.gear?.pincer || 0);
+    return Math.max(1, Math.round((atk * 1.65 - safeNum(target.def, 8) * 0.85) * 0.42 * (1 + bond)));
+  }
+
+  _canCounter(defender, attacker, skill, flankId, { gear = false } = {}) {
+    return Boolean(
+      (defender.defending || (gear && defender.gear?.counter)) && defender.hp > 0 && !skill?.isMagic && skill?.category !== 'scraft' &&
+      flankId === 'FRONT' && !this.hasStatus(defender, 'stun') &&
+      manhattan(attacker.col, attacker.row, defender.col, defender.row) === 1,
+    );
+  }
+
   _computeStrikePreview(attacker, target, skill = null, { overchargeMult = 1.0 } = {}) {
     const isMagic = Boolean(skill?.isMagic);
+    if (skill?.dash) {
+      // 등 뒤로 파고드는 기술은 옮겨 간 자리에서 친 것으로 예측한다
+      const landing = findDashTile(this.grid, attacker, target, this.units);
+      if (landing) attacker = { ...attacker, col: landing.col, row: landing.row };
+    }
     const totalPower = skill ? safeNum(skill.power, 1.0) : 1.0;
     const hasCombo = Boolean(
       skill &&
@@ -2271,12 +3247,12 @@ export class BattleEngine {
     );
     const comboMult = hasCombo ? safeNum(skill.comboMult, 1.30) : 1.0;
     const effectivePower = totalPower * overchargeMult * comboMult;
-    const element = skill?.element || attacker.element || 'physical';
+    const element = getSkillElement(skill, attacker, target);
     const elemMult = getElementMultiplier(element, target.weaknesses, target.resistances);
     const flank = isMagic
       ? { flank: 'FRONT', multiplier: 1.0, critBonus: 0 }
       : computeFlankBonus(attacker, target, target.dir);
-    const armorPierce = Math.max(0, Math.min(0.5, safeNum(skill?.armorPierce, 0)));
+    const armorPierce = getGearPierce(attacker, safeNum(skill?.armorPierce, 0));
 
     let dmg = this._calcHitDamage(attacker, target, skill, {
       power: effectivePower,
@@ -2285,23 +3261,78 @@ export class BattleEngine {
       variance: 1.0,
       armorPierce,
     });
+    const mods = this._getStrikeModifiers(attacker, target, element, isMagic, { flankId: flank.flank, hasCombo });
+    dmg = Math.max(1, Math.round(dmg * mods.mult));
     if (target.defending) {
       dmg = Math.max(1, Math.round(dmg * 0.60));
     }
-    if (isValenUnit(target) && this.valenPhase2 && this.hasAliveCrystal()) {
+    const armored = isValenUnit(target) && this.valenPhase2 && this.hasAliveCrystal();
+    if (armored) {
       dmg = Math.max(1, Math.round(dmg * 0.5));
     }
-    return { amount: dmg, flank, elemMult, isMagic, hasCombo };
+
+    const isSCraft = skill?.category === 'scraft';
+    const sureHit = isMagic || isSCraft || flank.flank === 'BACK';
+    const hitChance = (sureHit ? 1 : 1 - Math.max(0, Math.min(0.45, safeNum(target.eva, 0) + mods.evaBonus)))
+      * (!isMagic && !isSCraft && isBlinded(attacker) ? 1 - BLIND_MISS : 1);
+    const critChance = attacker.turnBonus === 'crit' ? 1 : Math.min(0.95, safeNum(attacker.crit, 0.08) + flank.critBonus);
+
+    const singleTarget = !skill || (skill.shape || 'single') === 'single';
+    const partner = !isMagic && singleTarget ? findPincerPartner(attacker, target, this.units) : null;
+    const pincer = partner && !this.hasStatus(partner, 'stun')
+      ? { unit: partner, amount: Math.max(1, Math.round(this._getPincerDamage(partner, target, attacker) * (armored ? 0.5 : 1))) }
+      : null;
+
+    let poise = 0;
+    let willBreak = false;
+    if (target.casting) {
+      poise = this._calcPoiseDamage(skill, { flank: flank.flank, elemMult, attacker }) + (pincer ? 12 : 0);
+      willBreak = poise >= target.casting.poise;
+    }
+
+    let knockInto = null;
+    if ((skill?.knockback || 0) > 0) {
+      const canMove = target.mov > 0 && !target.isBoss;
+      const kb = canMove ? getKnockbackDestination(this.grid, attacker, target, this.units) : { blocked: true };
+      knockInto = kb.blocked ? 'crash' : (getTerrainAt(this.grid, kb.col, kb.row)?.type || 'move');
+    }
+
+    let delay = 0;
+    if ((skill?.delayAction || 0) > 0) {
+      delay += skill.delayAction < 1 ? Math.round(skill.delayAction * 100) : skill.delayAction;
+    }
+    if (attacker.trait?.id === 'elemental_echo' && elemMult > 1.1) delay += 12;
+    if (attacker.gear?.delayHit) delay += target.isBoss ? Math.ceil(attacker.gear.delayHit / 2) : attacker.gear.delayHit;
+    if (willBreak) delay += 45;
+
+    return {
+      amount: dmg,
+      flank,
+      elemMult,
+      isMagic,
+      hasCombo,
+      hitChance,
+      critChance,
+      tags: mods.tags,
+      pincer,
+      poise,
+      willBreak,
+      knockInto,
+      delay,
+      counter: this._canCounter(target, attacker, skill, flank.flank),
+    };
   }
 
   _computeSupportHeal(caster, ally, skill, overchargeMult = 1.0) {
     let mag = Math.max(1, safeNum(caster.mag, 10));
-    if (this.hasStatus(caster, 'mag_up')) mag = Math.round(mag * 1.25);
+    mag = Math.round(mag * this._getBuffMult(caster, 'mag_up'));
 
-    const ratioHeal = Math.round(ally.maxHp * skill.healRatio);
+    // 보스가 비율 회복으로 전투를 무한정 늘리지 못하게 한다
+    const bossScale = ally.team === 'enemy' && ally.isBoss ? 0.28 : 1;
+    const ratioHeal = Math.round(ally.maxHp * skill.healRatio * bossScale);
     const magicHeal = skill.isMagic && (skill.power || 0) > 0 ? Math.round(mag * skill.power * 1.25) : 0;
     const baseHeal = Math.max(1, Math.max(ratioHeal, Math.round(ratioHeal * 0.65 + magicHeal * 0.65)));
-    return Math.max(1, Math.round(baseHeal * overchargeMult));
+    return Math.max(1, Math.round(baseHeal * overchargeMult * (1 + (caster.gear?.heal || 0))));
   }
 
   _resolveOffensiveStrike(attacker, target, skill = null, strikeOpts = {}) {
@@ -2319,16 +3350,25 @@ export class BattleEngine {
     const comboMult = hasCombo ? safeNum(skill.comboMult, 1.30) : 1.0;
     const totalPower = (skill ? safeNum(skill.power, 1.0) : 1.0) * overchargeMult * comboMult;
     const perHitPower = totalPower / hits;
-    const element = skill?.element || attacker.element || 'physical';
+    const element = getSkillElement(skill, attacker, target);
     const elemMult = getElementMultiplier(element, target.weaknesses, target.resistances);
     const flank = isMagic
       ? { flank: 'FRONT', multiplier: 1.0, critBonus: 0 }
       : computeFlankBonus(attacker, target, target.dir);
-    const armorPierce = Math.max(0, Math.min(0.5, safeNum(skill?.armorPierce, 0)));
+    const armorPierce = getGearPierce(attacker, safeNum(skill?.armorPierce, 0));
+    const mods = this._getStrikeModifiers(attacker, target, element, isMagic, { flankId: flank.flank, hasCombo });
+    const hpBefore = target.hp;
+    const hitLog = [];
 
+    if (!isMagic && !isSCraft && isBlinded(attacker) && this.rng.chance(BLIND_MISS)) {
+      this._addFloatingText(target.col, target.row, '헛손질!', '#bdc3c7');
+      this._queueDeferredImpact('miss', attacker, target, false);
+      this._log(`${attacker.name}은(는) 앞이 보이지 않아 헛손질했다!`);
+      return;
+    }
     // Evasion check for physical non-SCraft, non-BACK strikes
     if (!isMagic && !isSCraft && flank.flank !== 'BACK') {
-      const evaChance = Math.max(0, Math.min(0.45, safeNum(target.eva, 0)));
+      const evaChance = Math.max(0, Math.min(0.45, safeNum(target.eva, 0) + mods.evaBonus));
       if (this.rng.chance(evaChance)) {
         this._addFloatingText(target.col, target.row, 'MISS!', '#bdc3c7');
         this._queueDeferredImpact('miss', attacker, target, false);
@@ -2347,7 +3387,7 @@ export class BattleEngine {
 
       const variance = this.rng.range(0.95, 1.05);
       const critChance = Math.min(0.95, safeNum(attacker.crit, 0.08) + flank.critBonus);
-      const isCrit = this.rng.chance(critChance);
+      const isCrit = this.rng.chance(critChance) || attacker.turnBonus === 'crit';
       if (isCrit) anyCrit = true;
 
       let dmg = this._calcHitDamage(attacker, target, skill, {
@@ -2358,20 +3398,27 @@ export class BattleEngine {
         armorPierce,
       });
 
+      dmg = Math.max(1, Math.round(dmg * mods.mult));
       if (isCrit) {
-        dmg = Math.max(1, Math.round(dmg * 1.5));
+        dmg = Math.max(1, Math.round(dmg * getGearCritMult(attacker)));
       }
       if (target.defending) {
         dmg = Math.max(1, Math.round(dmg * 0.60));
       }
 
-      totalDamage += this._applyDamage(attacker, target, dmg, {
+      const dealt = this._applyDamage(attacker, target, dmg, {
         isCrit,
         elemMult,
         flank: flank.flank,
         suppressFloatingText: hits > 1,
       });
+      hitLog.push(dealt);
+      totalDamage += dealt;
     }
+    if (hits > 1 && this._deferVisuals) {
+      this._deferredSplits.push({ target, hpBefore, hits: hitLog, col: hitCol, row: hitRow });
+    }
+    this._strikeTally?.push({ target, before: hpBefore, dealt: totalDamage, col: hitCol, row: hitRow });
 
     if (hits > 1 && totalDamage > 0) {
       const weakPrefix = elemMult > 1.1 ? 'WEAK! ' : '';
@@ -2382,10 +3429,18 @@ export class BattleEngine {
 
     if (!isMagic) {
       if (flank.flank === 'BACK') {
-        this._addFloatingText(hitCol, hitRow, 'BACK ×1.30!', '#6dffb3', false, { yOffset: -15 });
+        if (attacker.team === 'hero') this.tactics.backs += 1;
+        this._addFloatingText(hitCol, hitRow, '배후 ×1.30!', '#6dffb3', false, { yOffset: -15 });
       } else if (flank.flank === 'SIDE') {
-        this._addFloatingText(hitCol, hitRow, 'SIDE ×1.15!', '#70e4ff', false, { yOffset: -15 });
+        this._addFloatingText(hitCol, hitRow, '측면 ×1.15!', '#70e4ff', false, { yOffset: -15 });
       }
+    }
+    if (target.hp > 0 && target.casting) {
+      this._damagePoise(
+        target,
+        this._calcPoiseDamage(skill, { flank: flank.flank, elemMult, isCrit: anyCrit, attacker }),
+        attacker,
+      );
     }
     if (elemMult < 0.9) {
       this._addFloatingText(hitCol, hitRow, 'RESIST', '#95a5a6', false, { yOffset: 12 });
@@ -2402,30 +3457,44 @@ export class BattleEngine {
     const flankLabel = !isMagic && flank.flank !== 'FRONT' ? ` [${flank.flank}]` : '';
     this._log(`${attacker.name}의 ${actionName}${flankLabel}! ${target.name}에게 ${totalDamage} 피해!`);
 
+    if (target.hp > 0 && elemMult > 1.1 && attacker.trait?.id === 'elemental_echo') {
+      target.actionGauge = Math.max(Math.min(-50, safeNum(target.actionGauge, 0)), safeNum(target.actionGauge, 0) - 12);
+      this._addFloatingText(target.col, target.row, '잔향 지연 -12', '#c7b6ff', false, { yOffset: 22 });
+    }
+
     // Status effect, AT delay, and knockback on surviving target
     if (target.hp > 0 && skill) {
       if (skill.statusEffect && this.rng.chance(skill.statusEffect.chance ?? 1)) {
         this._applyStatus(target, skill.statusEffect.id, skill.statusEffect.duration || 2);
-        this._addFloatingText(target.col, target.row, skill.statusEffect.id.toUpperCase(), '#d7bde2');
+        this._addFloatingText(target.col, target.row, STATUS_LABELS[skill.statusEffect.id] || skill.statusEffect.id, '#d7bde2');
       }
       if ((skill.delayAction || 0) > 0) {
         const delayAmt = skill.delayAction < 1 ? Math.round(skill.delayAction * 100) : skill.delayAction;
-        target.actionGauge = Math.max(-50, safeNum(target.actionGauge, 0) - delayAmt);
-        this._addFloatingText(target.col, target.row, `DELAY -${delayAmt}`, '#f5b041', false, { yOffset: 14 });
+        target.actionGauge = Math.max(Math.min(-50, safeNum(target.actionGauge, 0)), safeNum(target.actionGauge, 0) - delayAmt);
+        this._addFloatingText(target.col, target.row, `지연 -${delayAmt}`, '#f5b041', false, { yOffset: 14 });
       }
       if ((skill.knockback || 0) > 0 && totalDamage > 0 && target.hp > 0) {
         const canMove = target.mov > 0 && !target.isBoss;
         const kb = canMove ? getKnockbackDestination(this.grid, attacker, target, this.units) : { blocked: true };
         if (canMove && !kb.blocked) {
+          if (this._deferVisuals) {
+            target.visualHold = { col: target.col, row: target.row };
+          } else {
+            target.visualX = kb.col;
+            target.visualY = kb.row;
+          }
           target.col = kb.col;
           target.row = kb.row;
-          target.visualX = kb.col;
-          target.visualY = kb.row;
           this._addFloatingText(kb.col, kb.row, '밀치기!', '#85c1e9', false, { yOffset: -8 });
           this._log(`${target.name}이(가) 뒤로 밀려났다!`);
+          const landing = getTerrainAt(this.grid, kb.col, kb.row);
+          if (isHazardTerrain(landing)) {
+            if (attacker.team === 'hero') this.tactics.hazards += 1;
+            this._applyHazard(target, landing, { pushed: true });
+          }
         } else {
-          const crashDmg = Math.max(1, Math.round(totalDamage * 0.25));
-          this._applyDamage(attacker, target, crashDmg, {
+          const crashDmg = target.trait?.id === 'squishy' ? 0 : Math.max(1, Math.round(totalDamage * 0.25));
+          if (crashDmg > 0) this._applyDamage(attacker, target, crashDmg, {
             label: `충돌! -${crashDmg}`,
             color: '#ff9f43',
           });
@@ -2433,6 +3502,68 @@ export class BattleEngine {
         }
       }
     }
+
+    if (skill?.steal && totalDamage > 0) trySteal(this, attacker, target, skill.steal);
+    applyGearOnHit(this, attacker, target, { dealt: totalDamage, skill, isMagic, hitCol, hitRow });
+    this._resolveFollowups(attacker, target, skill, flank.flank, { ...strikeOpts, dealt: totalDamage }, hitCol, hitRow);
+  }
+
+  /** 본 타격 뒤에 이어지는 협공(공격 측)과 반격(방어 측). */
+  _resolveFollowups(attacker, target, skill, flankId, strikeOpts, hitCol, hitRow) {
+    const pincerAllowed = !skill?.isMagic && (!skill || strikeOpts?.allowPincer);
+    if (pincerAllowed && target.hp > 0 && target.col === hitCol && target.row === hitRow) {
+      const partner = findPincerPartner(attacker, target, this.units);
+      if (partner && !this.hasStatus(partner, 'stun')) {
+        const dealt = this._applyDamage(partner, target, this._getPincerDamage(partner, target, attacker), {
+          suppressFloatingText: true,
+          isDot: true,
+        });
+        gainCp(partner, 8);
+        if (attacker.team === 'hero') this.tactics.pincers += 1;
+        this._pushFollowup({
+          unit: partner,
+          target,
+          col: hitCol,
+          row: hitRow,
+          text: `협공! -${dealt}`,
+          color: '#ffb3f0',
+          sfx: (partner.rng ?? 1) >= 3 ? 'bow' : 'slash',
+          vfx: 'slash',
+        });
+        this._log(`${partner.name}이(가) 협공! ${target.name}에게 ${dealt} 추가 피해!`);
+        if (target.hp > 0 && target.casting) this._damagePoise(target, 12, attacker);
+      }
+    }
+
+    const adjacent = manhattan(attacker.col, attacker.row, hitCol, hitRow) === 1;
+    applyGearThorns(this, attacker, target, { dealt: strikeOpts?.dealt || 0, isMagic: Boolean(skill?.isMagic), adjacent });
+    if (
+      attacker.hp > 0 && this._canCounter(target, attacker, skill, flankId, { gear: true }) &&
+      (target.defending || this.rng.chance(target.gear.counter))
+    ) {
+      const raw = Math.max(1, Math.round((safeNum(target.atk, 10) * 1.65 - safeNum(attacker.def, 8) * 0.85) * 0.60));
+      const dealt = this._applyDamage(target, attacker, raw, { suppressFloatingText: true, isDot: true });
+      if (target.team === 'hero') this.tactics.counters += 1;
+      this._pushFollowup({
+        unit: target,
+        target: attacker,
+        col: attacker.col,
+        row: attacker.row,
+        text: `반격! -${dealt}`,
+        color: '#9fe3ff',
+        sfx: 'guard',
+        vfx: 'slash',
+      });
+      this._log(`${target.name}의 반격! ${attacker.name}에게 ${dealt} 피해!`);
+    }
+  }
+
+  _pushFollowup(fu) {
+    if (this._deferVisuals) {
+      this._deferredFollowups.push(fu);
+      return;
+    }
+    this._addFloatingText(fu.col, fu.row, fu.text, fu.color, false, { yOffset: -8 });
   }
 
   _resolveSupportSkill(caster, ally, skill, supportOpts = {}) {
@@ -2473,14 +3604,20 @@ export class BattleEngine {
     }
 
     if (skill.buffEffect && STATUS_IDS.includes(skill.buffEffect.id)) {
-      const extra = { justApplied: ally === caster };
+      const extra = { justApplied: ally === caster, value: skill.buffEffect.value };
       if (skill.buffEffect.id === 'shield') {
         extra.shieldHp = Math.max(1, Math.round(ally.maxHp * (skill.buffEffect.value || 0.35)));
       }
       this._applyStatus(ally, skill.buffEffect.id, skill.buffEffect.duration || 3, extra);
-      this._addFloatingText(ally.col, ally.row, skill.buffEffect.id.toUpperCase(), '#5dade2');
-      this._log(`${ally.name}에게 ${skill.buffEffect.id} 효과 부여!`);
+      const buffLabel = STATUS_LABELS[skill.buffEffect.id] || skill.buffEffect.id;
+      this._addFloatingText(ally.col, ally.row, buffLabel, '#5dade2');
+      this._log(`${ally.name}에게 ${buffLabel} 효과 부여!`);
     }
+    if (skill.extraBuff) {
+      this._applyStatus(ally, skill.extraBuff.id, skill.extraBuff.duration || 3, { justApplied: ally === caster, value: skill.extraBuff.value });
+      this._addFloatingText(ally.col, ally.row, STATUS_LABELS[skill.extraBuff.id] || '', '#8fd0ff', false, { yOffset: 12 });
+    }
+    if (skill.advance && ally !== caster) advanceAlly(this, ally, skill.advance);
     this._queueDeferredImpact('support', caster, ally, false);
   }
 
@@ -2513,6 +3650,23 @@ export class BattleEngine {
       dmg = Math.max(1, Math.round(dmg * 0.5));
     }
 
+    // 국면의 문턱: 한 번의 행동으로 두 국면을 건너뛸 수 없다
+    const gate = attacker && dmg > 0 ? this._nextPhase(target) : null;
+    if (gate || (attacker && target.phaseGuard)) {
+      const floor = gate ? Math.ceil(target.maxHp * gate.at) : 1;
+      if (target.phaseGuard) dmg = Math.max(1, Math.round(dmg * 0.35));
+      if (target.hp > floor) dmg = Math.min(dmg, target.hp - floor);
+      if (gate && target.phaseGuard && target.hp - dmg <= floor) dmg = Math.max(0, target.hp - floor - 1);
+    }
+
+    // 마지막 버티기: 전투마다 한 번, 쓰러질 공격을 HP 1로 견딘다
+    if (target.gear?.lastStand && !target.lastStandUsed && target.hp > 1 && dmg >= target.hp) {
+      target.lastStandUsed = true;
+      dmg = target.hp - 1;
+      this._addFloatingText(target.col, target.row, '버텨 냈다!', '#ffe27a', true, { yOffset: -26 });
+      this._log(`${target.name}이(가) 성흔의 힘으로 버텨 냈다!`);
+    }
+
     target.hp = Math.max(0, target.hp - dmg);
     if (!this._deferVisuals) {
       target.displayHp = target.hp;
@@ -2533,17 +3687,21 @@ export class BattleEngine {
       this._addFloatingText(target.col, target.row, text, color, Boolean(opts.isCrit));
     }
 
-    // Check Boss Valen Phase 2 transition at hp <= maxHp * 0.45
-    if (isValenUnit(target) && !this.valenPhase2 && target.hp <= target.maxHp * 0.45) {
-      this._triggerValenPhase2(target);
-      return dmg;
+    const reached = this._nextPhase(target);
+    if (reached && (target.hp > 0 || reached.unique) && target.hp <= Math.ceil(target.maxHp * reached.at)) {
+      this._shiftPhase(target);
+      if (reached.unique) return dmg;
+    }
+
+    if (target.hp > 0 && target.enrage && !target.enraged && target.hp <= target.maxHp * target.enrage.hpRatio) {
+      this._triggerEnrage(target);
     }
 
     if (target.hp <= 0) {
       this._handleUnitDeath(target);
+      if (attacker?.gear?.killCp && target.team !== attacker.team) gainCp(attacker, attacker.gear.killCp);
     } else if (!opts.isDot && dmg > 0) {
-      const maxCp = target.maxCp || (target.team === 'hero' ? 200 : 100);
-      target.cp = Math.min(maxCp, (target.cp || 0) + 12);
+      gainCp(target, 12);
     }
 
     return dmg;
@@ -2554,7 +3712,8 @@ export class BattleEngine {
     const p2 = ENEMIES.boss_valen?.phase2 || {};
 
     // Ensure Valen survives Phase 1 hit before applying 20% Phase 2 heal
-    const healAmt = Math.max(1, Math.round(valen.maxHp * 0.20));
+    const healAmt = Math.max(1, Math.round(valen.maxHp * safeNum(p2.healRatio, 0.20)));
+    valen.casting = null;
     valen.hp = Math.min(valen.maxHp, Math.max(1, valen.hp) + healAmt);
     valen.alive = true;
 
@@ -2649,27 +3808,34 @@ export class BattleEngine {
         flashTimer: 0.3,
         shakeTimer: 0,
       };
+      crystalUnit.summoning = true; // 각성 순간까지 화면에 나타나지 않는다
       this.units.push(crystalUnit);
       spawned.push(crystalUnit);
-      this._emitVfx('dark_mist', pos.col, pos.row);
     }
 
     valen.abyssalArmor = this.hasAliveCrystal();
     this._addFloatingText(valen.col, valen.row, `+${healAmt}`, '#58d68d');
-    this.banner = {
-      text: '발렌 제2형태 각성!',
-      subtext: '심연의 수정 소환 & 피해 50% 경감 갑주 발동!',
-      color: '#e74c3c',
-      timer: 2.2,
-    };
     this._log(`${valen.name}이(가) 제2형태로 각성하며 심연의 수정 2기를 소환했다!`);
-    this._playSfx('scraft');
-
-    this.onBossPhase2?.({
-      boss: valen,
-      crystals: spawned,
-      engine: this,
-    });
+    this._atImpact(() => this._afterScene(() => {
+      for (const c of spawned) {
+        c.summoning = false;
+        c.flashTimer = 0.3;
+        this._emitVfx('dark_mist', c.col, c.row);
+      }
+      this.banner = {
+        text: '발렌 제2형태 각성!',
+        subtext: '심연의 수정 소환 & 피해 50% 경감 갑주 발동!',
+        color: '#e74c3c',
+        timer: 2.2,
+      };
+      this._playSfx('scraft');
+      this.particles?.triggerShake?.(7, 0.5);
+      this.onBossPhase2?.({
+        boss: valen,
+        crystals: spawned,
+        engine: this,
+      });
+    }));
   }
 
   _handleUnitDeath(unit) {
@@ -2677,6 +3843,11 @@ export class BattleEngine {
     unit.alive = false;
     unit.statuses = [];
     unit.defending = false;
+    if (unit.casting) {
+      unit.casting = null;
+      this._refreshDangerTiles();
+    }
+    if (unit.team === 'hero') this.tactics.heroKos += 1;
 
     if (unit.team === 'enemy') {
       this.enemiesKilled.push(unit);
@@ -2735,7 +3906,12 @@ export class BattleEngine {
     }
 
     const animate = Boolean(withAnimationDelay) && !this.options.instant;
+    if ((enemy.chargeCd || 0) > 0 && !enemy.casting) enemy.chargeCd -= 1;
+    if ((enemy.healCd || 0) > 0) enemy.healCd -= 1;
+    enemy.actCount = (enemy.actCount || 0) + 1;
     const action = decideEnemyAction(this.grid, enemy, this.units, this.getBattleStateForAI(), this.rng);
+    if (action.scriptStep) enemy.scriptStep = (enemy.scriptStep || 0) + action.scriptStep;
+    enemy.chain = this._wantsChain(enemy, action.actionType || action.type);
 
     const origCol = enemy.col;
     const origRow = enemy.row;
@@ -2760,6 +3936,7 @@ export class BattleEngine {
         enemy.col = validMove.col;
         enemy.row = validMove.row;
         enemy.hasMoved = true;
+        enemy.movedTiles = moved ? Math.max(1, movePath.length) : 0;
 
         if (animate && moved) {
           const waypoints = movePath.length > 0
@@ -2780,11 +3957,16 @@ export class BattleEngine {
 
     if (actionType === 'telegraph_nova' || actionType === 'telegraph_abyssal_nova') {
       const tiles = (action.tiles || []).filter((t) => isInBounds(t.col, t.row));
-      this.telegraphedTiles = tiles.map((t) => ({ col: t.col, row: t.row }));
+      this._beginCast(enemy, {
+        kind: 'nova',
+        skillId: 'sk_abyssal_nova',
+        tiles,
+        poise: Math.max(1, safeInt(enemy.novaPoise, 0) || 118),
+      });
       this.lastValenAction = 'telegraph_nova';
       this.banner = {
         text: '심연의 파동 예고!',
-        subtext: '붉은 위험 타일에서 벗어나라!',
+        subtext: '위험 칸에서 벗어나거나, 집중 공격으로 영창을 저지하라!',
         color: '#e74c3c',
         timer: 1.6,
       };
@@ -2806,6 +3988,7 @@ export class BattleEngine {
       strikeDur = 0.55;
     } else if (actionType === 'detonate_nova' || actionType === 'detonate_abyssal_nova') {
       const tiles = (action.tiles && action.tiles.length > 0) ? action.tiles : this.telegraphedTiles;
+      enemy.casting = null;
       const novaSkill = SKILLS.sk_abyssal_nova || {
         id: 'sk_abyssal_nova',
         name: '심연의 파동',
@@ -2815,15 +3998,14 @@ export class BattleEngine {
         hits: 1,
       };
 
-      this.sCraftCutIn = {
-        unit: enemy,
-        skill: novaSkill,
-        timer: 0.95,
-        duration: 0.95,
-      };
-      this._playSfx('scraft');
-
-      if (animate) this._beginVisualDeferral();
+      let ult = null;
+      if (animate) {
+        this._beginVisualDeferral();
+        ult = this._beginUltimate(novaSkill, { unit: enemy, tiles, delay: actionDelay });
+      } else {
+        this.sCraftCutIn = { unit: enemy, skill: novaSkill, timer: 0.95, duration: 0.95 };
+        this._playSfx('scraft');
+      }
       const struck = [];
       for (const t of tiles) {
         this._emitVfx('scraft_abyss', t.col, t.row);
@@ -2836,14 +4018,118 @@ export class BattleEngine {
 
       if (animate) {
         const batch = this._takeDeferredBatch(struck);
-        this._startUnitPose(enemy, 'cast', 0.42, { startDelay: actionDelay, floatPx: 5 });
-        this._startUnitPose(enemy, 'attack', 0.36, { startDelay: actionDelay + 0.42, floatPx: 2 });
-        this._scheduleAt(actionDelay + 0.44, () => batch.apply());
+        this._startUnitPose(enemy, 'cast', ult.cutIn + ult.finalAt - 0.1, { startDelay: actionDelay, floatPx: 7 });
+        this._startUnitPose(enemy, 'attack', 0.6, { startDelay: ult.lead + ult.finalAt - 0.1, floatPx: 2 });
+        strikeDur = this._scheduleUltimate(ult, batch) - actionDelay;
+      } else {
+        strikeDur = 0.85;
       }
 
-      this.telegraphedTiles = [];
+      this._refreshDangerTiles();
       this.lastValenAction = 'detonate_nova';
-      strikeDur = 0.85;
+    } else if (actionType === 'charge_begin' && SKILLS[action.skillId]) {
+      const skill = SKILLS[action.skillId];
+      const tiles = (action.tiles || []).filter((t) => isInBounds(t.col, t.row));
+      this._beginCast(enemy, { kind: 'charge', skillId: skill.id, tiles, poise: Math.max(1, safeInt(skill.poise ?? enemy.charge?.poise, 50)), safe: action.safe, shared: action.shared });
+      enemy.chargeCd = enemy.script ? 0 : Math.max(1, safeInt(enemy.charge?.cooldown, 3));
+      if (skill.castHint) {
+        this.banner = { text: `${skill.name} 예고!`, subtext: `${skill.castHint} — 집중 공격으로 저지할 수도 있다`, color: action.shared ? '#6fd4ff' : '#ff6b6b', timer: 2.4 };
+      }
+      if (action.targetCol != null && (action.targetCol !== enemy.col || action.targetRow !== enemy.row)) {
+        enemy.dir = dirToward(enemy.col, enemy.row, action.targetCol, action.targetRow);
+      }
+      this._log(`${enemy.name}이(가) 【${skill.name}】 영창을 시작했다! 위험 칸을 피하거나 저지하라!`);
+      const showCast = () => {
+        this._playSfx('charge');
+        for (const t of enemy.casting?.tiles || []) this._emitVfx('danger_mark', t.col, t.row);
+      };
+      if (animate) {
+        this._startUnitPose(enemy, 'cast', 0.45, { startDelay: actionDelay, floatPx: 4 });
+        this._scheduleAt(actionDelay + 0.1, showCast);
+      } else {
+        showCast();
+      }
+      strikeDur = 0.55;
+    } else if (actionType === 'totem') {
+      const lord = this.units.find((u) => u.team === enemy.team && u.isBoss && u.hp > 0);
+      if (lord && lord.hp < lord.maxHp) {
+        const amt = Math.max(1, Math.round(lord.maxHp * safeNum(enemy.totem.healRatio, 0.04)));
+        lord.hp = Math.min(lord.maxHp, lord.hp + amt);
+        lord.displayHp = lord.hp;
+        this._addFloatingText(lord.col, lord.row, `+${amt}`, '#58d68d');
+        this._addFloatingText(enemy.col, enemy.row, enemy.totem.text, '#b6f27a', false, { yOffset: -14 });
+        this._emitVfx('heal', lord.col, lord.row);
+        this._playSfx('heal');
+        this._log(`${enemy.name}이(가) ${lord.name}에게 생명력을 나눠 주었다! (+${amt})`);
+      }
+      if (animate) this._startUnitPose(enemy, 'cast', 0.4);
+    } else if (actionType === 'escape') {
+      enemy.hp = 0;
+      enemy.alive = false;
+      enemy.escaped = true;
+      enemy.statuses = [];
+      this._emitVfx('dash_dust', enemy.col, enemy.row);
+      this._addFloatingText(enemy.col, enemy.row, '도망쳤다!', '#ffe27a', true, { yOffset: -18 });
+      this._playSfx('ult_bounce');
+      this._log(`${enemy.name}이(가) 달아났다!`);
+      strikeDur = 0.6;
+    } else if (actionType === 'summon') {
+      const spawned = this._summonEnemies(enemy, action.enemyId, action.count || 1);
+      if (animate) this._startUnitPose(enemy, 'cast', 0.6, { floatPx: 5 });
+      this._playSfx('ult_stone');
+      for (const s of spawned) this._emitVfx('dark_mist', s.col, s.row);
+      if (spawned.length > 0) {
+        this.banner = { text: `${spawned[0].name} 등장!`, subtext: ENEMIES[action.enemyId]?.totem ? '내버려 두면 보스가 회복한다' : '', color: '#c99cff', timer: 1.7 };
+        this._log(`${enemy.name}이(가) ${spawned[0].name}을(를) 불러냈다!`);
+      }
+      strikeDur = 0.8;
+    } else if (actionType === 'charge_release' && enemy.casting) {
+      const skill = SKILLS[enemy.casting.skillId];
+      const { tiles, shared } = enemy.casting;
+      enemy.casting = null;
+      this._refreshDangerTiles();
+      let ult = null;
+      if (animate) {
+        this._beginVisualDeferral();
+        ult = this._beginUltimate(skill, { unit: enemy, tiles, delay: actionDelay });
+      }
+      const struck = [];
+      for (const t of tiles) {
+        if (!skill.pattern) this._emitVfx(skill.vfx || 'hit', t.col, t.row);
+        const target = this.getUnitAt(t.col, t.row);
+        // 예고 칸은 피아를 가리지 않는다. 적을 밀어 넣으면 적이 맞는다. 전장 전체 기술만은 부하를 비켜 간다.
+        if (target && target !== enemy && !struck.includes(target) && (!skill.pattern || target.team === 'hero')) {
+          struck.push(target);
+          if (!shared) this._resolveOffensiveStrike(enemy, target, skill);
+        }
+      }
+      if (shared) {
+        // 함께 선 사람 수만큼 충격을 나눈다. 아무도 받지 않으면 모두에게 터진다
+        const bearers = struck.length > 0 ? struck : this.getHeroes(true);
+        const overchargeMult = struck.length > 0 ? 1 / struck.length : 0.62;
+        if (struck.length === 0) struck.push(...bearers);
+        for (const target of bearers) this._resolveOffensiveStrike(enemy, target, skill, { overchargeMult });
+      }
+      this._igniteTiles(tiles, skill.element);
+      if (struck.length === 0) {
+        this._addFloatingText(enemy.col, enemy.row, '빗나감!', '#bdc3c7', false, { yOffset: -14 });
+        this._log(`${enemy.name}의 【${skill.name}】이(가) 허공을 갈랐다!`);
+      }
+      if (!ult) this._playImpactSfx(skill.sfx || 'hit');
+      if (ult) {
+        const batch = this._takeDeferredBatch(struck);
+        this._startUnitPose(enemy, 'cast', ult.cutIn + ult.finalAt - 0.1, { startDelay: actionDelay, floatPx: 6 });
+        this._startUnitPose(enemy, 'attack', 0.5, { startDelay: ult.lead + ult.finalAt - 0.1, floatPx: 3 });
+        strikeDur = this._scheduleUltimate(ult, batch) - actionDelay;
+      } else if (animate) {
+        const batch = this._takeDeferredBatch(struck);
+        this._startUnitPose(enemy, 'attack', 0.5, { startDelay: actionDelay, floatPx: 5 });
+        const extra = this._scheduleImpactBatch(actionDelay + 0.24, batch);
+        this._scheduleAt(actionDelay + 0.24, () => this.particles?.triggerShake?.(6, 0.35));
+        strikeDur = 0.68 + extra;
+      } else {
+        strikeDur = 0.5;
+      }
     } else if (actionType === 'skill' && action.skillId && SKILLS[action.skillId]) {
       const skill = SKILLS[action.skillId];
       const tCol = action.targetCol ?? enemy.col;
@@ -2865,7 +4151,7 @@ export class BattleEngine {
         if (!u) continue;
         if (skill.targetType === 'enemy' && u.team !== enemy.team) {
           touched.push(u);
-          this._resolveOffensiveStrike(enemy, u, skill);
+          this._resolveOffensiveStrike(enemy, u, skill, { allowPincer: (skill.shape || 'single') === 'single' });
         } else if (skill.targetType === 'ally' && u.team === enemy.team) {
           touched.push(u);
           this._resolveSupportSkill(enemy, u, skill);
@@ -2884,8 +4170,7 @@ export class BattleEngine {
           this._scheduleAt(actionDelay + 0.04, () => {
             this.particles?.spawnBattleVfx?.('cast_circle', enemy.col, enemy.row, { element: skill.element || 'dark' });
           });
-          this._scheduleAt(actionDelay + 0.22, () => batch.apply());
-          strikeDur = 0.48;
+          strikeDur = 0.48 + this._scheduleImpactBatch(actionDelay + 0.22, batch);
         } else {
           this._startUnitLunge(enemy, tCol, tRow, {
             startDelay: actionDelay,
@@ -2895,12 +4180,13 @@ export class BattleEngine {
             holdDur: 0.18,
             returnDur: 0.14,
           });
-          this._scheduleAt(actionDelay + 0.14, () => batch.apply());
-          strikeDur = 0.48;
+          strikeDur = 0.48 + this._scheduleImpactBatch(actionDelay + 0.14, batch);
         }
       } else {
         strikeDur = 0.42;
       }
+      if (skill.targetType === 'enemy') this._igniteTiles(aoeTiles, skill.element);
+      if ((skill.healRatio || 0) > 0) enemy.healCd = 3;
       if (isValenUnit(enemy)) this.lastValenAction = 'skill';
     } else if (actionType === 'attack') {
       const target = (action.targetUnitId && this.getUnitById(action.targetUnitId)) ||
@@ -2931,8 +4217,7 @@ export class BattleEngine {
                 duration: 0.16,
               });
             });
-            this._scheduleAt(actionDelay + 0.24, () => batch.apply());
-            strikeDur = 0.46;
+            strikeDur = 0.46 + this._scheduleImpactBatch(actionDelay + 0.24, batch);
           } else {
             this._startUnitLunge(enemy, target.col, target.row, {
               startDelay: actionDelay,
@@ -2942,8 +4227,7 @@ export class BattleEngine {
               holdDur: 0.16,
               returnDur: 0.14,
             });
-            this._scheduleAt(actionDelay + 0.14, () => batch.apply());
-            strikeDur = 0.46;
+            strikeDur = 0.46 + this._scheduleImpactBatch(actionDelay + 0.14, batch);
           }
         } else {
           this._resolveOffensiveStrike(enemy, target, null);
@@ -3002,6 +4286,24 @@ export class BattleEngine {
     }
   }
 
+  /** 전술 평가: 협공·배후·저지·지형 활용을 점수로 바꿔 경험치와 골드를 최대 20% 더 준다. */
+  _evaluateTactics() {
+    const t = this.tactics;
+    const parTurns = this.isBossBattle ? 34 : 16;
+    let score = 40;
+    score += Math.min(24, t.backs * 5);
+    score += Math.min(20, t.pincers * 6);
+    score += Math.min(30, t.breaks * 12);
+    score += Math.min(14, t.counters * 5);
+    score += Math.min(16, t.hazards * 8);
+    score += Math.min(8, t.drives * 4);
+    score -= t.heroKos * 18;
+    score -= Math.max(0, Math.round(this.turnsTaken * 0.55) - parTurns);
+    const grade = score >= 80 ? 'S' : score >= 62 ? 'A' : score >= 45 ? 'B' : 'C';
+    const bonus = { S: 0.20, A: 0.12, B: 0.05, C: 0 }[grade];
+    return { grade, bonus, score: Math.round(score), ...t };
+  }
+
   _handleVictory() {
     this.phase = 'VICTORY';
     this.activeUnit = null;
@@ -3024,6 +4326,20 @@ export class BattleEngine {
       }
     }
 
+    const evaluation = this._evaluateTactics();
+    const heroes = this.getHeroes(false);
+    xpGained = Math.round(xpGained * (1 + evaluation.bonus) * (1 + getPartyBonus(heroes, 'xp')) * this.difficulty.reward);
+    goldGained = Math.round(goldGained * (1 + evaluation.bonus) * (1 + getPartyBonus(heroes, 'gold') + (heroes.some((h) => h.trait?.id === 'ambusher') ? 0.1 : 0)) * this.difficulty.reward);
+    const gearDrops = rollBattleLoot(this.rng, {
+      killed: this.enemiesKilled,
+      gameState: this.gameState,
+      luck: getPartyBonus(heroes, 'luck') + this.difficulty.luck + { S: 0.3, A: 0.15, B: 0, C: 0 }[evaluation.grade],
+      stolen: this.stolenItems,
+    });
+    for (const itemId of gearDrops) {
+      dropCounts.set(itemId, (dropCounts.get(itemId) || 0) + 1);
+      this.gameState.inventory[itemId] = (this.gameState.inventory[itemId] || 0) + 1;
+    }
     this.gameState.gold = safeInt(this.gameState.gold, 0) + goldGained;
 
     const levelUps = [];
@@ -3041,7 +4357,7 @@ export class BattleEngine {
         const newLv = oldLv + 1;
         hero.level = newLv;
 
-        const def = HERO_DEFS[hero.id];
+        const def = getHeroDef(hero.id);
         const growth = def?.growth || { hp: 18, mp: 6, atk: 3.2, def: 2.4, mag: 2.5, spd: 1.8 };
         const baseHp = def?.baseHp ?? 100;
         const baseMp = def?.baseMp ?? 30;
@@ -3105,6 +4421,7 @@ export class BattleEngine {
       itemId,
       name: ITEMS[itemId]?.name || itemId,
       qty,
+      rarity: ITEMS[itemId]?.rarity || null,
     }));
 
     this.victorySummary = {
@@ -3117,6 +4434,7 @@ export class BattleEngine {
       turnsTaken: this.turnsTaken,
       maxDamageDealt: this.maxDamageDealt,
       isBoss: this.isBossBattle,
+      evaluation,
     };
 
     this._playBgm('victory');

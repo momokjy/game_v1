@@ -1,12 +1,13 @@
 {
   "name": "crimson-stigma-estellia",
-  "version": "1.0.0",
-  "description": "《홍연의 성흔: 에스텔리아 연대기》 - 32-bit Retro Korean JRPG inspired by The Legend of Heroes IV & Astonishia Story R",
+  "version": "9.0.0",
+  "description": "《홍연의 성흔: 에스텔리아 연대기》 - 32비트풍 한국어 전술 스토리 RPG (Canvas, 무의존성)",
   "type": "module",
   "scripts": {
-    "art": "python tools/generate_fallback_art.py",
+    "art": "python tools/generate_pixel_assets.py",
     "build": "node tools/bundle.mjs",
-    "test": "node --test tests/data_integrity.test.mjs tests/combat_tactical.test.mjs tests/world_quests_save.test.mjs tests/render_smoke.test.mjs tests/campaign_e2e.test.mjs",
+    "art:extra": "node tools/pack_extra_art.mjs",
+    "test": "node --test",
     "verify-http": "node tools/verify_http.mjs",
     "start": "node server.mjs"
   },

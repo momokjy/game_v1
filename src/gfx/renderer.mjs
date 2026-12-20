@@ -1,3 +1,6 @@
+import { SPRITE_VARIANTS, fitMonsterArt, getVariantBase, getVariantImage } from './spriteVariants.mjs';
+import { BATTLE_SCENES, FIELD_GRADES, PROP_LIGHTS, drawFieldGrade, getSceneBackdrop, getWildProp, isWildProp } from './wildFx.mjs';
+import { drawUltimateBack, drawUltimateFront, getUltimateCamera, getUltimateSilhouette } from './ultimateFx.mjs';
 import {
   VIRTUAL_WIDTH,
   VIRTUAL_HEIGHT,
@@ -11,6 +14,8 @@ import {
   BATTLE_ORIGIN_X,
   BATTLE_ORIGIN_Y,
 } from '../core/constants.mjs';
+import { getBaseItemId } from '../data/equipment.mjs';
+import { getHeroDef } from '../data/roster.mjs';
 import { PALETTE } from './palette.mjs';
 import { createSurface, safeNum, safeInt } from './surface.mjs';
 import { getSpriteSheet, getEmoteSurface } from './spriteGenerator.mjs';
@@ -21,6 +26,46 @@ import {
   OVERHEAD_ONLY_IDS,
 } from './tileGenerator.mjs';
 import { ParticleSystem } from './particles.mjs';
+import {
+  drawBattleFloor,
+  drawTerrainBase,
+  drawTerrainFront,
+  drawThreatTiles,
+  getDefeatAlpha,
+  getTerrainLift,
+  getTintedSprite,
+} from './battlefieldFx.mjs';
+import { FOLLOWER_DRAW_SPACING_PX } from '../world/worldEngine.mjs';
+import {
+  EDGE,
+  drawCloudShadows,
+  drawContactShadow,
+  drawDarkness,
+  drawGlow,
+  drawGroundShadow,
+  drawGuideMarker,
+  drawMeadowDetail,
+  drawMoveMarker,
+  drawTalkBubble,
+  drawWallRims,
+  drawWallSigil,
+  drawWaterGlints,
+  getBrazier,
+  getBush,
+  getCarpet,
+  getEdgeOverlay,
+  getMoonHerb,
+  getMutedTile,
+  getPillar,
+  getRockRidge,
+  getShoreFoam,
+  getStoneLantern,
+  getVineBarrier,
+  getWallFace,
+  getWallTop,
+  getWallTorch,
+  hash2,
+} from './fieldFx.mjs';
 
 const HD_SCALE = 2;
 const snapHd = (v) => Math.round(safeNum(v, 0) * HD_SCALE) / HD_SCALE;
@@ -46,6 +91,11 @@ const STATUS_BADGE_COLORS = Object.freeze({
   def_up: '#68b6ff',
   mag_up: '#c27dff',
   shield: '#76f2b4',
+  regen: '#8cf09a',
+  taunt: '#ffb648',
+  blind: '#8a8298',
+  armor_break: '#c48a5a',
+  mark: '#ff4a86',
 });
 
 const PROP_BASE_DECOR = new Set([
@@ -61,6 +111,11 @@ const PROP_BASE_DECOR = new Set([
   'gate_open',
   'vine_barrier',
   'vine_bridge',
+  'ladder',
+  'crypt_stairs',
+  'cave_mouth',
+  'tower_gate',
+  'rune_door',
 ]);
 
 const SOLID_SHADOW_GROUNDS = new Set([
@@ -70,9 +125,6 @@ const SOLID_SHADOW_GROUNDS = new Set([
   'wall_ruins',
   'ruin_wall',
   'wall_sanctum',
-  'cliff',
-  'tree_base',
-  'hedge',
 ]);
 
 const SOLID_SHADOW_DECORS = new Set([
@@ -81,10 +133,23 @@ const SOLID_SHADOW_DECORS = new Set([
   'house_window',
   'cathedral_wall',
   'cathedral_glass',
-  'pillar',
-  'pillar_base',
   'gate_closed',
 ]);
+
+const WALL_THEME_BY_GROUND = Object.freeze({
+  wall_ruins: 'ruins',
+  ruin_wall: 'ruins',
+  wall_sanctum: 'sanctum',
+});
+
+const GRASSY_GROUNDS = new Set(['grass', 'grass_flower', 'tree_base', 'hedge', 'cliff']);
+
+const ANIMATED_GROUNDS = new Set(['water', 'abyss_chasm']);
+
+const PAVED_GROUNDS = new Set(['cobble', 'stone_floor', 'ruins_floor', 'cathedral_floor']);
+
+// 소품 하나 때문에 깔린 바닥이라 주변과 어울리지 않으면 바꿔 그려도 되는 바닥
+const BLENDABLE_PROP_GROUNDS = new Set(['cobble', 'stone_floor', 'wood_floor']);
 
 const SOLID_SHADOW_OVERHEADS = new Set([
   'roof_red',
@@ -134,6 +199,7 @@ const PORTRAIT_ALIASES = Object.freeze({
 const SPRITE_ALIASES = Object.freeze({
   valen: 'boss_valen',
   valen_p2: 'boss_valen_p2',
+  statue_fairy: 'statue_goddess',
 });
 
 function readGridCell(layer, tx, ty, cols) {
@@ -145,6 +211,11 @@ function readGridCell(layer, tx, ty, cols) {
     return layer[ty * cols + tx] ?? null;
   }
   return null;
+}
+
+/** 동료의 겉모습은 번호와 다를 수 있다 (몽글이 → slime_pudding). */
+function heroSprite(heroId, given) {
+  return getHeroDef(heroId)?.spriteId || given || heroId;
 }
 
 function normalizeBattleTheme(rawTheme) {
@@ -220,7 +291,12 @@ export class Renderer {
     this.assets = assets || globalThis.__GAME_ASSETS__ || {};
     this.particles = new ParticleSystem();
     this._imageCache = new Map();
+    this._preloadedSprites = new Set();
+    this._tilesPreloaded = false;
+    this._tilesReady = false;
+    this._staticGround = null;
     this._backdropCache = new Map();
+    this._hpLag = new WeakMap();
   }
 
   setViewportLayout({
@@ -295,6 +371,20 @@ export class Renderer {
     return globalThis.__GAME_ASSETS__ || this.assets || {};
   }
 
+  /** art_extra/ 에서 묶어 온 새 그림. 원본과 이름이 같으면 이쪽을 먼저 쓴다. 없으면 null. */
+  _getExtraArt(slot, ...ids) {
+    const group = globalThis.__GAME_ART__?.[slot];
+    if (!group) return null;
+    const id = ids.find((i) => i && group[i]);
+    return id ? this._loadCachedImage(`art:${slot}:${id}`, group[id]) : null;
+  }
+
+  /** 오의 컷인에 쓰는 큰 상반신 그림. 다 불러온 뒤에만 돌려준다. */
+  getCutInImage(...ids) {
+    const img = this._getExtraArt('cutins', ...ids);
+    return img?.complete && img.naturalWidth > 0 ? img : null;
+  }
+
   _loadCachedImage(cacheKey, dataUri) {
     if (!dataUri || typeof Image === 'undefined') {
       return null;
@@ -319,8 +409,75 @@ export class Renderer {
     return null;
   }
 
+  /** 이 캐릭터의 방향·걸음·전투 자세 원화를 한꺼번에 불러 둔다. 처음 돌아볼 때 임시 그림이 비치지 않게 한다. */
+  _preloadSprite(resolvedId, entry) {
+    if (!entry || typeof Image === 'undefined' || this._preloadedSprites.has(resolvedId)) return;
+    this._preloadedSprites.add(resolvedId);
+    for (const [dir, frames] of Object.entries(entry.frames || {})) {
+      frames.forEach((uri, i) => this._loadCachedImage(`sprite:${resolvedId}:${dir}:${i}`, uri));
+    }
+    for (const [pose, uri] of Object.entries(entry.battle || {})) {
+      this._loadCachedImage(`sprite:${resolvedId}:battle:${pose}`, uri);
+    }
+  }
+
+  /** 필요한 장면이 아직 풀리지 않았으면 같은 인물의 다른 원화라도 쓴다. */
+  _anyReadySprite(resolvedId, entry, preferBattle) {
+    const field = [];
+    for (const [dir, frames] of Object.entries(entry?.frames || {})) {
+      frames.forEach((uri, i) => field.push([`sprite:${resolvedId}:${dir}:${i}`, uri]));
+    }
+    const battle = Object.entries(entry?.battle || {}).map(([pose, uri]) => [`sprite:${resolvedId}:battle:${pose}`, uri]);
+    for (const [key, uri] of preferBattle ? [...battle, ...field] : [...field, ...battle]) {
+      const baked = this._resolveBakedImage(key, uri);
+      if (baked) return baked;
+    }
+    return null;
+  }
+
+  /** 곧 만날 인물과 전투 배경을 미리 풀어 둔다. 임시 그림이 잠깐 비치는 것을 막는다. */
+  preloadBattle(spriteIds = [], scenes = []) {
+    const store = this._getAssetStore();
+    for (const id of new Set(spriteIds.filter(Boolean))) {
+      const base = getVariantBase(id);
+      const resolvedId = SPRITE_ALIASES[base] || base;
+      this._preloadSprite(resolvedId, store?.sprites?.[resolvedId]);
+    }
+    for (const scene of new Set(scenes.filter(Boolean))) {
+      const theme = BATTLE_SCENES[scene]?.base || normalizeBattleTheme(scene);
+      for (const key of [scene, theme]) if (store?.battleBgs?.[key]) this._loadCachedImage(`battleBg:${key}`, store.battleBgs[key]);
+    }
+  }
+
+  /** 바닥·장식 타일은 첫 화면이 뜰 때 미리 풀어 둔다. */
+  _preloadTiles() {
+    if (this._tilesPreloaded || typeof Image === 'undefined') return;
+    const store = this._getAssetStore();
+    if (!store?.tiles) return;
+    this._tilesPreloaded = true;
+    for (const [name, uri] of Object.entries(store.tiles)) {
+      const m = /^(.*)_(\d)$/.exec(name);
+      if (m) this._loadCachedImage(`tile:${m[1]}:${m[2]}`, uri);
+    }
+    for (const [name, uri] of Object.entries(store.decors || {})) {
+      const m = /^(.*)_(\d)$/.exec(name);
+      this._loadCachedImage(m ? `decor:${m[1]}:${m[2]}` : `decor:${name}:0`, uri);
+    }
+    for (const [id, uri] of Object.entries(store.itemIcons || {})) this._loadCachedImage(`itemicon:${id}`, uri);
+    for (const [id, uri] of Object.entries(store.portraits || {})) this._loadCachedImage(`portrait:${id}`, uri);
+    for (const [slot, group] of Object.entries(globalThis.__GAME_ART__ || {})) for (const id of Object.keys(group)) this._getExtraArt(slot, id);
+  }
+
   getPortraitImage(portraitId) {
     if (!portraitId) return null;
+    const extra = this._getExtraArt('portraits', portraitId, PORTRAIT_ALIASES[portraitId]);
+    if (extra) return extra;
+    if (SPRITE_VARIANTS[portraitId]) {
+      const base = this.getPortraitImage(getVariantBase(portraitId));
+      // 초상이 없는 물건(미믹의 상자)은 서 있는 그림을 얼굴로 쓴다
+      if (!base) return this._resolveSpriteBattleDrawable(portraitId, 'idle').drawSrc;
+      return base?.complete && base.naturalWidth > 0 ? getVariantImage(base, portraitId) : base;
+    }
     const normalizedId = PORTRAIT_ALIASES[portraitId] || portraitId;
     const store = this._getAssetStore();
     const uri = store?.portraits?.[normalizedId];
@@ -330,11 +487,14 @@ export class Renderer {
   getItemIconImage(itemId) {
     if (!itemId) return null;
     const store = this._getAssetStore();
-    const uri = store?.itemIcons?.[itemId];
-    return this._loadCachedImage(`itemicon:${itemId}`, uri);
+    const baseId = getBaseItemId(itemId); // 접두사·강화가 붙어도 그림은 하나
+    const uri = store?.itemIcons?.[baseId];
+    return this._loadCachedImage(`itemicon:${baseId}`, uri);
   }
 
   getTitleBgImage() {
+    const extra = this._getExtraArt('title', 'title');
+    if (extra) return extra;
     const store = this._getAssetStore();
     const uri = store?.titleBg;
     return this._loadCachedImage('titleBg', uri);
@@ -381,7 +541,34 @@ export class Renderer {
     };
   }
 
+  /** 바탕이 되는 원화를 찾아 다시 칠하고 크기를 맞춘다. */
+  _asVariant(spriteId, base) {
+    const scale = SPRITE_VARIANTS[spriteId].scale || 1;
+    return { ...base, drawSrc: getVariantImage(base.drawSrc, spriteId), width: Math.round(base.width * scale), height: Math.round(base.height * scale) };
+  }
+
+  /** art_extra/monsters 의 새 그림. 왼쪽을 보고 선 그림 한 장이면 되고, 자세 그림은 있을 때만 쓴다. */
+  _getMonsterArt(spriteId, poseKey, flip = false) {
+    if (!globalThis.__GAME_ART__?.monsters?.[spriteId]) return null;
+    const ready = (img) => (img?.complete && img.naturalWidth > 0 ? img : null);
+    const stand = ready(this._getExtraArt('monsters', spriteId));
+    if (!stand) return null;
+    const pose = ready(this._getExtraArt('monsters', `${spriteId}_${poseKey}`)) || stand;
+    const look = this._asVariant(spriteId, this._resolveSpriteBattleDrawable(getVariantBase(spriteId), 'idle'));
+    const key = `${spriteId}:${poseKey}:${flip}`;
+    this._monsterArt ||= new Map();
+    const kept = this._monsterArt.get(key);
+    if (kept && kept.look === look.drawSrc && kept.pose === pose) return kept.art;
+    const fitted = fitMonsterArt(pose, stand, look, HD_SCALE, flip);
+    const art = fitted && { ...fitted, sheet: { ...look.sheet, battleFacing: 'left' } };
+    this._monsterArt.set(key, { look: look.drawSrc, pose, art });
+    return art;
+  }
+
   _resolveSpriteFieldDrawable(spriteId, dir, frameIdx) {
+    if (SPRITE_VARIANTS[spriteId]) {
+      return this._getMonsterArt(spriteId, 'idle', dir === 'right') || this._asVariant(spriteId, this._resolveSpriteFieldDrawable(getVariantBase(spriteId), dir, frameIdx));
+    }
     const sheet = getSpriteSheet(spriteId);
     const resolvedId = SPRITE_ALIASES[spriteId] || sheet.id;
     const frameArr = sheet.frames[dir] || sheet.frames.down;
@@ -392,8 +579,9 @@ export class Renderer {
     const assetScale = this._getAssetScale();
     const entry = store?.sprites?.[resolvedId];
     const dirArr = entry?.frames?.[dir] || entry?.frames?.down;
+    this._preloadSprite(resolvedId, entry);
     const uri = Array.isArray(dirArr) && dirArr.length > 0 ? dirArr[fIdx % dirArr.length] : null;
-    const baked = this._resolveBakedImage(`sprite:${resolvedId}:${dir}:${fIdx}`, uri);
+    const baked = this._resolveBakedImage(`sprite:${resolvedId}:${dir}:${fIdx}`, uri) || this._anyReadySprite(resolvedId, entry, false);
     if (baked) {
       return {
         sheet,
@@ -411,6 +599,9 @@ export class Renderer {
   }
 
   _resolveSpriteBattleDrawable(spriteId, poseKey) {
+    if (SPRITE_VARIANTS[spriteId]) {
+      return this._getMonsterArt(spriteId, poseKey) || this._asVariant(spriteId, this._resolveSpriteBattleDrawable(getVariantBase(spriteId), poseKey));
+    }
     const sheet = getSpriteSheet(spriteId);
     const resolvedId = SPRITE_ALIASES[spriteId] || sheet.id;
     const fallback = sheet.battle[poseKey] || sheet.battle.idle;
@@ -418,8 +609,9 @@ export class Renderer {
     const store = this._getAssetStore();
     const assetScale = this._getAssetScale();
     const entry = store?.sprites?.[resolvedId];
+    this._preloadSprite(resolvedId, entry);
     const uri = entry?.battle?.[poseKey] || entry?.battle?.idle;
-    const baked = this._resolveBakedImage(`sprite:${resolvedId}:battle:${poseKey}`, uri);
+    const baked = this._resolveBakedImage(`sprite:${resolvedId}:battle:${poseKey}`, uri) || this._anyReadySprite(resolvedId, entry, true);
     if (baked) {
       return {
         sheet,
@@ -437,6 +629,7 @@ export class Renderer {
   }
 
   beginFrame() {
+    this._preloadTiles();
     if (this.virtualCtx) {
       if ('imageSmoothingEnabled' in this.virtualCtx) {
         this.virtualCtx.imageSmoothingEnabled = false;
@@ -488,6 +681,11 @@ export class Renderer {
     const shake = this.particles.getShakeOffset();
     camX = Math.max(0, Math.min(worldW - vw, snapHd(camX))) + shake.x;
     camY = Math.max(0, Math.min(worldH - vh, snapHd(camY))) + shake.y;
+    // 화면보다 작은 방은 가운데에 놓는다(위쪽 안내 창을 피해 조금 아래로)
+    const gapX = vw - mapCols * TILE_SIZE;
+    const gapY = vh - mapRows * TILE_SIZE;
+    if (gapX > 0) camX = -gapX / 2 + shake.x;
+    if (gapY > 0) camY = -Math.min(gapY, gapY / 2 + 14) + shake.y;
     return { camX: snapHd(camX), camY: snapHd(camY) };
   }
 
@@ -561,118 +759,229 @@ export class Renderer {
     );
   }
 
-  _drawTileTransitions(ctx, cell, north, south, west, east, sx, sy) {
-    const g = cell.ground;
+  /** 화면에 그릴 때만 쓰는 바닥: 화분·통처럼 외톨이 소품 밑의 네모난 바닥을 주변 바닥으로 바꾼다. */
+  _resolveVisualGround(raw, rawAt, tx, ty) {
+    if (!raw.decor || PROP_BASE_DECOR.has(raw.decor) || !BLENDABLE_PROP_GROUNDS.has(raw.ground)) return raw.ground;
+    const votes = new Map();
+    for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) {
+      const n = rawAt(tx + dx, ty + dy);
+      if (n.ground === raw.ground) return raw.ground;
+      if (n.solid || BRIDGE_OR_WATER.has(n.ground)) continue;
+      votes.set(n.ground, (votes.get(n.ground) || 0) + 1);
+    }
+    let best = raw.ground;
+    let bestVotes = 0;
+    for (const [ground, count] of votes) {
+      if (count > bestVotes) {
+        best = ground;
+        bestVotes = count;
+      }
+    }
+    return best;
+  }
 
-    // 1. Water shorelines (LoH4 2.5D recessed stone canal masonry wall & riverbank lip)
+  _neighborMask(cellAt, tx, ty, pred) {
+    let mask = 0;
+    if (pred(cellAt(tx, ty - 1))) mask |= EDGE.N;
+    if (pred(cellAt(tx + 1, ty))) mask |= EDGE.E;
+    if (pred(cellAt(tx, ty + 1))) mask |= EDGE.S;
+    if (pred(cellAt(tx - 1, ty))) mask |= EDGE.W;
+    // 대각선은 양옆 변이 비어 있을 때만 의미가 있다
+    if (!(mask & (EDGE.N | EDGE.E)) && pred(cellAt(tx + 1, ty - 1))) mask |= EDGE.NE;
+    if (!(mask & (EDGE.S | EDGE.E)) && pred(cellAt(tx + 1, ty + 1))) mask |= EDGE.SE;
+    if (!(mask & (EDGE.S | EDGE.W)) && pred(cellAt(tx - 1, ty + 1))) mask |= EDGE.SW;
+    if (!(mask & (EDGE.N | EDGE.W)) && pred(cellAt(tx - 1, ty - 1))) mask |= EDGE.NW;
+    return mask;
+  }
+
+  /** 풀·흙 타일 그림. 유적의 풀은 재에 덮인 색으로 낮춘다. */
+  _getEdgeMaterial(id, variant, fieldTheme) {
+    let drawable = this._resolveGroundDrawable(id, 0, variant);
+    let key = `${id}${variant}${drawable?.naturalWidth ? 'b' : 's'}`;
+    if (fieldTheme === 'ruins' && id === 'grass') {
+      drawable = getMutedTile(drawable, key, 'rgba(62, 54, 74, 0.46)');
+      key += 'm';
+    }
+    return { drawable, key };
+  }
+
+  /** 첫 화면용 타일 이미지가 모두 풀렸는지. 덜 풀린 채로 바닥을 구워 두면 임시 그림이 남는다. */
+  _areTilesReady() {
+    if (this._tilesReady) return true;
+    if (!this._tilesPreloaded) return false;
+    for (const [key, img] of this._imageCache) {
+      if (img && key.startsWith('tile:') && img.complete !== true) return false;
+    }
+    this._tilesReady = true;
+    return true;
+  }
+
+  /**
+   * 움직이지 않는 바닥을 지도 한 장으로 구워 둔다. 매 프레임 수백 칸을 다시 그리지 않아도 된다.
+   * 장치가 길을 열면 열쇠가 바뀌어 다시 굽는다. 실제 캔버스가 없는 환경에서는 null.
+   */
+  _getStaticGround(map, cellAt, mapCols, mapRows, fieldTheme, stateKey) {
+    if (typeof HTMLCanvasElement === 'undefined' || !this._areTilesReady()) return null;
+    const key = `${map.id}|${stateKey}`;
+    if (this._staticGround?.key === key) return this._staticGround.surface;
+    const surface = createSurface(mapCols * TILE_SIZE * HD_SCALE, mapRows * TILE_SIZE * HD_SCALE);
+    const ctx = surface?.getContext?.('2d');
+    if (!(surface instanceof HTMLCanvasElement) || !ctx) return null;
+    ctx.scale(HD_SCALE, HD_SCALE);
+    for (let ty = 0; ty < mapRows; ty += 1) {
+      for (let tx = 0; tx < mapCols; tx += 1) {
+        if (ANIMATED_GROUNDS.has(cellAt(tx, ty).ground)) continue;
+        this._drawGroundCell(ctx, cellAt, tx, ty, tx * TILE_SIZE, ty * TILE_SIZE, 0, 0, fieldTheme);
+        this._drawCellContactShadow(ctx, cellAt, tx, ty, tx * TILE_SIZE, ty * TILE_SIZE);
+      }
+    }
+    this._staticGround = { key, surface };
+    return surface;
+  }
+
+  _drawCellContactShadow(ctx, cellAt, tx, ty, sx, sy) {
+    const cell = cellAt(tx, ty);
+    if (this._isShadowCaster(cell) || ANIMATED_GROUNDS.has(cell.ground) || cell.ground === 'void') return;
+    const north = this._isShadowCaster(cellAt(tx, ty - 1));
+    const west = this._isShadowCaster(cellAt(tx - 1, ty));
+    if (north || west) {
+      drawContactShadow(ctx, sx, sy, { north, west, northWest: this._isShadowCaster(cellAt(tx - 1, ty - 1)) });
+    }
+  }
+
+  /** 바닥 한 칸: 벽은 앞면·윗면으로, 카펫은 한 장으로, 재질 경계는 물결 모양으로 그린다. */
+  _drawGroundCell(ctx, cellAt, tx, ty, sx, sy, animFrame, time, fieldTheme) {
+    const cell = cellAt(tx, ty);
+    const g = cell.ground;
+    const variant = ((tx * 7 + ty * 13) & 3);
+    const canDraw = typeof ctx.drawImage === 'function';
+    if (!canDraw) return;
+
+    const wallTheme = WALL_THEME_BY_GROUND[g];
+    if (wallTheme) {
+      const isWall = (c) => WALL_THEME_BY_GROUND[c.ground] === wallTheme || c.ground === 'void';
+      const isFace = !isWall(cellAt(tx, ty + 1));
+      ctx.drawImage(isFace ? getWallFace(wallTheme, tx, ty) : getWallTop(wallTheme, tx, ty), sx, sy, TILE_SIZE, TILE_SIZE);
+      let open = 0;
+      if (!isWall(cellAt(tx, ty - 1))) open |= EDGE.N;
+      if (!isWall(cellAt(tx + 1, ty))) open |= EDGE.E;
+      if (!isWall(cellAt(tx - 1, ty))) open |= EDGE.W;
+      drawWallRims(ctx, wallTheme, sx, sy, { isFace, open });
+      return;
+    }
+
+    const isGrassy = (c) => GRASSY_GROUNDS.has(c.ground);
+    if (g === 'cliff') {
+      const mat = this._getEdgeMaterial('grass', variant, fieldTheme);
+      ctx.drawImage(mat.drawable, sx, sy, TILE_SIZE, TILE_SIZE);
+      const ridgeEnd = this._neighborMask(cellAt, tx, ty, (c) => c.ground !== 'cliff' && c.ground !== 'void');
+      ctx.drawImage(getRockRidge(ridgeEnd, tx, ty), sx, sy, TILE_SIZE, TILE_SIZE);
+      return;
+    }
+
+    if (g === 'carpet_red' || g === 'carpet_blue') {
+      const edge = this._neighborMask(cellAt, tx, ty, (c) => c.ground !== g);
+      ctx.drawImage(getCarpet(g, edge, tx, ty), sx, sy, TILE_SIZE, TILE_SIZE);
+      return;
+    }
+
+    if (g === 'grass') {
+      ctx.drawImage(this._getEdgeMaterial('grass', variant, fieldTheme).drawable, sx, sy, TILE_SIZE, TILE_SIZE);
+      return;
+    }
+
+    const base = this._resolveGroundDrawable(g, animFrame, variant);
+    if (base) ctx.drawImage(base, sx, sy, TILE_SIZE, TILE_SIZE);
+
     if (g === 'water') {
-      if (!BRIDGE_OR_WATER.has(north.ground)) {
-        const isStone = STONE_BANK_GROUNDS.has(north.ground);
-        if (isStone) {
-          // Deep 3D stone canal retaining wall (coping + masonry face + water cast shadow)
-          ctx.fillStyle = PALETTE.stone[0];
-          ctx.fillRect(sx, sy, TILE_SIZE, 1.5);
-          ctx.fillStyle = PALETTE.stone[2];
-          ctx.fillRect(sx, sy + 1.5, TILE_SIZE, 4.5);
-          ctx.fillStyle = PALETTE.stone[4];
-          ctx.fillRect(sx, sy + 6, TILE_SIZE, 1);
-          ctx.fillStyle = PALETTE.stone[3];
-          ctx.fillRect(sx + 8, sy + 1.5, 1, 4.5);
-          ctx.fillRect(sx + 22, sy + 1.5, 1, 4.5);
-          ctx.fillStyle = 'rgba(6, 16, 40, 0.46)';
-          ctx.fillRect(sx, sy + 7, TILE_SIZE, 3.5);
-        } else {
-          ctx.fillStyle = PALETTE.grass[2];
-          ctx.fillRect(sx, sy, TILE_SIZE, 1.5);
-          ctx.fillStyle = PALETTE.dirt[2];
-          ctx.fillRect(sx, sy + 1.5, TILE_SIZE, 3);
-          ctx.fillStyle = PALETTE.dirt[4];
-          ctx.fillRect(sx, sy + 4.5, TILE_SIZE, 1);
-          ctx.fillStyle = 'rgba(8, 18, 42, 0.38)';
-          ctx.fillRect(sx, sy + 5.5, TILE_SIZE, 3);
+      drawWaterGlints(ctx, tx, ty, sx, sy, time);
+      this._drawStoneBanks(ctx, cellAt, tx, ty, sx, sy);
+      const grassMask = this._neighborMask(cellAt, tx, ty, isGrassy);
+      const dirtMask = this._neighborMask(cellAt, tx, ty, (c) => c.ground === 'dirt_path' || c.ground === 'dirt');
+      const shoreMask = grassMask | dirtMask;
+      if (shoreMask) {
+        const foam = getShoreFoam(shoreMask, variant, Math.floor(time * 2.2 + tx * 0.5 + ty * 0.3) % 3);
+        if (foam) ctx.drawImage(foam, sx, sy, TILE_SIZE, TILE_SIZE);
+        for (const [mask, id] of [[dirtMask, 'dirt_path'], [grassMask, 'grass']]) {
+          if (!mask) continue;
+          const mat = this._getEdgeMaterial(id, variant, fieldTheme);
+          const overlay = getEdgeOverlay('shore', mat.drawable, mat.key, mask, variant);
+          if (overlay) ctx.drawImage(overlay, sx, sy, TILE_SIZE, TILE_SIZE);
         }
-      }
-      if (!BRIDGE_OR_WATER.has(south.ground)) {
-        const isStone = STONE_BANK_GROUNDS.has(south.ground);
-        ctx.fillStyle = isStone ? PALETTE.stone[2] : PALETTE.dirt[3];
-        ctx.fillRect(sx, sy + TILE_SIZE - 2, TILE_SIZE, 2);
-        ctx.fillStyle = PALETTE.water[1];
-        ctx.fillRect(sx + 2, sy + TILE_SIZE - 3, TILE_SIZE - 4, 1);
-      }
-      if (!BRIDGE_OR_WATER.has(west.ground)) {
-        const isStone = STONE_BANK_GROUNDS.has(west.ground);
-        ctx.fillStyle = isStone ? PALETTE.stone[2] : PALETTE.dirt[2];
-        ctx.fillRect(sx, sy, 2, TILE_SIZE);
-        ctx.fillStyle = 'rgba(8, 18, 42, 0.25)';
-        ctx.fillRect(sx + 2, sy, 2, TILE_SIZE);
-      }
-      if (!BRIDGE_OR_WATER.has(east.ground)) {
-        const isStone = STONE_BANK_GROUNDS.has(east.ground);
-        ctx.fillStyle = isStone ? PALETTE.stone[2] : PALETTE.dirt[2];
-        ctx.fillRect(sx + TILE_SIZE - 2, sy, 2, TILE_SIZE);
       }
       return;
     }
 
-    // 2. Organic meadow fringe along dirt paths (staggered grass tufts)
-    if (g === 'dirt_path' || g === 'dirt') {
-      const isGrass = (c) => c.ground === 'grass' || c.ground === 'grass_flower';
-      if (isGrass(north)) {
-        ctx.fillStyle = PALETTE.grass[2];
-        ctx.fillRect(sx + 1, sy, 8, 3);
-        ctx.fillRect(sx + 11, sy, 6, 2);
-        ctx.fillRect(sx + 19, sy, 11, 3);
-        ctx.fillStyle = PALETTE.grass[1];
-        ctx.fillRect(sx + 3, sy, 4, 2);
-        ctx.fillRect(sx + 22, sy, 5, 2);
-      }
-      if (isGrass(south)) {
-        ctx.fillStyle = PALETTE.grass[3];
-        ctx.fillRect(sx + 2, sy + TILE_SIZE - 3, 9, 3);
-        ctx.fillRect(sx + 14, sy + TILE_SIZE - 2, 5, 2);
-        ctx.fillRect(sx + 20, sy + TILE_SIZE - 3, 10, 3);
-        ctx.fillStyle = PALETTE.grass[2];
-        ctx.fillRect(sx + 4, sy + TILE_SIZE - 2, 5, 1);
-      }
-      if (isGrass(west)) {
-        ctx.fillStyle = PALETTE.grass[2];
-        ctx.fillRect(sx, sy + 2, 3, 9);
-        ctx.fillRect(sx, sy + 14, 2, 5);
-        ctx.fillRect(sx, sy + 21, 3, 9);
-      }
-      if (isGrass(east)) {
-        ctx.fillStyle = PALETTE.grass[3];
-        ctx.fillRect(sx + TILE_SIZE - 3, sy + 3, 3, 10);
-        ctx.fillRect(sx + TILE_SIZE - 2, sy + 16, 2, 4);
-        ctx.fillRect(sx + TILE_SIZE - 3, sy + 21, 3, 8);
-      }
-    }
-
-    // 3. Stone curb trim along cobble courtyard borders
+    const softStyle = g === 'dirt_path' || g === 'dirt' ? 'grass' : PAVED_GROUNDS.has(g) ? 'grassThin' : null;
+    if (!softStyle) return;
     if (g === 'cobble') {
-      const isSoft = (c) => c.ground === 'grass' || c.ground === 'grass_flower' || c.ground === 'dirt_path';
-      if (isSoft(north)) {
-        ctx.fillStyle = PALETTE.cobble[0];
-        ctx.fillRect(sx, sy, TILE_SIZE, 2);
-      }
-      if (isSoft(south)) {
-        ctx.fillStyle = PALETTE.cobble[3];
-        ctx.fillRect(sx, sy + TILE_SIZE - 2, TILE_SIZE, 2);
-      }
-      if (isSoft(west)) {
-        ctx.fillStyle = PALETTE.cobble[0];
-        ctx.fillRect(sx, sy, 2, TILE_SIZE);
-      }
-      if (isSoft(east)) {
-        ctx.fillStyle = PALETTE.cobble[3];
-        ctx.fillRect(sx + TILE_SIZE - 2, sy, 2, TILE_SIZE);
+      const dirtMask = this._neighborMask(cellAt, tx, ty, (c) => c.ground === 'dirt_path' || c.ground === 'dirt');
+      if (dirtMask) {
+        const mat = this._getEdgeMaterial('dirt_path', variant, fieldTheme);
+        const overlay = getEdgeOverlay('dirtThin', mat.drawable, mat.key, dirtMask, variant);
+        if (overlay) ctx.drawImage(overlay, sx, sy, TILE_SIZE, TILE_SIZE);
       }
     }
+    const grassMask = this._neighborMask(cellAt, tx, ty, isGrassy);
+    if (grassMask) {
+      const mat = this._getEdgeMaterial('grass', variant, fieldTheme);
+      const overlay = getEdgeOverlay(softStyle, mat.drawable, mat.key, grassMask, variant);
+      if (overlay) ctx.drawImage(overlay, sx, sy, TILE_SIZE, TILE_SIZE);
+    }
+  }
+
+  /** 포장석과 맞닿은 물길의 석축. */
+  _drawStoneBanks(ctx, cellAt, tx, ty, sx, sy) {
+    if (STONE_BANK_GROUNDS.has(cellAt(tx, ty - 1).ground)) {
+      ctx.fillStyle = PALETTE.stone[0];
+      ctx.fillRect(sx, sy, TILE_SIZE, 1.5);
+      ctx.fillStyle = PALETTE.stone[2];
+      ctx.fillRect(sx, sy + 1.5, TILE_SIZE, 4.5);
+      ctx.fillStyle = PALETTE.stone[4];
+      ctx.fillRect(sx, sy + 6, TILE_SIZE, 1);
+      ctx.fillStyle = PALETTE.stone[3];
+      ctx.fillRect(sx + 8, sy + 1.5, 1, 4.5);
+      ctx.fillRect(sx + 22, sy + 1.5, 1, 4.5);
+      ctx.fillStyle = 'rgba(6, 16, 40, 0.46)';
+      ctx.fillRect(sx, sy + 7, TILE_SIZE, 3.5);
+    }
+    if (STONE_BANK_GROUNDS.has(cellAt(tx, ty + 1).ground)) {
+      ctx.fillStyle = PALETTE.stone[2];
+      ctx.fillRect(sx, sy + TILE_SIZE - 2, TILE_SIZE, 2);
+      ctx.fillStyle = PALETTE.water[1];
+      ctx.fillRect(sx + 2, sy + TILE_SIZE - 3, TILE_SIZE - 4, 1);
+    }
+    if (STONE_BANK_GROUNDS.has(cellAt(tx - 1, ty).ground)) {
+      ctx.fillStyle = PALETTE.stone[2];
+      ctx.fillRect(sx, sy, 2, TILE_SIZE);
+      ctx.fillStyle = 'rgba(8, 18, 42, 0.25)';
+      ctx.fillRect(sx + 2, sy, 2, TILE_SIZE);
+    }
+    if (STONE_BANK_GROUNDS.has(cellAt(tx + 1, ty).ground)) {
+      ctx.fillStyle = PALETTE.stone[2];
+      ctx.fillRect(sx + TILE_SIZE - 2, sy, 2, TILE_SIZE);
+    }
+  }
+
+  /** 원화가 없는 소품만 입체 조각으로 바꿔 그린다. */
+  _resolveFieldProp(decorId, tx, ty, fieldTheme, time) {
+    if (decorId === 'pillar') {
+      const roll = hash2(tx, ty, 61);
+      return getPillar(fieldTheme === 'sanctum' ? 'sanctum' : 'ruins', fieldTheme === 'sanctum' ? (roll < 0.5 ? 0 : 1) : roll < 0.4 ? 0 : roll < 0.75 ? 1 : 2);
+    }
+    if (decorId === 'brazier') {
+      return getBrazier(fieldTheme === 'sanctum' ? 'sanctum' : 'ruins', Math.floor(time * 9 + tx * 1.7) % 4);
+    }
+    if (decorId === 'bush') return getBush((tx * 3 + ty * 5) & 3);
+    if (decorId === 'vine_barrier') return getVineBarrier(tx, ty);
+    if (decorId === 'statue') return getStoneLantern(fieldTheme === 'sanctum' ? 'sanctum' : 'ruins');
+    if (isWildProp(decorId)) return getWildProp(decorId, tx, ty, time);
+    return null;
   }
 
   _buildFollowers(worldEngine, gameState) {
     if (typeof worldEngine?.getFollowerPositions === 'function') {
-      const res = worldEngine.getFollowerPositions(gameState);
+      const res = worldEngine.getFollowerPositions(gameState, FOLLOWER_DRAW_SPACING_PX);
       if (Array.isArray(res)) {
         const party = gameState?.party || [];
         return res.map((f, idx) => ({
@@ -711,7 +1020,10 @@ export class Renderer {
     return out;
   }
 
-  renderField(worldEngine, gameState, time = 0) {
+  /**
+   * @param {{guide?:{x:number,y:number}|null, talkIds?:Set<string>}} [hints] 목표 안내 지점과 새 이야기가 있는 주민
+   */
+  renderField(worldEngine, gameState, time = 0, hints = null) {
     this._lastRenderKind = 'field';
     const ctx = this.fieldCtx || this.virtualCtx;
     if (!ctx) return;
@@ -758,74 +1070,123 @@ export class Renderer {
     const startRow = Math.max(0, Math.floor(camY / TILE_SIZE));
     const endRow = Math.min(mapRows - 1, Math.floor((camY + viewH - 1) / TILE_SIZE));
 
-    ctx.fillStyle = PALETTE.slate[4];
+    ctx.fillStyle = mapCols * TILE_SIZE < viewW || mapRows * TILE_SIZE < viewH ? '#0d0807' : PALETTE.slate[4];
     ctx.fillRect(0, 0, viewW, viewH);
 
-    const cellAt = (tx, ty) =>
-      this._getEffectiveCell(
-        worldEngine,
-        gameState,
-        map,
-        groundLayer,
-        decorLayer,
-        overheadLayer,
-        tx,
-        ty,
-        mapCols,
-        mapRows
-      );
+    const mapIdStr = String(map.id || gameState?.world?.mapId || '').toLowerCase();
+    const themeStr = String(map.theme || '').toLowerCase();
+    const fieldTheme = mapIdStr.includes('wood') || themeStr === 'woods'
+      ? 'woods'
+      : mapIdStr.includes('ruin') || themeStr === 'ruins'
+        ? 'ruins'
+        : mapIdStr.includes('sanctum') || themeStr === 'sanctum'
+          ? 'sanctum'
+          : mapIdStr.includes('town') || themeStr === 'town' || themeStr === 'interior' ? 'town' : 'road';
+    const isInterior = themeStr === 'interior';
+    const grade = FIELD_GRADES[map.grade] || null;
+
+    // 한 프레임 동안 같은 칸을 여러 번 묻기 때문에 결과를 적어 둔다
+    const rawCells = new Map();
+    const rawAt = (tx, ty) => {
+      const key = (ty + 8) * 4096 + tx + 8;
+      let cell = rawCells.get(key);
+      if (!cell) {
+        cell = this._getEffectiveCell(
+          worldEngine,
+          gameState,
+          map,
+          groundLayer,
+          decorLayer,
+          overheadLayer,
+          tx,
+          ty,
+          mapCols,
+          mapRows
+        );
+        rawCells.set(key, cell);
+      }
+      return cell;
+    };
+    const cells = new Map();
+    const cellAt = (tx, ty) => {
+      const key = (ty + 8) * 4096 + tx + 8;
+      let cell = cells.get(key);
+      if (!cell) {
+        const raw = rawAt(tx, ty);
+        const ground = this._resolveVisualGround(raw, rawAt, tx, ty);
+        cell = ground === raw.ground ? raw : { ...raw, ground };
+        cells.set(key, cell);
+      }
+      return cell;
+    };
 
     const ySortList = [];
     const overheadDraws = [];
     const torchPositions = [];
+    const groundDetails = [];
+    const wallDecos = [];
+    const propShadows = [];
     const lampPositions = [];
     const gateOpen = Boolean(gameState?.flags?.sanctumGateOpen);
 
     // 1. Ground tiles, edge transitions, 3/4 cast shadows & decor/overhead collection
+    const staticGround = this._getStaticGround(
+      map,
+      cellAt,
+      mapCols,
+      mapRows,
+      fieldTheme,
+      `${Object.keys(gameState?.world?.switches || {}).filter((id) => gameState.world.switches[id]).sort().join(',')}`
+    );
+    if (staticGround) {
+      ctx.drawImage(
+        staticGround,
+        Math.round(camX * HD_SCALE),
+        Math.round(camY * HD_SCALE),
+        viewW * HD_SCALE,
+        viewH * HD_SCALE,
+        0,
+        0,
+        viewW,
+        viewH
+      );
+    }
     for (let ty = startRow; ty <= endRow; ty += 1) {
       for (let tx = startCol; tx <= endCol; tx += 1) {
         const cell = cellAt(tx, ty);
-        const north = cellAt(tx, ty - 1);
-        const south = cellAt(tx, ty + 1);
-        const west = cellAt(tx - 1, ty);
-        const east = cellAt(tx + 1, ty);
-
-        const variant = ((tx * 7 + ty * 13) & 3);
-        const tileDrawable = this._resolveGroundDrawable(cell.ground, animFrame, variant);
         const sx = snapHd(tx * TILE_SIZE - camX);
         const sy = snapHd(ty * TILE_SIZE - camY);
-        if (tileDrawable && typeof ctx.drawImage === 'function') {
-          ctx.drawImage(tileDrawable, sx, sy, TILE_SIZE, TILE_SIZE);
+        if (!staticGround || ANIMATED_GROUNDS.has(cell.ground)) {
+          this._drawGroundCell(ctx, cellAt, tx, ty, sx, sy, animFrame, safeTime, fieldTheme);
+          this._drawCellContactShadow(ctx, cellAt, tx, ty, sx, sy);
         }
 
-        // Auto edge transitions & water canal/riverbank coping
-        this._drawTileTransitions(ctx, cell, north, south, west, east, sx, sy);
-
-        // 3/4 cast drop-shadows onto adjacent walkable tiles (7px South, 5px East)
-        const selfIsCastReceiver =
-          !this._isShadowCaster(cell) &&
-          cell.ground !== 'water' &&
-          cell.ground !== 'abyss_chasm' &&
-          cell.ground !== 'void';
-        if (selfIsCastReceiver) {
-          const nCaster = this._isShadowCaster(north);
-          const wCaster = this._isShadowCaster(west);
-          if (nCaster) {
-            ctx.fillStyle = PALETTE.castShadow;
-            ctx.fillRect(sx, sy, TILE_SIZE, 7);
-          }
-          if (wCaster) {
-            ctx.fillStyle = 'rgba(10, 12, 24, 0.24)';
-            const topOff = nCaster ? 7 : 0;
-            ctx.fillRect(sx, sy + topOff, 5, TILE_SIZE - topOff);
+        const wallTheme = WALL_THEME_BY_GROUND[cell.ground];
+        if (wallTheme && !WALL_THEME_BY_GROUND[cellAt(tx, ty + 1).ground] && cellAt(tx, ty + 1).ground !== 'void') {
+          const flanked = WALL_THEME_BY_GROUND[cellAt(tx - 1, ty).ground] && WALL_THEME_BY_GROUND[cellAt(tx + 1, ty).ground];
+          if (wallTheme === 'ruins' && flanked && (tx * 7 + ty * 3) % 5 === 0) {
+            wallDecos.push({ kind: 'torch', tx, ty });
+            torchPositions.push({ x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE + 12, r: 78 });
+          } else if (wallTheme === 'sanctum' && (tx * 5 + ty * 3) % 4 === 0) {
+            wallDecos.push({ kind: 'sigil', tx, ty });
+            torchPositions.push({ x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE + 19, r: 40, power: 0.45, sigil: true });
           }
         }
 
-        if (cell.ground === 13 || cell.ground === 'ruin_wall' || cell.ground === 'wall_ruins') {
-          torchPositions.push({ x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE + 12 });
+        if (!cell.solid && !cell.decor && !cell.overhead) {
+          if (cell.ground === 'grass' || (fieldTheme === 'ruins' && cell.ground === 'ruins_floor' && hash2(tx, ty, 99) > 0.6)) {
+            groundDetails.push({ tx, ty, sx, sy });
+          }
+        }
+        if (cell.ground === 'tree_base') {
+          propShadows.push({ cx: sx + 17, cy: sy + 28, rx: 21, ry: 8, a: 0.34 });
         }
 
         const decorId = cell.decor;
+        if (decorId && PROP_LIGHTS[decorId]) {
+          const glow = PROP_LIGHTS[decorId];
+          torchPositions.push({ x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE + 12, r: glow.r, rgb: glow.rgb });
+        }
         if (decorId && decorId !== 'none' && decorId !== 'empty') {
           if (decorId === 'barrier_seal' && gateOpen) {
             // Barrier seal opens when Sanctum Gate flag is set
@@ -834,7 +1195,7 @@ export class Renderer {
           } else if (OVERHEAD_ONLY_IDS.has(decorId)) {
             overheadDraws.push({ decorId, tx, ty });
           } else if (PROP_BASE_DECOR.has(decorId)) {
-            const dec = this._resolveDecorDrawable(decorId, animFrame);
+            const dec = this._resolveFieldProp(decorId, tx, ty, fieldTheme, safeTime) || this._resolveDecorDrawable(decorId, animFrame);
             if (dec.drawSrc && typeof ctx.drawImage === 'function') {
               const dx = snapHd(tx * TILE_SIZE + (TILE_SIZE - dec.width) * 0.5 - camX);
               const dy = snapHd((ty + 1) * TILE_SIZE - dec.height - camY);
@@ -844,7 +1205,8 @@ export class Renderer {
               torchPositions.push({ x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE + 10 });
             }
           } else {
-            const dec = this._resolveDecorDrawable(decorId, animFrame);
+            const custom = this._resolveFieldProp(decorId, tx, ty, fieldTheme, safeTime);
+            const dec = custom || this._resolveDecorDrawable(decorId, animFrame);
             ySortList.push({
               kind: 'decor',
               drawSrc: dec.drawSrc,
@@ -854,8 +1216,14 @@ export class Renderer {
               y: ty * TILE_SIZE,
               sortY: (ty + 1) * TILE_SIZE,
             });
+            if (custom && decorId !== 'vine_barrier') {
+              propShadows.push({ cx: sx + 18, cy: sy + 30, rx: decorId === 'brazier' || decorId === 'statue' ? 12 : 18, ry: 6, a: 0.42 });
+            }
             if (decorId === 'brazier' || decorId === 'altar') {
-              torchPositions.push({ x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE + 10 });
+              torchPositions.push({ x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE + 6, r: decorId === 'brazier' ? 96 : 60 });
+            } else if (decorId === 'statue') {
+              torchPositions.push({ x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE, r: 56, power: 0.8, soft: true });
+              lampPositions.push({ x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE });
             } else if (decorId === 'lamp') {
               lampPositions.push({ x: tx * TILE_SIZE + 16, y: ty * TILE_SIZE + 7 });
             }
@@ -863,10 +1231,53 @@ export class Renderer {
         }
 
         const overId = cell.overhead;
-        if (overId && overId !== 'none' && overId !== 'empty') {
+        if (overId && overId !== 'none' && overId !== 'empty' && overId !== 'pillar_top') {
           overheadDraws.push({ decorId: overId, tx, ty });
         }
       }
+    }
+
+    // 실내는 천장을 걷어 낸 단면으로 보인다: 옆벽과 앞벽은 어두운 테두리가 된다
+    if (isInterior) {
+      for (let ty = startRow; ty <= endRow; ty += 1) {
+        for (let tx = startCol; tx <= endCol; tx += 1) {
+          const rim = tx === 0 || ty === 0 || tx === mapCols - 1 || ty === mapRows - 1;
+          if (!rim || !cellAt(tx, ty).solid) continue;
+          const sx = snapHd(tx * TILE_SIZE - camX);
+          const sy = snapHd(ty * TILE_SIZE - camY);
+          ctx.fillStyle = '#1b110d';
+          ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+          ctx.fillStyle = '#7a5634';
+          if (tx === 0 && ty > 0 && ty < mapRows - 1) ctx.fillRect(sx + TILE_SIZE - 5, sy, 5, TILE_SIZE);
+          if (tx === mapCols - 1 && ty > 0 && ty < mapRows - 1) ctx.fillRect(sx, sy, 5, TILE_SIZE);
+          if (ty === 0 && tx > 0 && tx < mapCols - 1) ctx.fillRect(sx, sy + TILE_SIZE - 5, TILE_SIZE, 5);
+          if (ty === mapRows - 1) ctx.fillRect(sx + (tx === 0 ? TILE_SIZE - 5 : 0), sy, tx === 0 || tx === mapCols - 1 ? 5 : TILE_SIZE, 5);
+        }
+      }
+    }
+
+    // 바닥이 모두 깔린 뒤에 얹는 것: 벽 장식, 풀포기, 소품 그림자, 이동 표식
+    for (const d of wallDecos) {
+      const sx = snapHd(d.tx * TILE_SIZE - camX);
+      const sy = snapHd(d.ty * TILE_SIZE - camY);
+      if (d.kind === 'sigil') {
+        drawWallSigil(ctx, sx, sy, safeTime, d.tx);
+      } else if (typeof ctx.drawImage === 'function') {
+        const torch = getWallTorch(fieldTheme, Math.floor(safeTime * 9 + d.tx * 1.3) % 4);
+        ctx.drawImage(torch.drawSrc, snapHd(sx + (TILE_SIZE - torch.width) * 0.5), snapHd(sy + 2), torch.width, torch.height);
+      }
+    }
+    for (const d of groundDetails) drawMeadowDetail(ctx, fieldTheme, d.tx, d.ty, d.sx, d.sy, safeTime);
+    for (const s of propShadows) drawGroundShadow(ctx, s.cx, s.cy, s.rx, s.ry, s.a);
+    const moveTarget = worldEngine?.moveTarget;
+    if (moveTarget?.goal) {
+      drawMoveMarker(
+        ctx,
+        snapHd(moveTarget.goal.x * TILE_SIZE - camX),
+        snapHd(moveTarget.goal.y * TILE_SIZE - camY),
+        safeTime,
+        Boolean(moveTarget.face)
+      );
     }
 
     // Unified fountain handling (supports both 2x2 fountain clusters and standalone fountains)
@@ -891,9 +1302,7 @@ export class Renderer {
           // Subtle octagonal stone rim under 2x2 fountain cluster (keeps diamond cobble visible!)
           const px0 = safeInt(tx * TILE_SIZE + 8 - camX, 0);
           const py0 = safeInt(ty * TILE_SIZE + 10 - camY, 0);
-          ctx.fillStyle = 'rgba(14, 10, 20, 0.28)';
-          ctx.fillRect(px0 + 4, py0 + 2, 40, 44);
-          ctx.fillRect(px0, py0 + 6, 48, 36);
+          drawGroundShadow(ctx, px0 + 25, py0 + 32, 31, 18, 0.34);
           ySortList.push({
             kind: 'decor',
             drawSrc: dec.drawSrc,
@@ -946,7 +1355,7 @@ export class Renderer {
       let orbTint = null;
       if (sw.puzzleGroup === 'ruins_resonance') {
         orbTint = isOn ? 'rgba(255, 68, 96, 0.72)' : 'rgba(72, 180, 255, 0.62)';
-      } else if (sw.puzzleGroup === 'woods_spirit_trio' && isOn) {
+      } else if (sw.tone && isOn) {
         orbTint = sw.tone === 'dawn'
           ? 'rgba(110, 232, 255, 0.72)'
           : sw.tone === 'noon'
@@ -970,15 +1379,34 @@ export class Renderer {
       tablet: 'tablet_node',
       lockbox: 'lockbox_node',
     };
-    const nodes = [...(map.nodes || []), ...(map.tablets || []), ...(worldEngine?.nodes || [])];
+    const activeNodes = typeof worldEngine?.getActiveNodes === 'function' ? worldEngine.getActiveNodes(gameState, map) : map.nodes || [];
+    const nodes = [...activeNodes, ...(map.tablets || []), ...(worldEngine?.nodes || [])];
+    const glints = [];
     for (const node of nodes) {
       if (!node) continue;
+      if (node.kind === 'search' || node.kind === 'event') {
+        const done = Boolean(collectedNodes[node.id]);
+        const nx = node.x * TILE_SIZE;
+        const ny = node.y * TILE_SIZE;
+        const used = node.repeat && (gameState?.world?.nodeUses?.[node.id] ?? -99) > (gameState?.stats?.battlesWon || 0) - 2;
+        if (node.prop && node.prop !== 'sparkle' && !(done && node.prop === 'chest')) {
+          const look = node.prop === 'chest' ? this._resolveSpriteFieldDrawable('chest_closed', 'down', 0) : this._resolveFieldProp(node.prop, node.x, node.y, fieldTheme, safeTime);
+          if (look) ySortList.push({ kind: 'prop', drawSrc: look.drawSrc, width: look.width, height: look.height, x: nx, y: ny, sortY: ny + TILE_SIZE, alpha: used ? 0.7 : undefined });
+          const glow = PROP_LIGHTS[node.prop];
+          if (glow) torchPositions.push({ x: nx + 16, y: ny + 12, r: glow.r, rgb: glow.rgb });
+        }
+        // 아직 뒤져 볼 것이 남은 자리만 반짝인다
+        if (!done && !used && (node.prop === 'sparkle' || (node.kind === 'search' ? node.itemId || node.gold : !node.prop))) glints.push({ tx: node.x, ty: node.y, low: node.prop === 'sparkle' });
+        continue;
+      }
       const rawKind = node.spriteId || node.kind || 'herb_node';
       const spriteId = NODE_SPRITE_ALIASES[rawKind] || rawKind;
       if (spriteId !== 'tablet_node' && (node.collected || collectedNodes[node.id])) continue;
       const x = safeNum(node.px, safeNum(node.x, safeNum(node.tx, 0)) * TILE_SIZE);
       const y = safeNum(node.py, safeNum(node.y, safeNum(node.ty, 0)) * TILE_SIZE);
-      const sp = this._resolveSpriteFieldDrawable(spriteId, 'down', 0);
+      const sp = spriteId === 'herb_node'
+        ? getMoonHerb(Math.sin(safeTime * 3 + x) > 0.5 ? 1 : 0)
+        : this._resolveSpriteFieldDrawable(spriteId, 'down', 0);
       ySortList.push({ kind: 'prop', drawSrc: sp.drawSrc, width: sp.width, height: sp.height, x, y, sortY: y + TILE_SIZE });
     }
 
@@ -1015,6 +1443,7 @@ export class Renderer {
         bobY: breathBob,
         sortY: y + TILE_SIZE,
         emote: npc.emote || null,
+        talk: !npc.emote && Boolean(hints?.talkIds?.has(npc.id)),
       });
     }
 
@@ -1057,11 +1486,16 @@ export class Renderer {
         ctx.moveTo(cx, cy);
         ctx.arc(cx, cy, sightR, baseAng - 1.32, baseAng + 1.32);
         ctx.closePath();
-        ctx.fillStyle = 'rgba(255, 164, 72, 0.11)';
+        // 발밑에서 진하고 끝으로 갈수록 옅어지게 해 지면 무늬를 가리지 않는다
+        let cone = 'rgba(255, 164, 72, 0.11)';
+        if (typeof ctx.createRadialGradient === 'function') {
+          cone = ctx.createRadialGradient(cx, cy, 2, cx, cy, sightR);
+          cone.addColorStop?.(0, 'rgba(255, 176, 84, 0.26)');
+          cone.addColorStop?.(0.6, 'rgba(255, 168, 76, 0.13)');
+          cone.addColorStop?.(1, 'rgba(255, 164, 72, 0.02)');
+        }
+        ctx.fillStyle = cone;
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 196, 108, 0.24)';
-        ctx.lineWidth = 0.75;
-        ctx.stroke();
         ctx.restore();
       }
 
@@ -1072,9 +1506,9 @@ export class Renderer {
       let squashY = 1;
       if (safeNum(sym.alertJump, 0) > 0) {
         bobY -= Math.sin(Math.min(1, sym.alertJump / 0.32) * Math.PI) * 7;
-      } else if (FLYING_SPRITES.has(symSpriteId)) {
+      } else if (FLYING_SPRITES.has(getVariantBase(symSpriteId))) {
         bobY = -3 + Math.sin(safeTime * 3.8 + phase) * 2.2;
-      } else if (SLIME_SPRITES.has(symSpriteId)) {
+      } else if (SLIME_SPRITES.has(getVariantBase(symSpriteId))) {
         const jelly = Math.sin(safeTime * (sym.chasing ? 9.0 : 5.2) + phase) * 0.075;
         squashX = 1 + jelly;
         squashY = 1 - jelly;
@@ -1099,15 +1533,19 @@ export class Renderer {
 
     const activeEmote = worldEngine?.activeEmote || gameState?.activeEmote || null;
     const isMoving = Boolean(worldEngine?.isMoving || worldEngine?.moving);
-    const walkStep = isMoving ? [0, 1, 2, 1][Math.floor(safeTime * 8) % 4] : 1;
+    const stride = isMoving ? Math.floor(safeTime * (worldEngine?.isSprinting ? 11 : 8)) : 0;
+    const stepOf = (offset) => (isMoving ? [0, 1, 2, 1][(stride + offset) % 4] : 1);
+    const walkStep = stepOf(0);
     const heroAlpha = graceActive ? (0.62 + 0.32 * Math.sin(safeTime * 22)) : 1;
     const idleHeroBob = !isMoving && Math.sin(safeTime * 3.2) > 0.65 ? -0.5 : 0;
 
     const followers = this._buildFollowers(worldEngine, gameState);
-    for (const fol of followers) {
+    for (const [folIdx, fol] of followers.entries()) {
       const dir = fol.dir || 'down';
-      const frame = safeInt(fol.animFrame, walkStep);
-      const sp = this._resolveSpriteFieldDrawable(fol.spriteId || fol.id, dir, frame);
+      // 발걸음이 한 박자씩 어긋나야 같은 그림이 줄지어 움직이는 느낌이 사라진다
+      const folStep = stepOf(folIdx + 1);
+      const frame = safeInt(fol.animFrame, folStep);
+      const sp = this._resolveSpriteFieldDrawable(heroSprite(fol.id, fol.spriteId), dir, frame);
       const x = safeNum(fol.x, 0);
       const y = safeNum(fol.y, 0);
       const emote = activeEmote && activeEmote.targetId === fol.id ? activeEmote.type : fol.emote || null;
@@ -1119,7 +1557,7 @@ export class Renderer {
         height: sp.height,
         x,
         y,
-        bobY: idleHeroBob,
+        bobY: isMoving ? (folStep === 1 ? 0 : -1) : (Math.sin(safeTime * 3.2 - folIdx * 1.3) > 0.65 ? -0.5 : 0),
         alpha: heroAlpha,
         sortY: y + TILE_SIZE,
         emote,
@@ -1130,7 +1568,7 @@ export class Renderer {
     const leader = gameState?.party?.[0];
     const leaderDir = gameState?.world?.dir || 'down';
     const leaderFrame = safeInt(worldEngine?.walkFrame, walkStep);
-    const leaderSp = this._resolveSpriteFieldDrawable(leader?.spriteId || leader?.id || 'kaien', leaderDir, leaderFrame);
+    const leaderSp = this._resolveSpriteFieldDrawable(heroSprite(leader?.id || 'kaien', leader?.spriteId), leaderDir, leaderFrame);
     const leaderEmote =
       activeEmote && (activeEmote.targetId === 'player' || activeEmote.targetId === leader?.id)
         ? activeEmote.type
@@ -1144,13 +1582,14 @@ export class Renderer {
       height: leaderSp.height,
       x: leaderX,
       y: leaderY,
-      bobY: idleHeroBob,
+      bobY: isMoving ? (walkStep === 1 ? 0 : -1) : idleHeroBob,
       alpha: heroAlpha,
       sortY: leaderY + TILE_SIZE,
       emote: leaderEmote,
     });
 
     // 3. Y-Sorted Entity Pass
+    const talkBubbles = [];
     ySortList.sort((a, b) => a.sortY - b.sortY);
     for (const item of ySortList) {
       if (!item.drawSrc || typeof ctx.drawImage !== 'function') continue;
@@ -1158,6 +1597,19 @@ export class Renderer {
       const h = safeNum(item.height, TILE_SIZE) * safeNum(item.squashY, 1);
       const drawX = snapHd(item.x + (TILE_SIZE - w) * 0.5 - camX);
       const drawY = snapHd(item.y + TILE_SIZE - h + safeNum(item.bobY, 0) - camY);
+      if (item.kind === 'actor' && !String(item.spriteId || '').includes('statue')) {
+        // 떠 있을수록 그림자가 작고 옅어진다
+        const air = Math.min(1, Math.max(0, -safeNum(item.bobY, 0)) / 9);
+        const rx = Math.min(17, safeNum(item.width, TILE_SIZE) * 0.34) * (1 - air * 0.3);
+        drawGroundShadow(
+          ctx,
+          item.x + TILE_SIZE * 0.5 + 1 - camX,
+          item.y + TILE_SIZE - 1.5 - camY,
+          rx,
+          rx * 0.36,
+          (0.46 - air * 0.18) * Math.max(0.4, safeNum(item.alpha, 1))
+        );
+      }
       const useAlpha = item.alpha !== undefined && item.alpha < 0.999;
       if (useAlpha && typeof ctx.save === 'function') {
         ctx.save();
@@ -1188,6 +1640,12 @@ export class Renderer {
           ctx.drawImage(emoteSurf, ex, ey, emoteSurf.width, emoteSurf.height);
         }
       }
+      if (item.talk) talkBubbles.push({ cx: snapHd(drawX + w * 0.5), y: drawY });
+    }
+
+    for (const g of glints) {
+      const look = getWildProp('sparkle', g.tx, g.ty, safeTime);
+      if (look?.drawSrc && typeof ctx.drawImage === 'function') ctx.drawImage(look.drawSrc, snapHd(g.tx * TILE_SIZE + (TILE_SIZE - look.width) * 0.5 - camX), snapHd(g.ty * TILE_SIZE - (g.low ? 0 : 12) - camY), look.width, look.height);
     }
 
     // 4. Overhead Canopy / Roof Pass (with canopy fade when party walks underneath & subtle wind sway)
@@ -1202,7 +1660,7 @@ export class Renderer {
         if (c.decor && OVERHEAD_ONLY_IDS.has(c.decor)) {
           overheadDraws.push({ decorId: c.decor, tx, ty });
         }
-        if (c.overhead && c.overhead !== 'none' && c.overhead !== 'empty') {
+        if (c.overhead && c.overhead !== 'none' && c.overhead !== 'empty' && c.overhead !== 'pillar_top') {
           overheadDraws.push({ decorId: c.overhead, tx, ty });
         }
       }
@@ -1250,84 +1708,90 @@ export class Renderer {
       }
     }
 
-    // 5. Atmospheric Lighting Pass (warm town sunlight, forest sunbeams, dungeon torchlight)
-    const mapIdStr = String(map.id || gameState?.world?.mapId || '').toLowerCase();
-    const themeStr = String(map.theme || '').toLowerCase();
-    const isWoods = mapIdStr.includes('wood') || themeStr === 'woods';
-    const isRuins = mapIdStr.includes('ruin') || themeStr === 'ruins';
-    const isSanctum = mapIdStr.includes('sanctum') || themeStr === 'sanctum';
-
-    if (isWoods) {
-      // Diagonal dappled sunbeams drifting gently across Sylphid Woods
-      const drift = Math.sin(safeTime * 0.6) * 14;
-      if (typeof ctx.beginPath === 'function' && typeof ctx.moveTo === 'function') {
-        ctx.save();
-        ctx.fillStyle = 'rgba(210, 255, 175, 0.08)';
-        for (let baseX = 90; baseX < viewW; baseX += 195) {
-          const bx = safeInt(baseX + drift, 0);
-          ctx.beginPath();
-          ctx.moveTo(bx, 0);
-          ctx.lineTo(bx + 54, 0);
-          ctx.lineTo(bx + 150, viewH);
-          ctx.lineTo(bx + 84, viewH);
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-    } else if (isRuins || isSanctum) {
-      ctx.fillStyle = isSanctum ? 'rgba(18, 4, 22, 0.28)' : 'rgba(10, 8, 22, 0.24)';
-      ctx.fillRect(0, 0, viewW, viewH);
-
-      const extraLights = map.torches || map.lights || [];
-      for (const l of extraLights) {
+    // 5. 빛과 날씨
+    const leaderSx = leaderX + 16 - camX;
+    const leaderSy = leaderY + 14 - camY;
+    if (grade) drawFieldGrade(ctx, grade, viewW, viewH, camX, camY, safeTime);
+    if (isInterior) {
+      const lights = [{ x: leaderSx, y: leaderSy, r: 170, power: 0.75 }, ...torchPositions.map((tp) => ({ x: tp.x - camX, y: tp.y - camY, r: safeNum(tp.r, 90) + Math.sin(safeTime * 7 + tp.x) * 3, power: 1 }))];
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect?.(-camX, -camY, mapCols * TILE_SIZE, mapRows * TILE_SIZE);
+      ctx.clip?.();
+      drawDarkness(ctx, viewW, viewH, 'rgba(26, 12, 8, 0.34)', lights, null, safeTime);
+      ctx.restore();
+      for (const l of lights.slice(1)) drawGlow(ctx, l.x, l.y, l.r * 0.8, '255, 168, 84', 0.24);
+    } else if (fieldTheme === 'woods') {
+      drawDarkness(ctx, viewW, viewH, 'rgba(8, 26, 30, 0.30)', [{ x: leaderSx, y: leaderSy, r: 150, power: 0.8 }], {
+        rgb: '4, 18, 16',
+        alpha: 0.42,
+      }, safeTime);
+    } else if (fieldTheme === 'ruins' || fieldTheme === 'sanctum') {
+      const isSanctum = fieldTheme === 'sanctum';
+      for (const l of map.torches || map.lights || []) {
         if (!l) continue;
         torchPositions.push({
           x: safeNum(l.x, safeNum(l.tx, 0) * TILE_SIZE + 16),
           y: safeNum(l.y, safeNum(l.ty, 0) * TILE_SIZE + 16),
+          r: 78,
         });
       }
-
-      const flicker = Math.sin(safeTime * 11) * 4 + Math.cos(safeTime * 17) * 2;
+      const lights = [{ x: leaderSx, y: leaderSy, r: 108, power: 0.8 }];
+      const glows = [];
       for (const tp of torchPositions) {
-        const lx = tp.x - camX;
-        const ly = tp.y - camY;
-        if (lx < -80 || lx > viewW + 80 || ly < -80 || ly > viewH + 80) continue;
-        this._drawRadialLight(
-          ctx,
-          lx,
-          ly,
-          56 + flicker,
-          isSanctum ? 'rgba(255, 114, 96, 0.28)' : 'rgba(255, 192, 92, 0.28)',
-          isSanctum ? 'rgba(200, 46, 82, 0.12)' : 'rgba(255, 124, 36, 0.12)'
-        );
+        // 횃불마다 박자를 달리해 한꺼번에 깜빡이지 않게 한다
+        const phase = tp.x * 0.13 + tp.y * 0.07;
+        const flicker = tp.sigil || tp.soft
+          ? Math.sin(safeTime * 1.8 + phase) * 4
+          : Math.sin(safeTime * 9 + phase) * 3 + Math.sin(safeTime * 15.7 + phase * 2) * 2;
+        const light = { x: tp.x - camX, y: tp.y - camY, r: safeNum(tp.r, 70) + flicker, power: safeNum(tp.power, 1) };
+        lights.push(light);
+        glows.push({ ...light, sigil: tp.sigil, soft: tp.soft, rgb: tp.rgb || (tp.sigil ? null : grade?.glow) });
       }
-
-      this._drawRadialLight(
-        ctx,
-        leaderX + 16 - camX,
-        leaderY + 12 - camY,
-        68,
-        'rgba(255, 226, 168, 0.16)',
-        'rgba(180, 196, 255, 0.06)'
-      );
+      for (const item of ySortList) {
+        if (item.orbTint) lights.push({ x: item.x + 16 - camX, y: item.y + 4 - camY, r: 42, power: 0.7 });
+      }
+      const drawn = drawDarkness(ctx, viewW, viewH, grade?.dark || (isSanctum ? 'rgba(20, 4, 32, 0.56)' : 'rgba(8, 9, 30, 0.54)'), lights, {
+        rgb: isSanctum ? '14, 0, 18' : '4, 4, 16',
+        alpha: 0.5,
+      });
+      if (!drawn) {
+        ctx.fillStyle = isSanctum ? 'rgba(18, 4, 22, 0.28)' : 'rgba(10, 8, 22, 0.24)';
+        ctx.fillRect(0, 0, viewW, viewH);
+      }
+      for (const g of glows) {
+        if (g.x < -90 || g.x > viewW + 90 || g.y < -90 || g.y > viewH + 90) continue;
+        if (g.rgb) drawGlow(ctx, g.x, g.y, g.r * 0.86, g.rgb, 0.26);
+        else if (g.sigil) drawGlow(ctx, g.x, g.y, 24, '255, 60, 96', 0.16);
+        else if (g.soft) drawGlow(ctx, g.x, g.y, 30, '255, 190, 104', 0.22);
+        else drawGlow(ctx, g.x, g.y, g.r * 0.86, isSanctum ? '255, 92, 84' : '255, 150, 62', 0.26);
+      }
     } else {
-      // Warm golden sunlight wash + glowing streetlamps in town / road
-      ctx.fillStyle = 'rgba(255, 224, 148, 0.04)';
-      ctx.fillRect(0, 0, viewW, viewH);
+      if (!grade?.stars) drawCloudShadows(ctx, camX, camY, viewW, viewH, safeTime, { rgb: '30, 18, 34', alpha: 0.2 });
       for (const lp of lampPositions) {
         const lx = lp.x - camX;
         const ly = lp.y - camY;
         if (lx < -60 || lx > viewW + 60 || ly < -60 || ly > viewH + 60) continue;
-        this._drawRadialLight(
-          ctx,
-          lx,
-          ly,
-          44,
-          'rgba(255, 234, 148, 0.20)',
-          'rgba(255, 186, 76, 0.07)'
-        );
+        drawGlow(ctx, lx, ly, 30 + Math.sin(safeTime * 2.3 + lp.x) * 2, '255, 206, 110', 0.26);
       }
+    }
+    if (!isInterior && fieldTheme !== 'ruins' && fieldTheme !== 'sanctum') {
+      for (const tp of torchPositions) if (tp.rgb) drawGlow(ctx, tp.x - camX, tp.y - camY, tp.r * 0.8 + Math.sin(safeTime * 8 + tp.x) * 2, tp.rgb, 0.3);
+    }
+
+    // 길잡이는 어둠 위에 그려 언제나 보이게 한다
+    for (const bubble of talkBubbles) drawTalkBubble(ctx, bubble.cx, bubble.y, safeTime);
+    const guide = hints?.guide;
+    if (guide && Number.isFinite(guide.x) && Number.isFinite(guide.y)) {
+      const onNpc = (liveNpcs || []).some((n) => Math.round(safeNum(n.px, 0) / TILE_SIZE) === guide.x && Math.round(safeNum(n.py, 0) / TILE_SIZE) === guide.y);
+      const onSwitch = switchList.some((s) => s && s.x === guide.x && s.y === guide.y);
+      drawGuideMarker(
+        ctx,
+        snapHd(guide.x * TILE_SIZE - camX),
+        snapHd(guide.y * TILE_SIZE - camY),
+        safeTime,
+        onNpc ? 30 : onSwitch ? 20 : 0
+      );
     }
 
     // 6. World Particles & Screen Overlays
@@ -1354,9 +1818,16 @@ export class Renderer {
 
   _getBattleBackdrop(theme) {
     const store = this._getAssetStore();
+    const scene = this._battleScene && BATTLE_SCENES[this._battleScene].base === theme ? this._battleScene : null;
+    const extra = this._getExtraArt('battles', scene || theme);
+    if (extra?.complete && extra.naturalWidth > 0) return extra;
+    if (scene && store?.battleBgs?.[scene]) {
+      const own = this._resolveBakedImage(`battleBg:${scene}`, store.battleBgs[scene]);
+      if (own) return own;
+    }
     const bakedBg = this._resolveBakedImage(`battleBg:${theme}`, store?.battleBgs?.[theme]);
     if (bakedBg) {
-      return bakedBg;
+      return scene ? getSceneBackdrop(scene, bakedBg) : bakedBg;
     }
     if (this._backdropCache.has(theme)) {
       return this._backdropCache.get(theme);
@@ -1494,12 +1965,14 @@ export class Renderer {
     // Redraw backdrop inside frame or paint crisp translucent checkerboard + grid lines over the real terrain
     const bgSurf = this._getBattleBackdrop(theme);
     if (bgSurf && typeof ctx.drawImage === 'function') {
+      // 구운 원화는 1280×720이므로 640×360 논리 좌표를 원본 픽셀로 환산해야 같은 자리가 잘린다
+      const bgScale = safeNum(bgSurf.naturalWidth || bgSurf.width, VIRTUAL_WIDTH) / VIRTUAL_WIDTH || 1;
       ctx.drawImage(
         bgSurf,
-        BATTLE_ORIGIN_X,
-        BATTLE_ORIGIN_Y,
-        gridW,
-        gridH,
+        BATTLE_ORIGIN_X * bgScale,
+        BATTLE_ORIGIN_Y * bgScale,
+        gridW * bgScale,
+        gridH * bgScale,
         BATTLE_ORIGIN_X,
         BATTLE_ORIGIN_Y,
         gridW,
@@ -1507,18 +1980,17 @@ export class Renderer {
       );
     }
 
-    // Subtle translucent grid modulation so real pixel-art ground shines through
-    for (let r = 0; r < BATTLE_ROWS; r += 1) {
-      for (let c = 0; c < BATTLE_COLS; c += 1) {
-        const cx = BATTLE_ORIGIN_X + c * BATTLE_CELL_W;
-        const cy = BATTLE_ORIGIN_Y + r * BATTLE_CELL_H;
-        const isAlt = (r + c) % 2 === 0;
-        ctx.fillStyle = isAlt ? 'rgba(255, 255, 255, 0.04)' : 'rgba(8, 10, 20, 0.08)';
-        ctx.fillRect(cx, cy, BATTLE_CELL_W, BATTLE_CELL_H);
-        ctx.fillStyle = 'rgba(255, 242, 204, 0.22)';
-        ctx.fillRect(cx + BATTLE_CELL_W - 1, cy, 1, BATTLE_CELL_H);
-        ctx.fillRect(cx, cy + BATTLE_CELL_H - 1, BATTLE_CELL_W, 1);
-      }
+    // 원화 바닥이 비치는 얇은 발판 + 칸마다 모서리 명암 + 전장 앞턱
+    drawBattleFloor(ctx, theme);
+
+    // 지형 밑면(고지·수풀·물·불씨 등)
+    const terrain = battleEngine?.grid?.terrain;
+    if (terrain instanceof Map) {
+      for (const cell of terrain.values()) drawTerrainBase(ctx, cell, theme, time);
+    }
+
+    if (hoverState?.showThreat && typeof battleEngine?.getThreatMap === 'function') {
+      drawThreatTiles(ctx, battleEngine.getThreatMap(), time);
     }
 
     const pulse = 0.5 + 0.5 * Math.sin(time * 6);
@@ -1601,6 +2073,21 @@ export class Renderer {
       ctx.fillRect(cx - 1, cy + 3, 2, 2);
     }
 
+    // 모여야 하는 칸은 푸르게, 유일하게 안전한 문양은 금빛으로 알린다
+    for (const cell of normalizeCellList(battleEngine?.gatherTiles)) {
+      drawCellHighlight(cell.x, cell.y, `rgba(60, 170, 255, ${(0.3 + pulse * 0.26).toFixed(2)})`, '#a8e4ff');
+    }
+    for (const cell of normalizeCellList(battleEngine?.safeTiles)) {
+      drawCellHighlight(cell.x, cell.y, `rgba(255, 220, 110, ${(0.4 + pulse * 0.3).toFixed(2)})`, '#fff3b0');
+      const cx = BATTLE_ORIGIN_X + (cell.x + 0.5) * BATTLE_CELL_W;
+      const cy = BATTLE_ORIGIN_Y + (cell.y + 0.5) * BATTLE_CELL_H;
+      ctx.strokeStyle = '#fff8d8';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 13 + pulse * 2, 9 + pulse * 1.4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     const aoeCells = normalizeCellList(
       hoverState?.aoeTiles ||
         hoverState?.previewTiles ||
@@ -1660,9 +2147,9 @@ export class Renderer {
     if (!ctx) return;
 
     const safeTime = safeNum(time, 0);
-    const theme = normalizeBattleTheme(
-      battleEngine?.theme || battleEngine?.backdrop || battleEngine?.mapTheme
-    );
+    const rawScene = battleEngine?.theme || battleEngine?.backdrop || battleEngine?.mapTheme;
+    this._battleScene = BATTLE_SCENES[rawScene] ? rawScene : null;
+    const theme = this._battleScene ? BATTLE_SCENES[rawScene].base : normalizeBattleTheme(rawScene);
     this._lastBattleTheme = theme;
     const shake = this.particles.getShakeOffset();
 
@@ -1670,6 +2157,14 @@ export class Renderer {
     if (typeof ctx.scale === 'function') ctx.scale(HD_SCALE, HD_SCALE);
     if (typeof ctx.translate === 'function' && (shake.x !== 0 || shake.y !== 0)) {
       ctx.translate(shake.x, shake.y);
+    }
+
+    const ult = battleEngine?.ultimate?.t >= 0 ? battleEngine.ultimate : null;
+    const camera = ult ? getUltimateCamera(ult) : null;
+    if (camera) {
+      ctx.translate(VIRTUAL_WIDTH / 2 + camera.shakeX, VIRTUAL_HEIGHT / 2 + camera.shakeY);
+      ctx.scale(camera.scale, camera.scale);
+      ctx.translate(-camera.x, -camera.y);
     }
 
     let units = [];
@@ -1680,6 +2175,7 @@ export class Renderer {
     } else if (battleEngine) {
       units = [...(battleEngine.allies || []), ...(battleEngine.enemies || [])];
     }
+    units = units.filter((u) => !u?.summoning);
 
     // 1. Pixel-Art Battle Backdrop (1280x720 HD drawn across 640x360 logical = 1:1 physical pixels!)
     const bgSurf = this._getBattleBackdrop(theme);
@@ -1689,6 +2185,9 @@ export class Renderer {
 
     // 2. 10x6 Tactical Grid & Highlights over the real terrain
     this._drawBattleGrid(ctx, theme, battleEngine, hoverState, units, safeTime);
+    if (ult) drawUltimateBack(ctx, ult);
+    const silhouette = ult ? getUltimateSilhouette(ult) : null;
+    const casterHidden = Boolean(ult?.hideCaster && ult.t >= ult.hideCaster[0] && ult.t < ult.hideCaster[1]);
 
     // 3. Collect Obstacles & Units for Y-sorting
     const renderItems = [];
@@ -1717,7 +2216,7 @@ export class Renderer {
     }
 
     for (const unit of units) {
-      if (!unit || unit.removed) continue;
+      if (!unit || unit.removed || (casterHidden && unit === ult.unit)) continue;
       const gx = safeNum(unit.animGx ?? unit.visualX ?? unit.gx ?? unit.col ?? unit.x, NaN);
       const gy = safeNum(unit.animGy ?? unit.visualY ?? unit.gy ?? unit.row ?? unit.y, NaN);
       if (!Number.isFinite(gx) || !Number.isFinite(gy)) continue;
@@ -1767,26 +2266,79 @@ export class Renderer {
       });
     }
 
+    // 유닛 발을 가리는 지형 앞면은 같은 칸 유닛보다 살짝 뒤에 정렬해 나중에 그린다
+    const terrainCells = battleEngine?.grid?.terrain instanceof Map ? battleEngine.grid.terrain : null;
+    if (terrainCells) {
+      for (const cell of terrainCells.values()) {
+        renderItems.push({ kind: 'terrainFront', cell, sortY: cell.row * BATTLE_CELL_H + 22 });
+      }
+    }
+
     renderItems.sort((a, b) => a.sortY - b.sortY);
+    const hpBars = [];
 
     // 4. Draw Y-sorted Obstacles and Battle Units
     for (const item of renderItems) {
+      if (item.kind === 'terrainFront') {
+        if (silhouette) continue;
+        drawTerrainFront(ctx, item.cell, theme, safeTime);
+        continue;
+      }
       const centerX = BATTLE_ORIGIN_X + (item.gx + 0.5) * BATTLE_CELL_W;
-      const footY = BATTLE_ORIGIN_Y + (item.gy + 0.88) * BATTLE_CELL_H;
+      const lift = item.kind === 'unit' && terrainCells
+        ? getTerrainLift(terrainCells.get(`${Math.round(item.gx)},${Math.round(item.gy)}`))
+        : 0;
+      const footY = BATTLE_ORIGIN_Y + (item.gy + 0.88) * BATTLE_CELL_H - lift;
 
       if (item.kind === 'obstacle') {
+        if (typeof ctx.ellipse === 'function' && typeof ctx.beginPath === 'function') {
+          ctx.fillStyle = 'rgba(4, 4, 12, 0.34)';
+          ctx.beginPath();
+          ctx.ellipse(centerX + 2, footY, Math.min(22, item.width * 0.48), 5.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
         if (item.drawSrc && typeof ctx.drawImage === 'function') {
           const dx = snapHd(centerX - item.width * 0.5);
           const dy = snapHd(footY - item.height + 2);
-          ctx.drawImage(item.drawSrc, dx, dy, item.width, item.height);
+          const src = silhouette ? getTintedSprite(item.drawSrc, item.width, item.height, silhouette) : item.drawSrc;
+          ctx.drawImage(src || item.drawSrc, dx, dy, item.width, item.height);
         }
         continue;
       }
 
       const { unit, isEnemy, spriteId, poseKey, useDirectionalFrame, visibleHp, sheet, drawSrc, width, height, facing } = item;
 
+      // 쓰러진 적은 빛으로 흩어져 사라진다(아군은 일으킬 수 있으므로 남는다)
+      const defeatAlpha = getDefeatAlpha(unit);
+      if (defeatAlpha <= 0.01) continue;
+
+      // 발밑 그림자: 도약 중이면 옅고 좁아진다
+      if (typeof ctx.ellipse === 'function' && typeof ctx.beginPath === 'function') {
+        const airborne = Math.min(1, Math.max(0, -safeNum(unit.animOffsetY, 0) / 26));
+        ctx.fillStyle = `rgba(4, 4, 14, ${((0.42 - airborne * 0.22) * defeatAlpha).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(centerX, footY - 0.5, Math.min(21, Math.max(10, width * 0.30)) * (1 - airborne * 0.3), 4.6 * (1 - airborne * 0.3), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 영창 중인 적의 오라: 저지 게이지가 깎일수록 흔들린다
+      if (unit.casting && visibleHp > 0 && typeof ctx.ellipse === 'function') {
+        const ratio = Math.max(0, Math.min(1, safeNum(unit.casting.poise, 0) / Math.max(1, safeNum(unit.casting.maxPoise, 1))));
+        ctx.save();
+        for (let k = 0; k < 3; k += 1) {
+          const ph = (safeTime * 1.3 + k / 3) % 1;
+          ctx.globalAlpha = (1 - ph) * (0.35 + ratio * 0.45);
+          ctx.strokeStyle = k % 2 ? '#ff6a94' : '#ffc46a';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(centerX, footY - ph * 34, 20 - ph * 7, 7 - ph * 2.4, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       // Tactical 4-Way Facing Ring & Directional Arrowhead under alive units (makes front/side/back unmistakable!)
-      if (visibleHp > 0 && typeof ctx.beginPath === 'function' && typeof ctx.ellipse === 'function') {
+      if (visibleHp > 0 && battleEngine?.phase !== 'ANIMATING' && typeof ctx.beginPath === 'function' && typeof ctx.ellipse === 'function') {
         const ringColor = isEnemy ? 'rgba(255, 84, 112, 0.72)' : 'rgba(110, 214, 255, 0.72)';
         const backArcColor = isEnemy ? 'rgba(109, 255, 179, 0.65)' : 'rgba(255, 224, 120, 0.38)';
         const fAng = facing === 'right' ? 0 : facing === 'down' ? Math.PI * 0.5 : facing === 'left' ? Math.PI : -Math.PI * 0.5;
@@ -1886,9 +2438,9 @@ export class Renderer {
       let squashX = 1;
       let squashY = 1;
       if (poseKey === 'idle' && visibleHp > 0) {
-        if (FLYING_SPRITES.has(spriteId)) {
+        if (FLYING_SPRITES.has(getVariantBase(spriteId))) {
           idleBob = Math.sin(safeTime * 4.0 + idHash) * 2.2;
-        } else if (SLIME_SPRITES.has(spriteId)) {
+        } else if (SLIME_SPRITES.has(getVariantBase(spriteId))) {
           const jelly = Math.sin(safeTime * 5.2 + idHash) * 0.065;
           squashX = 1 + jelly;
           squashY = 1 - jelly;
@@ -1911,69 +2463,101 @@ export class Renderer {
         (facing === 'right' && sheet.battleFacing === 'left')
       );
 
-      if (drawSrc && typeof ctx.drawImage === 'function') {
+      const paintSprite = (src) => {
+        if (!src || typeof ctx.drawImage !== 'function') return;
         if (shouldFlip && typeof ctx.save === 'function' && typeof ctx.scale === 'function') {
           ctx.save();
           ctx.translate(snapHd(centerX + shakeJitter), 0);
           ctx.scale(-1, 1);
-          ctx.drawImage(drawSrc, snapHd(-drawW * 0.5), drawY, drawW, drawH);
+          ctx.drawImage(src, snapHd(-drawW * 0.5), drawY, drawW, drawH);
           ctx.restore();
         } else {
-          ctx.drawImage(drawSrc, drawX, drawY, drawW, drawH);
+          ctx.drawImage(src, drawX, drawY, drawW, drawH);
         }
+      };
+      ctx.globalAlpha = defeatAlpha;
+      if (silhouette) {
+        // 결정적 순간에는 모두가 빛을 등진 그림자가 된다
+        paintSprite(getTintedSprite(drawSrc, width, height, silhouette) || drawSrc);
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      paintSprite(drawSrc);
+      // 명중 순간 실루엣이 하얗게 번쩍이고, 사라질 때는 빛으로 바랜다
+      const flashA = Math.max(0, Math.min(1, safeNum(unit.flashTimer, 0) / 0.16)) * (battleEngine?.ultimate ? 0.55 : 0.92);
+      const fadeA = defeatAlpha < 1 ? 0.75 : 0;
+      const tintA = Math.max(flashA, fadeA);
+      if (tintA > 0.02) {
+        ctx.globalAlpha = tintA * defeatAlpha;
+        paintSprite(getTintedSprite(drawSrc, width, height, fadeA > flashA ? '#ffe6b8' : '#ffffff'));
+      }
+      ctx.globalAlpha = 1;
+
+      if (visibleHp <= 0 || (ult && unit.team === ult.unit.team)) continue;
+
+      hpBars.push({ unit, isEnemy, visibleHp, centerX, barY: Math.max(BATTLE_ORIGIN_Y - 8, drawY - 4) });
+    }
+
+    // 4b. 체력·저지 게이지와 상태 배지는 앞줄 유닛에 가리지 않도록 마지막에 얹는다
+    for (const bar of hpBars) {
+      const { unit, isEnemy, visibleHp, centerX } = bar;
+      const barY = safeInt(bar.barY, 0);
+      const maxHp = Math.max(1, safeNum(unit.maxHp, 100));
+      const hpRatio = Math.max(0, Math.min(1, visibleHp / maxHp));
+      // 잔상 체력: 얼마나 깎였는지 잠깐 남겨 한 방의 무게를 보여 준다
+      const prevLag = this._hpLag.get(unit);
+      let lag = prevLag ? prevLag.value : hpRatio;
+      const lagDt = prevLag ? Math.max(0, Math.min(0.1, safeTime - prevLag.time)) : 0;
+      if (lag > hpRatio) lag = safeNum(unit.flashTimer, 0) > 0 ? lag : Math.max(hpRatio, lag - lagDt * 0.7);
+      else lag = hpRatio;
+      this._hpLag.set(unit, { value: lag, time: safeTime });
+
+      const barW = unit.isBoss ? 46 : 34;
+      const barX = safeInt(centerX - barW * 0.5, 0);
+      ctx.fillStyle = PALETTE.outlineDark;
+      ctx.fillRect(barX - 1, barY - 1, barW + 2, 5);
+      ctx.fillStyle = '#1b1e30';
+      ctx.fillRect(barX, barY, barW, 3);
+      if (lag > hpRatio) {
+        ctx.fillStyle = '#fff0b8';
+        ctx.fillRect(barX, barY, Math.max(1, snapHd(barW * lag)), 3);
+      }
+      const hpCol = isEnemy ? PALETTE.hpEnemy : hpRatio <= 0.3 ? '#ffb02e' : PALETTE.hpGreen;
+      ctx.fillStyle = hpCol;
+      ctx.fillRect(barX, barY, Math.max(1, snapHd(barW * hpRatio)), 3);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.fillRect(barX, barY, Math.max(1, snapHd(barW * hpRatio)), 0.5);
+
+      if (unit.casting) {
+        const poise = Math.max(0, Math.min(1, safeNum(unit.casting.poise, 0) / Math.max(1, safeNum(unit.casting.maxPoise, 1))));
+        ctx.fillStyle = PALETTE.outlineDark;
+        ctx.fillRect(barX - 1, barY + 3.5, barW + 2, 4);
+        ctx.fillStyle = '#2a1530';
+        ctx.fillRect(barX, barY + 4.5, barW, 2);
+        ctx.fillStyle = Math.sin(safeTime * 10) > 0 ? '#ffd35c' : '#ff9a3c';
+        ctx.fillRect(barX, barY + 4.5, Math.max(1, snapHd(barW * poise)), 2);
       }
 
-      const fx = safeInt(
-        facing === 'left'
-          ? centerX - 16
-          : facing === 'right'
-            ? centerX + 13
-            : centerX - 1,
-        0
-      );
-      const fy = safeInt(
-        facing === 'up' ? footY - 8 : facing === 'down' ? footY + 1 : footY - 3,
-        0
-      );
-      ctx.fillStyle = PALETTE.outlineDark;
-      ctx.fillRect(fx - 1, fy - 1, 5, 5);
-      ctx.fillStyle = isEnemy ? PALETTE.crimson[0] : PALETTE.gold[0];
-      ctx.fillRect(fx, fy, 3, 3);
-
-      if (visibleHp > 0) {
-        const maxHp = Math.max(1, safeNum(unit.maxHp, 100));
-        const hpRatio = Math.max(0, Math.min(1, visibleHp / maxHp));
-        const barW = 34;
-        const barX = safeInt(centerX - barW * 0.5, 0);
-        const barY = safeInt(Math.max(BATTLE_ORIGIN_Y - 8, drawY - 4), 0);
-
+      const statuses = Array.isArray(unit.statuses)
+        ? unit.statuses
+        : unit.statuses && typeof unit.statuses === 'object'
+          ? Object.keys(unit.statuses).filter((k) => unit.statuses[k])
+          : [];
+      for (let i = 0; i < Math.min(5, statuses.length); i += 1) {
+        const st = statuses[i];
+        const stId = typeof st === 'string' ? st : st?.id;
+        const badgeCol = STATUS_BADGE_COLORS[stId] || PALETTE.gold[0];
+        const bx = barX + i * 6;
+        const by = barY - 6;
         ctx.fillStyle = PALETTE.outlineDark;
-        ctx.fillRect(barX - 1, barY - 1, barW + 2, 5);
-        ctx.fillStyle = '#1b1e30';
-        ctx.fillRect(barX, barY, barW, 3);
-        ctx.fillStyle = isEnemy ? PALETTE.hpEnemy : PALETTE.hpGreen;
-        ctx.fillRect(barX, barY, Math.max(1, Math.round(barW * hpRatio)), 3);
-
-        const statuses = Array.isArray(unit.statuses)
-          ? unit.statuses
-          : unit.statuses && typeof unit.statuses === 'object'
-            ? Object.keys(unit.statuses).filter((k) => unit.statuses[k])
-            : [];
-        for (let i = 0; i < Math.min(4, statuses.length); i += 1) {
-          const st = statuses[i];
-          const stId = typeof st === 'string' ? st : st?.id;
-          const badgeCol = STATUS_BADGE_COLORS[stId] || PALETTE.gold[0];
-          const bx = barX + i * 6;
-          const by = barY - 6;
-          ctx.fillStyle = PALETTE.outlineDark;
-          ctx.fillRect(bx, by, 5, 5);
-          ctx.fillStyle = badgeCol;
-          ctx.fillRect(bx + 1, by + 1, 3, 3);
-        }
+        ctx.fillRect(bx, by, 5, 5);
+        ctx.fillStyle = badgeCol;
+        ctx.fillRect(bx + 1, by + 1, 3, 3);
       }
     }
 
     // 5. Battle Particles & Banners
+    if (ult) drawUltimateFront(ctx, ult);
     this.particles.render(ctx, 0, 0);
     this.particles.renderScreenOverlays(ctx);
 

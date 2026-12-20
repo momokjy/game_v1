@@ -1,8 +1,10 @@
 import { TILE_SIZE, DIR_VECTORS } from '../core/constants.mjs';
-import { nextLevelXp, createHeroInstance } from '../core/contracts.mjs';
+import { applyHeroXp, fillHeroVitals } from '../core/progression.mjs';
 import { getMap } from '../data/maps.mjs';
-import { getQuest } from '../data/quests.mjs';
-import { HERO_DEFS } from '../data/heroes.mjs';
+import { getQuestProgress, getQuest } from '../data/quests.mjs';
+import { isEventFresh } from '../data/events.mjs';
+import { getShopInfo } from '../data/shops.mjs';
+import { mapNoise } from '../data/mapKit.mjs';
 
 const WALK_SPEED = 135;
 const SPRINT_SPEED = 210;
@@ -10,7 +12,12 @@ const SYMBOL_PATROL_SPEED = 56;
 const SYMBOL_CHASE_SPEED = 94;
 const NPC_WANDER_SPEED = 26;
 const FOLLOWER_SPACING_PX = 14;
+/** 화면에 그릴 때의 동료 간격. 14px이면 세로로 걸을 때 네 명이 한 덩어리로 겹쳐 보인다. */
+export const FOLLOWER_DRAW_SPACING_PX = 24;
 const MAX_TRAIL_POINTS = 48;
+const AUTO_SPRINT_TILES = 5;
+/** 쓰러뜨린 몬스터가 다시 나타날 때까지의 놀이 시간(초). 다른 지도에 다녀와야 돌아온다. */
+export const SYMBOL_RESPAWN_SEC = 240;
 const PLAYER_HALF_W = 10;
 const PLAYER_HALF_H = 10;
 
@@ -44,10 +51,56 @@ export class WorldEngine {
     this._activeTriggerCooldown = 0;
     this._firedTriggers = new Set();
     this._stepAccum = 0;
+    /** 클릭 이동: { path:[{x,y}], goal:{x,y}, face:{x,y}|null, stuck:number } */
+    this.moveTarget = null;
   }
 
   grantPostBattleGrace(seconds = 2.0) {
     this.postBattleGraceTimer = Math.max(this.postBattleGraceTimer, seconds);
+  }
+
+  /**
+   * 불러오기·타이틀 복귀 뒤 호출한다.
+   * 이전 플레이의 적 배치와 "이미 발동한 이벤트" 기록이 남아 진행이 막히던 문제를 막는다.
+   */
+  resetForState(state) {
+    const map = this.getMapForState(state);
+    this._firedTriggers.clear();
+    this._blockedPortalCooldown = 0;
+    this._activeTriggerCooldown = 0;
+    this.postBattleGraceTimer = 1.2;
+    this.moveTarget = null;
+    this._stepAccum = 0;
+    if (!map) return null;
+    this._initSymbolsForMap(map, state);
+    this._initNpcsForMap(map);
+    this._ensureRuinsResonanceInit(state, map);
+    const validPos = Number.isFinite(state.world.x) && Number.isFinite(state.world.y);
+    if (!validPos || !this._isTerrainWalkable(state, map, state.world.x, state.world.y)) {
+      return this.initMap(state, map.id, 'default');
+    }
+    if (!Array.isArray(state.world.trail) || state.world.trail.length === 0) {
+      state.world.trail = this._buildInitialTrail(state.world.x, state.world.y, state.world.dir || 'down');
+    }
+    return map;
+  }
+
+  /** 도주한 뒤: 적은 순찰 시작점으로 돌아가고 잠시 추격하지 않는다. */
+  retreatFrom(symbolId, seconds = 4) {
+    const sym = this.symbolStates.get(symbolId);
+    if (sym) {
+      const home = sym.patrol?.[0];
+      if (home) {
+        sym.x = home.x * TILE_SIZE;
+        sym.y = home.y * TILE_SIZE;
+      }
+      sym.patrolIdx = 0;
+      sym.chasing = false;
+      sym.emote = null;
+      sym.alertTimer = 0;
+      sym.pauseTimer = 1.5;
+    }
+    this.grantPostBattleGrace(seconds);
   }
 
   getMapForState(state) {
@@ -62,12 +115,15 @@ export class WorldEngine {
     }
     const spawn = map.spawns?.[spawnKey] || map.spawns?.default || { x: 2, y: 2, dir: 'down' };
     state.world.mapId = map.id;
+    if (map.isTown) state.world.lastTown = map.id;
+    this._reviveSymbols(map, state);
     state.world.x = spawn.x * TILE_SIZE;
     state.world.y = spawn.y * TILE_SIZE;
     state.world.dir = spawn.dir || 'down';
     state.world.trail = this._buildInitialTrail(state.world.x, state.world.y, state.world.dir);
     this._firedTriggers.clear();
     this._blockedPortalCooldown = 0;
+    this.moveTarget = null;
     this._initSymbolsForMap(map, state);
     this._initNpcsForMap(map);
     this._ensureRuinsResonanceInit(state, map);
@@ -87,10 +143,30 @@ export class WorldEngine {
     return trail;
   }
 
+  /** 시간이 지난 자리에는 몬스터가 돌아온다. 이름 있는 강적(respawn: false)은 돌아오지 않는다. */
+  _reviveSymbols(map, state) {
+    const times = state.world.defeatedAt || {};
+    const now = state.playTimeSec || 0;
+    for (const sym of map.symbols || []) {
+      if (!state.world.defeatedSymbols?.[sym.id] || sym.respawn === false || times[sym.id] === undefined) continue;
+      if (now - times[sym.id] < SYMBOL_RESPAWN_SEC) continue;
+      delete state.world.defeatedSymbols[sym.id];
+      delete times[sym.id];
+    }
+  }
+
+  /** 이번 방문에 이 몬스터가 나타나는지. 드문 몬스터는 들를 때마다 운에 달렸다. */
+  _symbolAppears(sym, state, index) {
+    if (sym.requireFlag && !state.flags?.[sym.requireFlag]) return false;
+    if (sym.chance === undefined) return true;
+    return mapNoise(Math.floor(state.playTimeSec || 0), index, (state.stats?.battlesWon || 0) + 1) < sym.chance;
+  }
+
   _initSymbolsForMap(map, state) {
     this.symbolStates.clear();
-    for (const sym of map.symbols || []) {
-      if (state.world.defeatedSymbols?.[sym.id]) continue;
+    this._symbolMapId = map.id;
+    for (const [index, sym] of (map.symbols || []).entries()) {
+      if (state.world.defeatedSymbols?.[sym.id] || !this._symbolAppears(sym, state, index)) continue;
       this.symbolStates.set(sym.id, {
         id: sym.id,
         groupId: sym.groupId,
@@ -191,8 +267,7 @@ export class WorldEngine {
     if (!map) return;
     this.ensureNpcsInitialized(state);
     this._ensureRuinsResonanceInit(state, map);
-    const expectedIds = (map.symbols || []).filter((s) => !state.world.defeatedSymbols?.[s.id]);
-    if (this.symbolStates.size === 0 && expectedIds.length > 0) {
+    if (this._symbolMapId !== map.id) {
       this._initSymbolsForMap(map, state);
     }
   }
@@ -208,13 +283,21 @@ export class WorldEngine {
     return list;
   }
 
+  /** 여러 장치를 함께 켜야 하는 문은 전부 켜졌을 때만 열린 것으로 본다. */
+  _isSwitchEffective(state, sw) {
+    const needed = sw.requiresAllSwitches || [sw.id];
+    return needed.every((id) => Boolean(state.world.switches?.[id]));
+  }
+
   isTileSolid(state, map, tx, ty) {
     if (!map) return true;
     if (tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) return true;
     let solid = Boolean(map.collision?.[ty]?.[tx]);
+    const gate = map.flagTiles ? this._flagTile(state, map, tx, ty) : null;
+    if (gate) solid = Boolean(gate.solid);
     if (solid && map.switches?.length) {
       for (const sw of map.switches) {
-        if (!state.world.switches?.[sw.id] || !sw.opensTiles) continue;
+        if (!sw.opensTiles || !this._isSwitchEffective(state, sw)) continue;
         for (const tile of sw.opensTiles) {
           if (tile.x === tx && tile.y === ty) {
             solid = Boolean(tile.solid);
@@ -225,6 +308,21 @@ export class WorldEngine {
     return solid;
   }
 
+  /** 이야기 깃발이 서면 모습이 바뀌는 칸(열린 문, 걷힌 덩굴) */
+  _flagTile(state, map, tx, ty) {
+    for (const entry of map.flagTiles || []) {
+      if (!state?.flags?.[entry.flag]) continue;
+      for (const tile of entry.tiles) if (tile.x === tx && tile.y === ty) return tile;
+    }
+    return null;
+  }
+
+  /** 지금 이 지도에 놓여 있는 조사 지점 */
+  getActiveNodes(state, map) {
+    const flags = state?.flags || {};
+    return (map?.nodes || []).filter((n) => !(n.requireFlag && !flags[n.requireFlag]) && !(n.hideFlag && flags[n.hideFlag]));
+  }
+
   getEffectiveTile(state, map, tx, ty) {
     if (!map || tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) {
       return { ground: 'void', decor: null, overhead: null, solid: true };
@@ -233,10 +331,17 @@ export class WorldEngine {
     let decor = map.decor[ty][tx];
     let overhead = map.overhead[ty][tx];
     let solid = Boolean(map.collision[ty][tx]);
+    const gate = map.flagTiles ? this._flagTile(state, map, tx, ty) : null;
+    if (gate) {
+      if (gate.ground !== undefined) ground = gate.ground;
+      if (gate.decor !== undefined) decor = gate.decor;
+      if (gate.overhead !== undefined) overhead = gate.overhead;
+      solid = Boolean(gate.solid);
+    }
 
     if (map.switches?.length) {
       for (const sw of map.switches) {
-        if (!state.world.switches?.[sw.id] || !sw.opensTiles) continue;
+        if (!sw.opensTiles || !this._isSwitchEffective(state, sw)) continue;
         for (const tile of sw.opensTiles) {
           if (tile.x === tx && tile.y === ty) {
             if (tile.ground !== undefined) ground = tile.ground;
@@ -249,6 +354,148 @@ export class WorldEngine {
     }
 
     return { ground, decor, overhead, solid };
+  }
+
+  /** 벽·절벽 등 고정 지형만 검사한다(사람·상자는 제외). */
+  _isTerrainWalkable(state, map, px, py) {
+    const cx = px + TILE_SIZE / 2;
+    const cy = py + TILE_SIZE / 2 + 4;
+    for (const oy of [-PLAYER_HALF_H, PLAYER_HALF_H]) {
+      for (const ox of [-PLAYER_HALF_W, PLAYER_HALF_W]) {
+        if (this.isTileSolid(state, map, Math.floor((cx + ox) / TILE_SIZE), Math.floor((cy + oy) / TILE_SIZE))) return false;
+      }
+    }
+    return true;
+  }
+
+  // ---------- 클릭·터치 이동 ----------
+
+  _playerTile(state) {
+    return {
+      x: Math.floor((state.world.x + TILE_SIZE / 2) / TILE_SIZE),
+      y: Math.floor((state.world.y + TILE_SIZE / 2) / TILE_SIZE),
+    };
+  }
+
+  /** 걸어서 지나갈 수 없는 칸: 벽, 사람, 상자, 장치, 조사 지점. 포탈은 목적지일 때만 허용. */
+  _buildPathBlockers(state, map, goal) {
+    const blocked = new Set();
+    for (const npc of this.getActiveNpcs(state)) {
+      blocked.add(`${Math.floor((npc.px + TILE_SIZE / 2) / TILE_SIZE)},${Math.floor((npc.py + TILE_SIZE / 2) / TILE_SIZE)}`);
+    }
+    for (const list of [map.chests, map.switches, this.getActiveNodes(state, map)]) {
+      for (const ent of list || []) blocked.add(`${ent.x},${ent.y}`);
+    }
+    for (const p of map.portals || []) {
+      if (p.x !== goal.x || p.y !== goal.y) blocked.add(`${p.x},${p.y}`);
+    }
+    return blocked;
+  }
+
+  /** 너비 우선 탐색. goals 중 하나에 닿는 가장 짧은 길을 돌려준다. */
+  findPath(state, map, from, goals, goal = goals[0]) {
+    const goalSet = new Set(goals.map((g) => `${g.x},${g.y}`));
+    if (goalSet.has(`${from.x},${from.y}`)) return [];
+    const blocked = this._buildPathBlockers(state, map, goal);
+    const prev = new Map([[`${from.x},${from.y}`, null]]);
+    const queue = [from];
+    for (let head = 0; head < queue.length; head += 1) {
+      const cur = queue[head];
+      for (const vec of Object.values(DIR_VECTORS)) {
+        const nx = cur.x + vec.dx;
+        const ny = cur.y + vec.dy;
+        const k = `${nx},${ny}`;
+        if (prev.has(k) || blocked.has(k) || this.isTileSolid(state, map, nx, ny)) continue;
+        prev.set(k, cur);
+        if (goalSet.has(k)) {
+          const path = [{ x: nx, y: ny }];
+          let node = cur;
+          while (node && !(node.x === from.x && node.y === from.y)) {
+            path.unshift(node);
+            node = prev.get(`${node.x},${node.y}`);
+          }
+          return path;
+        }
+        queue.push({ x: nx, y: ny });
+      }
+    }
+    return null;
+  }
+
+  /** 그 칸에 말을 걸거나 조사할 것이 있으면 돌려준다. */
+  _entityAtTile(state, map, tx, ty) {
+    for (const npc of this.getActiveNpcs(state)) {
+      const nx = Math.floor((npc.px + TILE_SIZE / 2) / TILE_SIZE);
+      const ny = Math.floor((npc.py + TILE_SIZE / 2) / TILE_SIZE);
+      // 사람은 키가 커서 머리 위 칸을 눌러도 알아듣는다
+      if (nx === tx && (ny === ty || ny - 1 === ty)) return { x: nx, y: ny, npcId: npc.id };
+    }
+    for (const list of [map.chests, map.switches, this.getActiveNodes(state, map)]) {
+      for (const ent of list || []) {
+        if (ent.x === tx && ent.y === ty) return { x: ent.x, y: ent.y };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * 화면에서 고른 월드 좌표(px)로 걸어간다. 사람·상자·장치를 누르면 옆까지 가서 바로 상호작용한다.
+   * @returns {boolean} 갈 수 있으면 true
+   */
+  setMoveTarget(state, worldPx, worldPy) {
+    const map = this.getMapForState(state);
+    if (!map) return false;
+    const tx = Math.floor(worldPx / TILE_SIZE);
+    const ty = Math.floor(worldPy / TILE_SIZE);
+    const from = this._playerTile(state);
+    const entity = this._entityAtTile(state, map, tx, ty);
+    let goals = [{ x: tx, y: ty }];
+    if (entity) {
+      goals = Object.values(DIR_VECTORS)
+        .map((v) => ({ x: entity.x + v.dx, y: entity.y + v.dy }))
+        .filter((g) => !this.isTileSolid(state, map, g.x, g.y));
+    } else if (this.isTileSolid(state, map, tx, ty)) {
+      // 벽을 눌렀으면 가장 가까운 빈칸으로
+      goals = [];
+      for (let r = 1; r <= 2 && goals.length === 0; r += 1) {
+        for (let dy = -r; dy <= r; dy += 1) {
+          for (let dx = -r; dx <= r; dx += 1) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            if (!this.isTileSolid(state, map, tx + dx, ty + dy)) goals.push({ x: tx + dx, y: ty + dy });
+          }
+        }
+      }
+    }
+    if (goals.length === 0) {
+      this.moveTarget = null;
+      return false;
+    }
+    const path = this.findPath(state, map, from, goals, { x: tx, y: ty });
+    if (!path) {
+      this.moveTarget = null;
+      return false;
+    }
+    const end = path[path.length - 1] || from;
+    this.moveTarget = { path, goal: entity ? { x: entity.x, y: entity.y } : end, face: entity || null, stuck: 0 };
+    return true;
+  }
+
+  clearMoveTarget() {
+    this.moveTarget = null;
+  }
+
+  /** 예약된 길을 따라갈 방향. 도착하면 null을 돌려주고, 조사 대상이 있으면 arrived로 알린다. */
+  _steerAlongPath(state) {
+    const target = this.moveTarget;
+    if (!target) return null;
+    while (target.path.length > 0) {
+      const next = target.path[0];
+      const dx = next.x * TILE_SIZE - state.world.x;
+      const dy = next.y * TILE_SIZE - state.world.y;
+      if (Math.hypot(dx, dy) > 2.6) return { dx, dy, sprint: target.path.length > AUTO_SPRINT_TILES };
+      target.path.shift();
+    }
+    return { arrived: true };
   }
 
   _isRectWalkable(state, map, px, py) {
@@ -282,7 +529,7 @@ export class WorldEngine {
     const blockEntities = [
       ...(map.chests || []),
       ...(map.switches || []),
-      ...(map.nodes || []),
+      ...this.getActiveNodes(state, map),
     ];
     for (const ent of blockEntities) {
       const ex = ent.x * TILE_SIZE + TILE_SIZE / 2;
@@ -315,7 +562,7 @@ export class WorldEngine {
     }
   }
 
-  getFollowerPositions(state) {
+  getFollowerPositions(state, spacing = FOLLOWER_SPACING_PX) {
     const partyLen = state.party?.length || 1;
     const positions = [];
     const trail = state.world.trail || [];
@@ -326,7 +573,7 @@ export class WorldEngine {
     };
 
     for (let idx = 1; idx < partyLen; idx++) {
-      const targetDist = idx * FOLLOWER_SPACING_PX;
+      const targetDist = idx * spacing;
       let accumulated = 0;
       let prev = leaderPt;
       let chosen = null;
@@ -381,13 +628,43 @@ export class WorldEngine {
     const move = input ? input.getMoveVector() : { dx: 0, dy: 0 };
     let dx = move.dx;
     let dy = move.dy;
+    let autoSprint = false;
+    if (dx !== 0 || dy !== 0) {
+      this.moveTarget = null; // 직접 조작이 항상 우선한다
+    } else if (this.moveTarget) {
+      const steer = this._steerAlongPath(state);
+      if (steer?.arrived) {
+        const face = this.moveTarget.face;
+        this.moveTarget = null;
+        if (face) {
+          let fx = face.x * TILE_SIZE;
+          let fy = face.y * TILE_SIZE;
+          const npcState = face.npcId ? this.npcStates.get(face.npcId) : null;
+          if (npcState) {
+            fx = npcState.px;
+            fy = npcState.py;
+          }
+          state.world.dir = dirFromDelta(fx - state.world.x, fy - state.world.y, state.world.dir);
+          if (this.interact(state, callbacks)) return;
+        }
+      } else if (steer) {
+        dx = steer.dx;
+        dy = steer.dy;
+        autoSprint = steer.sprint;
+      }
+    }
     if (dx !== 0 || dy !== 0) {
       const len = Math.hypot(dx, dy);
       dx /= len;
       dy /= len;
-      const speed = input?.isSprintHeld?.() ? SPRINT_SPEED : WALK_SPEED;
-      const stepX = dx * speed * dt;
-      const stepY = dy * speed * dt;
+      const speed = autoSprint || input?.isSprintHeld?.() ? SPRINT_SPEED : WALK_SPEED;
+      let stepLen = speed * dt;
+      if (this.moveTarget?.path.length) {
+        const next = this.moveTarget.path[0];
+        stepLen = Math.min(stepLen, Math.hypot(next.x * TILE_SIZE - state.world.x, next.y * TILE_SIZE - state.world.y));
+      }
+      const stepX = dx * stepLen;
+      const stepY = dy * stepLen;
 
       state.world.dir = dirFromDelta(dx, dy, state.world.dir);
 
@@ -405,12 +682,27 @@ export class WorldEngine {
       }
 
       this.isMoving = moved;
+      this.isSprinting = moved && speed === SPRINT_SPEED;
+      if (this.moveTarget) {
+        // 돌아다니는 사람에게 막히면 길을 다시 찾고, 그래도 안 되면 멈춘다
+        this.moveTarget.stuck = moved ? 0 : this.moveTarget.stuck + dt;
+        if (this.moveTarget.stuck > 0.35) {
+          const { goal } = this.moveTarget;
+          this.moveTarget = null;
+          if (!this._repathed) {
+            this._repathed = true;
+            this.setMoveTarget(state, goal.x * TILE_SIZE + 1, goal.y * TILE_SIZE + 1);
+          }
+        } else if (moved) {
+          this._repathed = false;
+        }
+      }
       if (moved) {
         this._recordTrail(state, state.world.x, state.world.y, state.world.dir);
         this._stepAccum += speed * dt;
         if (this._stepAccum >= 26) {
           this._stepAccum = 0;
-          callbacks.onStep?.();
+          callbacks.onStep?.({ x: state.world.x, y: state.world.y, sprint: this.isSprinting });
         }
       }
     }
@@ -440,6 +732,7 @@ export class WorldEngine {
     if (this._activeTriggerCooldown <= 0) {
       for (const trg of map.triggers || []) {
         if (trg.onceFlag && state.flags?.[trg.onceFlag]) continue;
+        if (trg.requireFlag && !state.flags?.[trg.requireFlag]) continue;
         if (this._firedTriggers.has(trg.id)) continue;
         const w = trg.w || 1;
         const h = trg.h || 1;
@@ -747,12 +1040,29 @@ export class WorldEngine {
         return { kind: 'switch', entity: sw, playerCx, playerCy };
       }
     }
-    for (const node of map.nodes || []) {
+    for (const node of this.getActiveNodes(state, map)) {
       if (matchesTile(node)) {
         return { kind: 'node', entity: node, playerCx, playerCy };
       }
     }
     return null;
+  }
+
+  /** 이야기가 진행되면 주민의 말도 바뀐다. dialogueStages는 최신 단계부터 적는다. */
+  resolveNpcDialogueId(state, npc) {
+    const flags = state?.flags || {};
+    for (const stage of npc?.dialogueStages || []) {
+      if (flags[stage.flag]) return stage.dialogueId;
+    }
+    return npc?.dialogueId || null;
+  }
+
+  /** 아직 듣지 않은 새 이야기가 있는 주민인지(머리 위 말풍선 표시용). */
+  hasFreshDialogue(state, npc) {
+    if (npc?.eventId && isEventFresh(npc.eventId, state)) return true;
+    if (!npc?.dialogueStages?.length) return false;
+    const id = this.resolveNpcDialogueId(state, npc);
+    return Boolean(id) && !state?.world?.heardLines?.[id];
   }
 
   getFacingInteraction(state) {
@@ -768,7 +1078,7 @@ export class WorldEngine {
       if (entity.shopType) {
         return {
           kind: 'shop',
-          actionLabel: entity.shopType === 'weapon' ? '대장간' : '도구점',
+          actionLabel: getShopInfo(entity.shopType).label,
           targetName: entity.name,
           x: entity.x,
           y: entity.y,
@@ -797,7 +1107,8 @@ export class WorldEngine {
         return { kind: 'switch', actionLabel: '공명석 반전', targetName: entity.name || '고대 장치', x: entity.x, y: entity.y, px: entity.x * TILE_SIZE, py: entity.y * TILE_SIZE };
       }
       if (state.world.switches?.[entity.id]) return null;
-      return { kind: 'switch', actionLabel: '장치 작동', targetName: entity.name || '고대 장치', x: entity.x, y: entity.y, px: entity.x * TILE_SIZE, py: entity.y * TILE_SIZE };
+      const puzzle = map.puzzles?.[entity.puzzleGroup];
+      return { kind: 'switch', actionLabel: puzzle ? `${puzzle.label} 켜기` : '장치 작동', targetName: entity.name || '고대 장치', x: entity.x, y: entity.y, px: entity.x * TILE_SIZE, py: entity.y * TILE_SIZE };
     }
 
     if (kind === 'node') {
@@ -807,7 +1118,7 @@ export class WorldEngine {
       if (state.world.collectedNodes?.[entity.id]) return null;
       return {
         kind: 'node',
-        actionLabel: entity.kind === 'herb' ? '약초 채집' : '조사·회수',
+        actionLabel: entity.action || (entity.kind === 'herb' ? '약초 채집' : entity.kind === 'search' ? '뒤져 보기' : '조사·회수'),
         targetName: entity.name || '조사 지점',
         x: entity.x,
         y: entity.y,
@@ -896,6 +1207,7 @@ export class WorldEngine {
       callbacks.onNotice?.('이미 작동시킨 장치다.');
       return true;
     }
+    if (map.puzzles?.[sw.puzzleGroup]) return this._interactSequence(state, map, sw, callbacks);
     state.world.switches[sw.id] = true;
     if (sw.setsFlag) {
       const reqs = sw.requiresAllSwitches || [sw.id];
@@ -904,9 +1216,32 @@ export class WorldEngine {
       }
     }
     callbacks.onSwitchFlipped?.(sw);
-    if (sw.dialogueId) {
-      callbacks.onDialogue?.(sw.dialogueId, { switchObj: sw });
+    const complete = this._isSwitchEffective(state, sw);
+    const lineId = complete && sw.completeDialogueId ? sw.completeDialogueId : sw.dialogueId;
+    if (lineId) {
+      callbacks.onDialogue?.(lineId, { switchObj: sw });
     }
+    return true;
+  }
+
+  /** 정해진 차례로 켜야 하는 장치. 틀리면 모두 꺼진다. */
+  _interactSequence(state, map, sw, callbacks) {
+    const puzzle = map.puzzles[sw.puzzleGroup];
+    const group = map.switches.filter((s) => s.puzzleGroup === sw.puzzleGroup);
+    const lit = group.filter((s) => state.world.switches[s.id]).length;
+    callbacks.onSwitchFlipped?.(sw);
+    if (sw.puzzleOrder !== lit + 1) {
+      for (const s of group) state.world.switches[s.id] = false;
+      callbacks.onNotice?.(puzzle.wrong);
+      return true;
+    }
+    state.world.switches[sw.id] = true;
+    if (lit + 1 < group.length) {
+      callbacks.onNotice?.(`${puzzle.label}에 빛이 깃들었다. (${lit + 1}/${group.length})`);
+      return true;
+    }
+    state.flags[puzzle.solvedFlag] = true;
+    if (puzzle.dialogueId) callbacks.onDialogue?.(puzzle.dialogueId, { switchObj: sw });
     return true;
   }
 
@@ -929,10 +1264,14 @@ export class WorldEngine {
         st.targetPy = null;
         st.pauseTimer = Math.max(st.pauseTimer, 2.0);
       }
-      if (entity.dialogueId) {
-        callbacks.onDialogue?.(entity.dialogueId, { npc: entity });
+      const npcLine = this.resolveNpcDialogueId(state, entity);
+      if (entity.eventId && callbacks.onEvent?.(entity.eventId, { npc: entity, defaultDialogueId: npcLine })) return true;
+      if (npcLine) {
+        if (!state.world.heardLines) state.world.heardLines = {};
+        state.world.heardLines[npcLine] = true;
+        callbacks.onDialogue?.(npcLine, { npc: entity });
       } else if (entity.isHealStatue) {
-        this.healParty(state);
+        this.restoreParty(state);
         callbacks.onHeal?.(entity);
       } else if (entity.shopType) {
         callbacks.onOpenShop?.(entity.shopType, entity);
@@ -978,6 +1317,11 @@ export class WorldEngine {
         callbacks.onNotice?.('이미 조사한 장소다.');
         return true;
       }
+      if (entity.kind === 'event') {
+        callbacks.onEvent?.(entity.eventId, { node: entity });
+        return true;
+      }
+      if (entity.kind === 'search') return this._interactSearch(state, entity, callbacks);
       state.world.collectedNodes[entity.id] = true;
       if (entity.itemId) {
         const qty = entity.qty || 1;
@@ -994,12 +1338,32 @@ export class WorldEngine {
     return false;
   }
 
+  /** 통, 상자, 책장. 글만 있는 곳은 몇 번이고 다시 읽을 수 있다. */
+  _interactSearch(state, node, callbacks) {
+    const finds = Boolean(node.itemId || node.gold);
+    if (finds) state.world.collectedNodes[node.id] = true;
+    if (node.itemId) {
+      state.inventory[node.itemId] = (state.inventory[node.itemId] || 0) + (node.qty || 1);
+      this.recordQuestCollect(state, node.itemId, node.qty || 1);
+    }
+    if (node.gold) state.gold = (state.gold || 0) + node.gold;
+    if (finds) callbacks.onSearchFound?.(node);
+    if (node.text) callbacks.onDialogue?.([{ speaker: node.name, portraitId: null, text: node.text }], { node });
+    return true;
+  }
+
   healParty(state) {
     for (const hero of state.party || []) {
       hero.hp = hero.maxHp;
       hero.mp = hero.maxMp;
       hero.statuses = [];
     }
+  }
+
+  /** 여신상의 완전 회복. 장비로 늘어난 최대치까지 채운다(v7은 맨몸 최대치까지만 채웠다). */
+  restoreParty(state) {
+    this.healParty(state);
+    for (const hero of state.party || []) fillHeroVitals(hero);
   }
 
   // =========================================================================
@@ -1043,7 +1407,7 @@ export class WorldEngine {
     for (const questId of Object.keys(state.quests.active || {})) {
       if (!state.quests.active[questId] || state.quests.completed?.[questId]) continue;
       const q = getQuest(questId);
-      if (!q || q.type !== 'collect' || q.targetId !== itemId) continue;
+      if (!q || q.type !== 'collect' || q.live || q.targetId !== itemId) continue;
       const cur = state.quests.progress[questId] || 0;
       state.quests.progress[questId] = Math.min(q.requiredCount, cur + count);
     }
@@ -1065,7 +1429,7 @@ export class WorldEngine {
     const q = getQuest(questId);
     if (!q) return false;
     if (!state.quests.active?.[questId] || state.quests.completed?.[questId]) return false;
-    return (state.quests.progress?.[questId] || 0) >= q.requiredCount;
+    return getQuestProgress(state, q) >= q.requiredCount;
   }
 
   claimQuestReward(state, questId) {
@@ -1090,7 +1454,7 @@ export class WorldEngine {
     const levelUps = [];
     if (q.rewardXp && Array.isArray(state.party)) {
       for (const hero of state.party) {
-        const ups = this._applyHeroXp(hero, q.rewardXp);
+        const ups = applyHeroXp(hero, q.rewardXp);
         if (ups > 0) levelUps.push({ heroId: hero.id, level: hero.level });
       }
     }
@@ -1102,31 +1466,5 @@ export class WorldEngine {
       items: q.rewardItems || [],
       levelUps,
     };
-  }
-
-  _applyHeroXp(hero, xp) {
-    hero.xp = (hero.xp || 0) + xp;
-    let ups = 0;
-    const def = HERO_DEFS[hero.id];
-    while (hero.xp >= nextLevelXp(hero.level)) {
-      hero.xp -= nextLevelXp(hero.level);
-      hero.level += 1;
-      ups += 1;
-      if (def) {
-        const rebuilt = createHeroInstance(def, hero.level);
-        const hpGain = Math.max(0, rebuilt.maxHp - hero.maxHp);
-        const mpGain = Math.max(0, rebuilt.maxMp - hero.maxMp);
-        hero.maxHp = rebuilt.maxHp;
-        hero.maxMp = rebuilt.maxMp;
-        hero.hp = Math.min(hero.maxHp, (hero.hp || 0) + hpGain);
-        hero.mp = Math.min(hero.maxMp, (hero.mp || 0) + mpGain);
-        hero.atk = rebuilt.atk;
-        hero.def = rebuilt.def;
-        hero.mag = rebuilt.mag;
-        hero.spd = rebuilt.spd;
-        hero.skills = rebuilt.skills;
-      }
-    }
-    return ups;
   }
 }

@@ -1,88 +1,11 @@
 // Five interconnected world maps compiled from ASCII legends with strict dimension & collision integrity
 
-const LEGEND = {
-  '.': { ground: 'grass', decor: null, overhead: null, solid: false },
-  ',': { ground: 'grass_flower', decor: null, overhead: null, solid: false },
-  'p': { ground: 'dirt_path', decor: null, overhead: null, solid: false },
-  'c': { ground: 'cobble', decor: null, overhead: null, solid: false },
-  'w': { ground: 'wood_floor', decor: null, overhead: null, solid: false },
-  'b': { ground: 'wood_bridge', decor: null, overhead: null, solid: false },
-  's': { ground: 'stone_floor', decor: null, overhead: null, solid: false },
-  'r': { ground: 'ruins_floor', decor: null, overhead: null, solid: false },
-  'a': { ground: 'sanctum_floor', decor: null, overhead: null, solid: false },
-  'R': { ground: 'carpet_red', decor: null, overhead: null, solid: false },
-  'B': { ground: 'carpet_blue', decor: null, overhead: null, solid: false },
-  '~': { ground: 'water', decor: null, overhead: null, solid: true },
-  '#': { ground: 'wall_stone', decor: null, overhead: null, solid: true },
-  'W': { ground: 'wall_wood', decor: null, overhead: null, solid: true },
-  'U': { ground: 'wall_ruins', decor: null, overhead: null, solid: true },
-  'X': { ground: 'wall_sanctum', decor: null, overhead: null, solid: true },
-  '^': { ground: 'cliff', decor: null, overhead: null, solid: true },
-  'T': { ground: 'tree_base', decor: null, overhead: 'tree_canopy', solid: true },
-  'h': { ground: 'hedge', decor: null, overhead: null, solid: true },
-  'F': { ground: 'cobble', decor: 'fountain', overhead: null, solid: true },
-  'L': { ground: 'cobble', decor: 'lamp', overhead: null, solid: true },
-  'S': { ground: 'stone_floor', decor: 'statue', overhead: null, solid: true },
-  'P': { ground: 'ruins_floor', decor: 'pillar', overhead: 'pillar_top', solid: true },
-  'Z': { ground: 'sanctum_floor', decor: 'brazier', overhead: null, solid: true },
-  'A': { ground: 'carpet_red', decor: 'altar', overhead: null, solid: true },
-  'V': { ground: 'water', decor: 'vine_barrier', overhead: null, solid: true },
-  'G': { ground: 'ruins_floor', decor: 'gate_closed', overhead: null, solid: true },
-  '1': { ground: 'wood_floor', decor: null, overhead: 'roof_red', solid: true },
-  '2': { ground: 'wood_floor', decor: null, overhead: 'roof_blue', solid: true },
-  '3': { ground: 'stone_floor', decor: null, overhead: 'roof_gold', solid: true },
-  '+': { ground: 'cobble', decor: 'sign', overhead: null, solid: true },
-  'O': { ground: 'grass', decor: 'bush', overhead: null, solid: true },
-  'D': { ground: 'wall_wood', decor: 'house_door', overhead: null, solid: true },
-  'H': { ground: 'wall_wood', decor: 'house_window', overhead: null, solid: true },
-  'o': { ground: 'wood_floor', decor: 'barrel', overhead: null, solid: true },
-  'k': { ground: 'wood_floor', decor: 'shop_counter', overhead: null, solid: true },
-  'f': { ground: 'cobble', decor: 'wooden_fence', overhead: null, solid: true },
-  'q': { ground: 'cobble', decor: 'flower_planter', overhead: null, solid: true },
-  'g': { ground: 'cobble', decor: 'house_door', overhead: null, solid: true },
-  'C': { ground: 'stone_floor', decor: 'cathedral_wall', overhead: null, solid: true },
-  'J': { ground: 'stone_floor', decor: 'cathedral_glass', overhead: null, solid: true },
-};
-
-function compileAsciiMap(rows, extraLegend = {}) {
-  const height = rows.length;
-  const width = rows[0]?.length || 0;
-  const ground = [];
-  const decor = [];
-  const overhead = [];
-  const collision = [];
-
-  for (let y = 0; y < height; y++) {
-    const row = rows[y];
-    if (row.length !== width) {
-      throw new Error(`Map row ${y} width mismatch: expected ${width}, got ${row.length}`);
-    }
-    const gRow = [];
-    const dRow = [];
-    const oRow = [];
-    const cRow = [];
-    for (let x = 0; x < width; x++) {
-      const ch = row[x];
-      const spec = extraLegend[ch] || LEGEND[ch];
-      if (!spec) {
-        throw new Error(`Unknown map legend char '${ch}' at (${x}, ${y})`);
-      }
-      gRow.push(spec.ground);
-      dRow.push(spec.decor ?? null);
-      oRow.push(spec.overhead ?? null);
-      cRow.push(Boolean(spec.solid));
-    }
-    ground.push(gRow);
-    decor.push(dRow);
-    overhead.push(oRow);
-    collision.push(cRow);
-  }
-
-  return { width, height, ground, decor, overhead, collision };
-}
+import { compileAsciiMap } from './mapKit.mjs';
+import { ELMHEART_EXTRA, TOWN_MAPS, buildElmheart, eventNode, search } from './mapsTown.mjs';
+import { WILD_MAPS } from './mapsWild.mjs';
 
 // ===========================================================================
-// 1. Elmheart Town (28x20)
+// 1. Elmheart Town (옛 중심가 28x20, v9에서 46x46으로 확장)
 // ===========================================================================
 const ELMHEART_ROWS = [
   'TTTTTTTTTTTTTTTTTTTTTTTTTTTT',
@@ -107,14 +30,14 @@ const ELMHEART_ROWS = [
   'TTTTTTTTTTTTTTTTTTTTTTTTTTTT',
 ];
 
-const elmheartCompiled = compileAsciiMap(ELMHEART_ROWS);
+const elmheartCompiled = buildElmheart(ELMHEART_ROWS);
 
 // ===========================================================================
 // 2. Windwhisper Road (32x20)
 // ===========================================================================
 const WINDWHISPER_ROWS = [
   'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
-  'T..,,,.......^^~^.......pppppp.T',
+  'T.^p^,.......^^~^.......pppppp.T',
   'T............^~~^.......p....p.T',
   'T..OOOO......^~~^..,,,..p.OO.p.T',
   'T.....pppppp..~~^.......p....p.T',
@@ -136,6 +59,7 @@ const WINDWHISPER_ROWS = [
 ];
 
 const windwhisperCompiled = compileAsciiMap(WINDWHISPER_ROWS);
+windwhisperCompiled.decor[1][3] = 'cave_mouth';
 
 // ===========================================================================
 // 3. Sylphid Woods (32x22)
@@ -150,7 +74,7 @@ const SYLPHID_ROWS = [
   'TTT...pp...TTq.....qTT...pp...TT',
   'TTT..pp...TT..,,,,,..TT...pp..TT',
   'TTT..p....T...........T....p..TT',
-  'TTT..p....T..ppppppp..T....p..TT',
+  'pppppp....T..ppppppp..T....p..TT',
   'TTT..p.OO.T..p.....p..T.OO.p..TT',
   'TTT~~~~~~~~~~~VVVVV~~~~~~~~~~~TT',
   'TTT~~~~~~~~~~~VVVVV~~~~~~~~~~~TT',
@@ -198,6 +122,7 @@ const ASHEN_RUINS_ROWS = [
 ];
 
 const ashenRuinsCompiled = compileAsciiMap(ASHEN_RUINS_ROWS);
+ashenRuinsCompiled.decor[20][6] = 'crypt_stairs';
 
 // ===========================================================================
 // 5. Ashen Sanctum (28x22)
@@ -230,15 +155,23 @@ const ASHEN_SANCTUM_ROWS = [
 const ashenSanctumCompiled = compileAsciiMap(ASHEN_SANCTUM_ROWS);
 
 export const MAPS = Object.freeze({
+  ...TOWN_MAPS,
+  ...WILD_MAPS,
   elmheart_town: {
     id: 'elmheart_town',
     name: '엘름하트 변경 마을',
     subtitle: 'Elmheart Frontier Town',
     bgm: 'town',
+    ambient: [
+      { kind: 'petals', interval: 0.55 },
+      { kind: 'pollen', interval: 0.5 },
+      { kind: 'butterflies', interval: 2.4 },
+    ],
     ...elmheartCompiled,
     spawns: {
       default: { x: 13, y: 13, dir: 'down' },
       from_road: { x: 25, y: 10, dir: 'left' },
+      ...ELMHEART_EXTRA.spawns,
     },
     portals: [
       {
@@ -249,6 +182,7 @@ export const MAPS = Object.freeze({
         targetSpawn: 'from_town',
         label: '바람결 가도로',
       },
+      ...ELMHEART_EXTRA.portals,
     ],
     npcs: [
       {
@@ -262,9 +196,16 @@ export const MAPS = Object.freeze({
         idleLook: true,
         isGuild: true,
         dialogueId: 'dlg_npc_guild',
+        dialogueStages: [
+          { flag: 'sanctumGateOpen', dialogueId: 'dlg_npc_guild_gate' },
+          { flag: 'treantDefeated', dialogueId: 'dlg_npc_guild_ruins' },
+          { flag: 'ravenJoined', dialogueId: 'dlg_npc_guild_woods' },
+        ],
       },
       {
         id: 'npc_blacksmith',
+        eventId: 'bron_talk',
+        hideFlag: 'bronJoined',
         name: '대장장이 브론',
         spriteId: 'npc_smith',
         x: 5,
@@ -274,6 +215,36 @@ export const MAPS = Object.freeze({
         idleLook: true,
         shopType: 'weapon',
         dialogueId: 'dlg_npc_blacksmith',
+        dialogueStages: [
+          { flag: 'sanctumGateOpen', dialogueId: 'dlg_npc_blacksmith_gate' },
+          { flag: 'treantDefeated', dialogueId: 'dlg_npc_blacksmith_ruins' },
+          { flag: 'ravenJoined', dialogueId: 'dlg_npc_blacksmith_woods' },
+        ],
+      },
+      {
+        id: 'npc_blacksmith_toby',
+        name: '견습 대장장이 토비',
+        spriteId: 'folk_apprentice',
+        x: 5,
+        y: 5,
+        dir: 'down',
+        wanderRadius: 0,
+        idleLook: true,
+        shopType: 'weapon',
+        requireFlag: 'bronJoined',
+        dialogueId: 'dlg_npc_toby',
+      },
+      {
+        id: 'npc_gate_guard',
+        name: '신참 경비병 노아',
+        spriteId: 'folk_guard_red',
+        x: 24,
+        y: 9,
+        dir: 'left',
+        wanderRadius: 0,
+        idleLook: true,
+        requireFlag: 'marcoJoined',
+        dialogueId: 'dlg_npc_gate_guard',
       },
       {
         id: 'npc_merchant',
@@ -286,6 +257,11 @@ export const MAPS = Object.freeze({
         idleLook: true,
         shopType: 'item',
         dialogueId: 'dlg_npc_merchant',
+        dialogueStages: [
+          { flag: 'sanctumGateOpen', dialogueId: 'dlg_npc_merchant_gate' },
+          { flag: 'treantDefeated', dialogueId: 'dlg_npc_merchant_ruins' },
+          { flag: 'ravenJoined', dialogueId: 'dlg_npc_merchant_woods' },
+        ],
       },
       {
         id: 'npc_priest',
@@ -297,6 +273,11 @@ export const MAPS = Object.freeze({
         wanderRadius: 0,
         idleLook: true,
         dialogueId: 'dlg_npc_priest',
+        dialogueStages: [
+          { flag: 'sanctumGateOpen', dialogueId: 'dlg_npc_priest_gate' },
+          { flag: 'treantDefeated', dialogueId: 'dlg_npc_priest_ruins' },
+          { flag: 'ravenJoined', dialogueId: 'dlg_npc_priest_woods' },
+        ],
       },
       {
         id: 'npc_villager_1',
@@ -307,6 +288,11 @@ export const MAPS = Object.freeze({
         dir: 'right',
         wanderRadius: 1.25,
         dialogueId: 'dlg_npc_elder',
+        dialogueStages: [
+          { flag: 'sanctumGateOpen', dialogueId: 'dlg_npc_elder_gate' },
+          { flag: 'treantDefeated', dialogueId: 'dlg_npc_elder_ruins' },
+          { flag: 'ravenJoined', dialogueId: 'dlg_npc_elder_woods' },
+        ],
       },
       {
         id: 'npc_villager_2',
@@ -317,9 +303,16 @@ export const MAPS = Object.freeze({
         dir: 'left',
         wanderRadius: 1.25,
         dialogueId: 'dlg_npc_lina',
+        dialogueStages: [
+          { flag: 'sanctumGateOpen', dialogueId: 'dlg_npc_lina_gate' },
+          { flag: 'treantDefeated', dialogueId: 'dlg_npc_lina_ruins' },
+          { flag: 'ravenJoined', dialogueId: 'dlg_npc_lina_woods' },
+        ],
       },
       {
         id: 'npc_villager_3',
+        eventId: 'marco_talk',
+        hideFlag: 'marcoJoined',
         name: '경비대원 마르코',
         spriteId: 'npc_guard',
         x: 24,
@@ -328,9 +321,16 @@ export const MAPS = Object.freeze({
         wanderRadius: 0,
         idleLook: true,
         dialogueId: 'dlg_npc_guard',
+        dialogueStages: [
+          { flag: 'sanctumGateOpen', dialogueId: 'dlg_npc_guard_gate' },
+          { flag: 'treantDefeated', dialogueId: 'dlg_npc_guard_ruins' },
+          { flag: 'ravenJoined', dialogueId: 'dlg_npc_guard_woods' },
+        ],
       },
       {
         id: 'npc_villager_4',
+        eventId: 'ellen_talk',
+        hideFlag: 'ellenJoined',
         name: '여행 음유시인 엘렌',
         spriteId: 'npc_bard',
         x: 8,
@@ -338,6 +338,11 @@ export const MAPS = Object.freeze({
         dir: 'up',
         wanderRadius: 1.25,
         dialogueId: 'dlg_npc_bard',
+        dialogueStages: [
+          { flag: 'sanctumGateOpen', dialogueId: 'dlg_npc_bard_gate' },
+          { flag: 'treantDefeated', dialogueId: 'dlg_npc_bard_ruins' },
+          { flag: 'ravenJoined', dialogueId: 'dlg_npc_bard_woods' },
+        ],
       },
       {
         id: 'statue_town',
@@ -349,6 +354,7 @@ export const MAPS = Object.freeze({
         isHealStatue: true,
         dialogueId: 'dlg_heal_statue',
       },
+      ...ELMHEART_EXTRA.npcs,
     ],
     chests: [
       {
@@ -367,9 +373,11 @@ export const MAPS = Object.freeze({
         qty: 2,
         gold: 100,
       },
+      ...ELMHEART_EXTRA.chests,
     ],
     switches: [],
-    nodes: [],
+    nodes: ELMHEART_EXTRA.nodes,
+    isTown: true,
     symbols: [],
     triggers: [
       {
@@ -389,11 +397,17 @@ export const MAPS = Object.freeze({
     name: '바람결 가도',
     subtitle: 'Windwhisper Road',
     bgm: 'field',
+    ambient: [
+      { kind: 'pollen', interval: 0.32 },
+      { kind: 'leaves', interval: 0.7 },
+      { kind: 'butterflies', interval: 2.8 },
+    ],
     ...windwhisperCompiled,
     spawns: {
       default: { x: 2, y: 10, dir: 'right' },
       from_town: { x: 2, y: 10, dir: 'right' },
       from_woods: { x: 29, y: 3, dir: 'down' },
+      from_mine: { x: 3, y: 2, dir: 'down' },
     },
     portals: [
       {
@@ -412,8 +426,11 @@ export const MAPS = Object.freeze({
         targetSpawn: 'from_road',
         label: '실피드 숲으로',
       },
+      { id: 'pt_road_to_mine', x: 3, y: 1, targetMap: 'old_mine', targetSpawn: 'from_road', label: '바람결 폐광으로' },
     ],
-    npcs: [],
+    npcs: [
+      { id: 'npc_road_peddler', name: '쉬어 가는 행상', spriteId: 'folk_swordsman', x: 22, y: 5, dir: 'down', wanderRadius: 0, idleLook: true, dialogueId: 'dlg_npc_road_peddler', dialogueStages: [{ flag: 'golemDefeated', dialogueId: 'dlg_npc_road_peddler_after' }] },
+    ],
     chests: [
       {
         id: 'chest_road_1',
@@ -464,8 +481,12 @@ export const MAPS = Object.freeze({
         questId: 'q_herb_gather',
         dialogueId: 'dlg_herb_found',
       },
+      eventNode('ev_road_camp', 22, 2, '여행자의 모닥불', 'campfire', { prop: 'campfire', action: '쉬어 가기', repeat: true }),
+      search('sr_road_stump', 5, 17, '속이 빈 그루터기', { item: 'it_return_feather', qty: 2, prop: 'sparkle' }),
     ],
     symbols: [
+      { id: 'sym_road_gold', enemySpriteId: 'slime_gold', groupId: 'grp_road_gold', x: 4, y: 14, patrol: [{ x: 4, y: 14 }, { x: 4, y: 17 }], sightRange: 3, chance: 0.25 },
+      { id: 'sym_road_bandits', enemySpriteId: 'bandit_archer', groupId: 'grp_road_bandits', x: 21, y: 16, patrol: [{ x: 20, y: 16 }, { x: 25, y: 16 }], sightRange: 4, requireFlag: 'ravenJoined' },
       {
         id: 'sym_road_slime_1',
         enemySpriteId: 'slime_azure',
@@ -523,11 +544,17 @@ export const MAPS = Object.freeze({
     name: '실피드 정령의 숲',
     subtitle: 'Sylphid Spirit Woods',
     bgm: 'woods',
+    ambient: [
+      { kind: 'fireflies', interval: 0.4 },
+      { kind: 'leaves', interval: 0.6 },
+      { kind: 'motes', interval: 0.45 },
+    ],
     ...sylphidCompiled,
     spawns: {
       default: { x: 16, y: 20, dir: 'up' },
       from_road: { x: 16, y: 20, dir: 'up' },
       from_ruins: { x: 16, y: 2, dir: 'down' },
+      from_swamp: { x: 1, y: 9, dir: 'right' },
     },
     portals: [
       {
@@ -548,6 +575,7 @@ export const MAPS = Object.freeze({
         blockedDialogueId: 'dlg_woods_blocked',
         label: '잿빛 고대 유적으로',
       },
+      { id: 'pt_woods_to_swamp', x: 0, y: 9, targetMap: 'mist_swamp', targetSpawn: 'from_woods', label: '안개 늪으로' },
     ],
     npcs: [
       {
@@ -639,6 +667,7 @@ export const MAPS = Object.freeze({
         questId: 'q_lost_lockbox',
         dialogueId: 'dlg_lockbox_found',
       },
+      eventNode('ev_woods_shrine', 22, 17, '이끼 덮인 제단', 'old_shrine', { prop: 'grave', action: '살펴보기' }),
       {
         id: 'node_woods_stele',
         kind: 'tablet',
@@ -649,6 +678,7 @@ export const MAPS = Object.freeze({
       },
     ],
     symbols: [
+      { id: 'sym_woods_bandits', enemySpriteId: 'bandit_archer', groupId: 'grp_woods_bandits', x: 25, y: 14, patrol: [{ x: 25, y: 14 }, { x: 27, y: 13 }], sightRange: 4 },
       {
         id: 'sym_woods_1',
         enemySpriteId: 'treant_wild',
@@ -694,11 +724,16 @@ export const MAPS = Object.freeze({
     name: '잿빛 고대 유적',
     subtitle: 'Ashen Ancient Ruins',
     bgm: 'dungeon',
+    ambient: [
+      { kind: 'motes', interval: 0.35 },
+      { kind: 'ash', interval: 0.5 },
+    ],
     ...ashenRuinsCompiled,
     spawns: {
       default: { x: 17, y: 22, dir: 'up' },
       from_woods: { x: 17, y: 22, dir: 'up' },
       from_sanctum: { x: 17, y: 5, dir: 'down' },
+      from_crypt: { x: 7, y: 19, dir: 'right' },
     },
     portals: [
       {
@@ -719,6 +754,7 @@ export const MAPS = Object.freeze({
         blockedDialogueId: 'dlg_sanctum_locked',
         label: '잿빛 성소로',
       },
+      { id: 'pt_ruins_to_crypt', x: 6, y: 20, targetMap: 'ashen_crypt', targetSpawn: 'from_ruins', label: '잿빛 지하 묘역으로' },
     ],
     npcs: [
       {
@@ -767,6 +803,7 @@ export const MAPS = Object.freeze({
         requiresAllSwitches: ['sw_seal_crimson', 'sw_seal_azure'],
         setsFlag: 'sanctumGateOpen',
         dialogueId: 'dlg_ruins_seals',
+        completeDialogueId: 'dlg_ruins_gate_open',
         opensTiles: [
           { x: 17, y: 4, ground: 'carpet_red', decor: 'gate_open' },
         ],
@@ -779,6 +816,7 @@ export const MAPS = Object.freeze({
         requiresAllSwitches: ['sw_seal_crimson', 'sw_seal_azure'],
         setsFlag: 'sanctumGateOpen',
         dialogueId: 'dlg_ruins_seals',
+        completeDialogueId: 'dlg_ruins_gate_open',
         opensTiles: [
           { x: 17, y: 4, ground: 'carpet_red', decor: 'gate_open' },
         ],
@@ -848,6 +886,7 @@ export const MAPS = Object.freeze({
         questId: 'q_ancient_tablets',
         dialogueId: 'dlg_tablet_3',
       },
+      eventNode('ev_ruins_camp', 24, 20, '꺼지지 않은 모닥불', 'campfire', { prop: 'campfire', action: '쉬어 가기', repeat: true }),
       {
         id: 'node_ruins_plaque',
         kind: 'tablet',
@@ -858,6 +897,7 @@ export const MAPS = Object.freeze({
       },
     ],
     symbols: [
+      { id: 'sym_ruins_zealot', enemySpriteId: 'cult_zealot', groupId: 'grp_ruins_zealots', x: 24, y: 17, patrol: [{ x: 22, y: 17 }, { x: 30, y: 17 }], sightRange: 4 },
       {
         id: 'sym_ruins_1',
         enemySpriteId: 'skeleton_knight',
@@ -903,6 +943,10 @@ export const MAPS = Object.freeze({
     name: '잿빛 성소: 심연의 제단',
     subtitle: 'Ashen Sanctum - Abyssal Altar',
     bgm: 'dungeon',
+    ambient: [
+      { kind: 'embers', interval: 0.22 },
+      { kind: 'ash', interval: 0.45 },
+    ],
     ...ashenSanctumCompiled,
     spawns: {
       default: { x: 14, y: 20, dir: 'up' },
@@ -958,7 +1002,10 @@ export const MAPS = Object.freeze({
     ],
     switches: [],
     nodes: [],
-    symbols: [],
+    symbols: [
+      { id: 'sym_sanctum_1', enemySpriteId: 'cult_zealot', groupId: 'grp_sanctum_zealots', x: 8, y: 10, patrol: [{ x: 7, y: 10 }, { x: 10, y: 10 }], sightRange: 3, requireFlag: 'cultCaptainDefeated' },
+      { id: 'sym_sanctum_2', enemySpriteId: 'gargoyle_obsidian', groupId: 'grp_sanctum_zealots', x: 20, y: 10, patrol: [{ x: 18, y: 10 }, { x: 21, y: 10 }], sightRange: 3, requireFlag: 'cultCaptainDefeated' },
+    ],
     triggers: [
       {
         id: 'trg_sanctum_captain',

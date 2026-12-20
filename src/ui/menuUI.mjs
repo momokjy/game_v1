@@ -1,18 +1,22 @@
+import { fixJosa } from '../core/korean.mjs';
 import {
   DISPLAY_WIDTH,
   DISPLAY_HEIGHT,
   TILE_SIZE,
   GAME_TITLE,
   GAME_SUBTITLE,
-  QUEST_IDS,
   EQUIPMENT_SLOTS,
   SAVE_SLOTS,
 } from '../core/constants.mjs';
-import { computeHeroTotalStats, nextLevelXp } from '../core/contracts.mjs';
-import { SKILLS } from '../data/skills.mjs';
-import { ITEMS, SHOP_STOCK } from '../data/items.mjs';
-import { QUESTS } from '../data/quests.mjs';
+import { computeHeroTotalStats } from '../core/contracts.mjs';
+
+import { ITEMS } from '../data/items.mjs';
+import { getShopInfo, getShopStock } from '../data/shops.mjs';
+import { getEpilogue } from '../data/epilogues.mjs';
+import { computeClearRank } from '../core/progression.mjs';
+import { QUESTS, getQuestProgress } from '../data/quests.mjs';
 import { MAPS } from '../data/maps.mjs';
+import { getGuidePoint, getObjective } from '../world/objective.mjs';
 import {
   FONT_FAMILY,
   THEME_COLORS,
@@ -22,27 +26,45 @@ import {
   drawBar,
   drawBadgePill,
   drawPortraitBox,
-  drawGothicFiligree,
   drawCrestRibbon,
   drawTextShadow,
   wrapKoreanText,
   drawItemIconBox,
   getItemAccentColor,
 } from './uiTheme.mjs';
+import { DIFFICULTIES, DIFFICULTY_ORDER } from '../data/difficulty.mjs';
+import { syncCodex } from '../core/loot.mjs';
+import { getCodexCounts } from '../core/codex.mjs';
+import { getBondLevel } from '../core/partyOps.mjs';
+import { useFieldItem } from '../core/fieldItems.mjs';
+import { gearPanel } from './panels/gearPanel.mjs';
+import { bagPanel } from './panels/bagPanel.mjs';
+import { skillPanel } from './panels/skillPanel.mjs';
+import { partyPanel } from './panels/partyPanel.mjs';
+import { questPanel, getQuestList, renderQuestList, syncQuestList, QUEST_ACTION } from './panels/questPanel.mjs';
+import { codexPanel } from './panels/codexPanel.mjs';
+import { settingsPanel } from './panels/settingsPanel.mjs';
+import { FORGE_MODES, forgePanel } from './panels/forgePanel.mjs';
+import { drawGearCard, scoreGear } from './gearView.mjs';
 
 const PAUSE_TABS = [
-  { id: 'status', label: '상태·장비' },
-  { id: 'items', label: '아이템' },
-  { id: 'skills', label: '기술·마법' },
-  { id: 'quests', label: '의뢰·퀘스트' },
-  { id: 'save', label: '저장·불러오기' },
+  { id: 'status', label: '장비', panel: gearPanel },
+  { id: 'items', label: '가방', panel: bagPanel },
+  { id: 'skills', label: '기술', panel: skillPanel },
+  { id: 'party', label: '동료', panel: partyPanel },
+  { id: 'quests', label: '의뢰', panel: questPanel },
+  { id: 'codex', label: '도감', panel: codexPanel },
+  { id: 'save', label: '저장', panel: null },
+  { id: 'settings', label: '설정', panel: settingsPanel },
 ];
-
-const EQUIP_SLOT_LABELS = Object.freeze({
-  weapon: '무기',
-  armor: '방어구',
-  accessory: '장신구',
-});
+const tabRect = (idx) => ({ x: 34 + idx * 134, y: 28, w: 128, h: 42 });
+const SHOP_MODES = Object.freeze({ weapon: ['buy', 'sell', 'enhance', 'craft', 'melt'], item: ['buy', 'sell'] });
+const SHOP_MODE_LABELS = Object.freeze({ buy: '구매', sell: '판매', enhance: '강화', craft: '제작', melt: '분해' });
+const isEquipShop = (shopType) => ['weapon', 'blacksmith', 'armor', 'equip'].includes(shopType);
+const shopModes = (shopType) => SHOP_MODES[isEquipShop(shopType) ? 'weapon' : 'item'];
+const SHOP_ROWS = 9;
+const SHOP_SCROLL = Object.freeze({ x: 644, y: 112, w: 38, h: 462 });
+const TITLE_BUTTON = Object.freeze({ x: 44, y: 608, w: 260, h: 34 });
 
 const STAT_DELTA_KEYS = [
   { key: 'atk', label: 'ATK' },
@@ -92,14 +114,19 @@ function itemIconOptions(renderer, def) {
     iconImg: resolveItemIcon(renderer, def.id),
     showIconSlot: true,
     iconBorderColor: getItemAccentColor(def),
+    iconDef: def,
+    labelColor: def.rarity ? getItemAccentColor(def) : null,
   };
 }
 
 const ITEM_TYPE_LABELS = Object.freeze({
   weapon: '무기',
-  armor: '방어구',
+  head: '머리',
+  armor: '갑옷',
   accessory: '장신구',
+  relic: '성흔석',
   consumable: '소모품',
+  material: '재료',
   key: '중요 아이템',
 });
 
@@ -121,46 +148,8 @@ const ITEM_STAT_LABELS = Object.freeze({
   eva: '회피',
 });
 
-function formatItemStatsSummary(def) {
-  if (!def || !def.stats) return '';
-  const parts = [];
-  for (const [key, val] of Object.entries(def.stats)) {
-    if (!val) continue;
-    const label = ITEM_STAT_LABELS[key] || key;
-    const isPct = key === 'crit' || key === 'eva';
-    const num = isPct ? Math.round(val * 100) : val;
-    parts.push(`${label} ${num > 0 ? '+' : ''}${num}${isPct ? '%' : ''}`);
-  }
-  return parts.join(' · ');
-}
 
-function getQuestRewardEntries(q) {
-  return (q?.rewardItems || q?.rewards?.items || []).map((ri) => {
-    const iid = typeof ri === 'string' ? ri : (ri.itemId || ri.id);
-    const qty = typeof ri === 'object' ? (ri.qty ?? ri.count ?? 1) : 1;
-    return { id: iid, qty, def: ITEMS?.[iid] || null };
-  });
-}
 
-function drawRewardRow(ctx, renderer, quest, x, y, size, fontSize = 15) {
-  const gold = quest.rewardGold ?? quest.rewards?.gold ?? 0;
-  ctx.save();
-  ctx.font = `${fontSize}px ${FONT_FAMILY}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  const goldText = `보상: ${gold} G`;
-  drawTextShadow(ctx, goldText, x, y + size / 2, '#9ff2c4');
-  let cx = x + (ctx.measureText?.(goldText)?.width ?? goldText.length * 12) + 16;
-  for (const entry of getQuestRewardEntries(quest)) {
-    drawItemIconBox(ctx, resolveItemIcon(renderer, entry.id), cx, y, size, {
-      borderColor: getItemAccentColor(entry.def),
-    });
-    const label = `${entry.def?.name || entry.id}${entry.qty > 1 ? ` ×${entry.qty}` : ''}`;
-    drawTextShadow(ctx, label, cx + size + 8, y + size / 2, '#ffe9a8');
-    cx += size + 8 + (ctx.measureText?.(label)?.width ?? label.length * 12) + 18;
-  }
-  ctx.restore();
-}
 
 function resolveTitleBg(renderer) {
   if (!renderer) return null;
@@ -194,17 +183,12 @@ function getQuestDef(questId) {
   return QUESTS[questId] || null;
 }
 
-function getAllQuests() {
-  if (!QUESTS) return [];
-  if (Array.isArray(QUESTS)) return QUESTS;
-  return QUEST_IDS.map((id) => QUESTS[id]).filter(Boolean);
-}
 
 function getQuestStatus(quest, gameState, worldEngine) {
   const qid = quest.id;
   const qState = gameState?.quests || {};
   if (qState.completed?.[qid]) return '보상 수령';
-  const prog = qState.progress?.[qid] || 0;
+  const prog = getQuestProgress(gameState, quest);
   const target = quest.targetCount ?? quest.requiredCount ?? quest.count ?? 1;
   const canComplete = worldEngine && typeof worldEngine.canTurnInQuest === 'function'
     ? worldEngine.canTurnInQuest(gameState, qid)
@@ -253,52 +237,62 @@ function computeEquipStatDeltas(hero, slot, candidateItem) {
   return deltas;
 }
 
-function isConsumableItem(item) {
-  if (!item) return false;
-  return Boolean(
-    item.category === 'consumable' ||
-    item.type === 'consumable' ||
-    item.healHp ||
-    item.healMp ||
-    item.revive ||
-    item.effect?.healHp ||
-    item.effect?.healMp ||
-    item.effect?.revive,
-  );
+
+function getShopItems(shopType, gameState = null) {
+  return getShopStock(shopType, gameState).map((id) => ITEMS[id]).filter(Boolean);
 }
 
-function getShopItems(shopType) {
-  if (!ITEMS) return [];
-  const isEquipShop = shopType === 'weapon' || shopType === 'blacksmith' || shopType === 'armor' || shopType === 'equip';
-  const stockKey = isEquipShop ? 'weapon' : 'item';
-  if (SHOP_STOCK && Array.isArray(SHOP_STOCK[stockKey])) {
-    return SHOP_STOCK[stockKey].map((id) => ITEMS[id]).filter(Boolean);
-  }
-  return Object.values(ITEMS).filter((item) => {
-    if (!item || !item.price || item.price <= 0 || item.shop === false || item.unbuyable) return false;
-    const slot = getItemSlot(item);
-    if (isEquipShop) return Boolean(slot);
-    return isConsumableItem(item);
-  });
+
+
+const DIRECTION_WORDS = ['동쪽', '남동쪽', '남쪽', '남서쪽', '서쪽', '북서쪽', '북쪽', '북동쪽'];
+
+function toTile(px) {
+  return (Number.isFinite(px) ? px : 0) / TILE_SIZE;
 }
 
-function getObjectiveText(gameState) {
-  const flags = gameState?.flags || {};
-  if (!flags.introDone) return '엘름하트 마을을 둘러보고 모험 채비를 갖추자';
-  if (!flags.ravenJoined) return '바람결 가도를 지나 실피드 고대림으로 향하자';
-  if (!flags.treantDefeated) return '실피드 고대림 심부의 타락한 수호수를 정화하자';
-  if (!flags.sanctumGateOpen) return '잿빛 지하유적의 홍연·창월 봉인석을 해제하자';
-  if (!flags.valenDefeated) return '잿빛 제단 심층부에서 집행관 발렌과 결전하자';
-  return '에스텔리아의 여명을 맞이했다';
+/** 목표까지의 방향과 거리. 나침반 바늘과 목표 문구가 같은 값을 쓴다. */
+function getGuideBearing(gameState) {
+  const guide = getGuidePoint(gameState);
+  if (!guide) return null;
+  const dx = guide.x - toTile(gameState?.world?.x);
+  const dy = guide.y - toTile(gameState?.world?.y);
+  const steps = Math.round(Math.abs(dx) + Math.abs(dy));
+  const angle = Math.atan2(dy, dx);
+  const octant = ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
+  const label = steps <= 1 ? '바로 앞' : `${DIRECTION_WORDS[octant]} ${steps}칸`;
+  return { guide, angle, steps, label: guide.viaPortal ? `${label} 출구` : label };
 }
 
-function computeClearRank(gameState) {
-  if (gameState?.clearRank) return gameState.clearRank;
-  const playSec = gameState?.playTimeSec || 0;
-  const completedQuests = Object.keys(gameState?.quests?.completed || {}).length;
-  if (completedQuests >= 3 && playSec < 3600) return 'S';
-  if (completedQuests >= 2) return 'A';
-  return 'B';
+const MINIMAP_GROUND = Object.freeze({
+  grass: '#4b7a3c',
+  grass_flower: '#588a48',
+  dirt_path: '#b08a58',
+  dirt: '#b08a58',
+  cobble: '#a48d6c',
+  wood_floor: '#8a6540',
+  wood_bridge: '#8a6540',
+  stone_floor: '#8d95a6',
+  ruins_floor: '#676d82',
+  sanctum_floor: '#5c4270',
+  carpet_red: '#93303f',
+  carpet_blue: '#3b5796',
+  cathedral_floor: '#9aa0ae',
+  tree_base: '#1f4426',
+  hedge: '#2a5a2c',
+  cliff: '#5d5040',
+  wall_ruins: '#1b1c28',
+  wall_sanctum: '#170d22',
+});
+
+function minimapCellColor(mapDef, c, r, walkable) {
+  const over = mapDef?.overhead?.[r]?.[c];
+  if (over === 'roof_red') return '#8f3d36';
+  if (over === 'roof_blue') return '#3c5391';
+  if (over === 'roof_gold') return '#a9852f';
+  const base = MINIMAP_GROUND[mapDef?.ground?.[r]?.[c]];
+  if (!base) return walkable ? '#6e563d' : '#2a1a13';
+  const isBlock = !walkable && !/^(tree|hedge|cliff|wall)/.test(mapDef.ground[r][c]);
+  return isBlock ? '#4a3a2c' : base;
 }
 
 export class MenuUI {
@@ -324,18 +318,35 @@ export class MenuUI {
     this.itemIndex = 0;
     this.itemTargetMode = false;
     this.itemTargetIndex = 0;
+    this.equipArmed = -1; // 누름으로 고른 칸. 한 번 더 누르면 장착한다
+    this.itemArmed = -1;
+    this.bagFilter = 'all';
+    this.codexPage = 'weapon';
+    this.codexIndex = 0;
+    this.optIndex = 1;
+    this.partyIndex = 0;
+    this.partyPick = null;
+    this.forgeFlash = 0;
+    this.meltConfirm = false;
+    this.difficultyIndex = 1;
     this.skillIndex = 0;
     this.questIndex = 0;
     this.saveIndex = 0;
     this.saveActionMode = 0; // 0: save, 1: load (for manual slots)
     this.toastText = '';
     this.toastTimer = 0;
+    this.toastBad = false;
+    this.titleConfirm = false; // 타이틀로 나가기 한 번 더 확인
+    this._scroll = { items: 0, shop: 0, equip: 0, codex: 0, quest: 0 };
+    this._lastMouseX = -1;
+    this._lastMouseY = -1;
 
     // Shop state
     this.shopMode = 'buy'; // 'buy' | 'sell'
     this.shopIndex = 0;
     this.shopHeroIndex = 0;
     this.shopQty = 1;
+    this.shopArmedIndex = -1; // 클릭으로 고른 줄. 한 번 더 누르면 거래한다
 
     // Guild state
     this.guildIndex = 0;
@@ -354,9 +365,71 @@ export class MenuUI {
     }
   }
 
-  _showToast(msg) {
-    this.toastText = msg;
+  _showToast(msg, bad = false) {
+    this.toastText = msg ? fixJosa(msg) : msg;
     this.toastTimer = 2.2;
+    this.toastBad = bad;
+  }
+
+  _drawToast(ctx, x, y, w, h, fontSize) {
+    if (!this.toastText) return;
+    drawBadgePill(ctx, x, y, w, h, this.toastText, {
+      bgTop: this.toastBad ? '#6b2230' : '#1f5438',
+      bgBot: this.toastBad ? '#33101a' : '#103020',
+      borderColor: this.toastBad ? THEME_COLORS.negative : THEME_COLORS.positive,
+      textColor: '#ffffff',
+      fontSize,
+    });
+  }
+
+  /** 마우스가 실제로 움직였을 때만 참. 가만히 둔 커서가 키보드 선택을 빼앗지 않게 한다. */
+  _pointerMoved(input) {
+    const mx = input.mouse?.x ?? -1;
+    const my = input.mouse?.y ?? -1;
+    const moved = mx !== this._lastMouseX || my !== this._lastMouseY || Boolean(input.mouse?.justClicked);
+    this._lastMouseX = mx;
+    this._lastMouseY = my;
+    return moved && Boolean(input.mouse?.inside);
+  }
+
+  /** 긴 목록에서 지금 보여 줄 첫 줄. 고른 줄이 늘 화면 안에 들어오게 한다. */
+  _listStart(key, index, total, visible) {
+    let start = this._scroll[key] || 0;
+    if (index < start) start = index;
+    if (index >= start + visible) start = index - visible + 1;
+    start = Math.max(0, Math.min(Math.max(0, total - visible), start));
+    this._scroll[key] = start;
+    return start;
+  }
+
+  /** 휠이나 ▲▼로 목록을 넘기고, 화면 안에 남은 줄 번호를 돌려준다. */
+  _scrollList(key, delta, index, total, visible) {
+    if (total <= visible) return index;
+    const start = Math.max(0, Math.min(total - visible, (this._scroll[key] || 0) + delta));
+    this._scroll[key] = start;
+    return Math.max(start, Math.min(start + visible - 1, index));
+  }
+
+  /** 목록 오른쪽의 ▲▼ 버튼과 위치 막대. */
+  _registerListScroll(key, rect, total, visible, onScroll) {
+    if (total <= visible) return;
+    this.buttons.register({ id: `scroll_${key}_up`, x: rect.x, y: rect.y, w: rect.w, h: 40, onClick: () => onScroll(-1) });
+    this.buttons.register({ id: `scroll_${key}_down`, x: rect.x, y: rect.y + rect.h - 40, w: rect.w, h: 40, onClick: () => onScroll(1) });
+  }
+
+  _drawListScroll(ctx, key, rect, total, visible) {
+    if (total <= visible) return;
+    const start = this._scroll[key] || 0;
+    drawBevelButton(ctx, rect.x, rect.y, rect.w, 40, '▲', { fontSize: 14, disabled: start <= 0 });
+    drawBevelButton(ctx, rect.x, rect.y + rect.h - 40, rect.w, 40, '▼', { fontSize: 14, disabled: start >= total - visible });
+    const trackY = rect.y + 46;
+    const trackH = rect.h - 92;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.fillRect(rect.x + rect.w / 2 - 3, trackY, 6, trackH);
+    const knobH = Math.max(18, trackH * (visible / total));
+    const knobY = trackY + (trackH - knobH) * (start / Math.max(1, total - visible));
+    ctx.fillStyle = THEME_COLORS.goldBright;
+    ctx.fillRect(rect.x + rect.w / 2 - 3, knobY, 6, knobH);
   }
 
   _tickToast(dt) {
@@ -379,6 +452,32 @@ export class MenuUI {
         y: 540,
         w: 240,
         h: 46,
+        onClick: () => {
+          this._playSfx('cancel');
+          this.titleModal = null;
+        },
+      });
+      return;
+    }
+
+    if (this.titleModal === 'difficulty') {
+      DIFFICULTY_ORDER.forEach((id, idx) => {
+        this.buttons.register({
+          id: `title_diff_${id}`,
+          x: 320,
+          y: 206 + idx * 80,
+          w: 640,
+          h: 70,
+          data: { type: 'title_diff', idx },
+          onClick: () => this._startWithDifficulty(id, callbacks),
+        });
+      });
+      this.buttons.register({
+        id: 'title_diff_back',
+        x: 520,
+        y: 540,
+        w: 240,
+        h: 44,
         onClick: () => {
           this._playSfx('cancel');
           this.titleModal = null;
@@ -443,10 +542,17 @@ export class MenuUI {
     });
   }
 
+  _startWithDifficulty(id, callbacks) {
+    this._playSfx('confirm');
+    this.titleModal = null;
+    callbacks?.onNewGame?.({ difficulty: id });
+  }
+
   _triggerTitleAction(actionId, saveManager, callbacks) {
     if (actionId === 'new_game') {
       this._playSfx('confirm');
-      callbacks?.onNewGame?.();
+      this.difficultyIndex = 1;
+      this.titleModal = 'difficulty';
     } else if (actionId === 'continue') {
       if (!saveManager || !saveManager.hasAnySave()) {
         this._playSfx('cancel');
@@ -474,6 +580,7 @@ export class MenuUI {
       const hit = this.buttons.hitTest(mx, my, false);
       if (hit?.data?.type === 'title_cmd') this.titleIndex = hit.data.idx;
       if (hit?.data?.type === 'continue_slot') this.continueIndex = hit.data.idx;
+      if (hit?.data?.type === 'title_diff') this.difficultyIndex = hit.data.idx;
     }
 
     if (input.mouse?.justClicked) {
@@ -483,6 +590,20 @@ export class MenuUI {
 
     if (this.titleModal === 'controls') {
       if (input.isConfirmPressed?.() || input.isCancelPressed?.()) {
+        this._playSfx('cancel');
+        this.titleModal = null;
+      }
+      return;
+    }
+
+    if (this.titleModal === 'difficulty') {
+      const n = DIFFICULTY_ORDER.length;
+      const dir = input.getDirPressed?.();
+      if (dir === 'up' || dir === 'down') {
+        this.difficultyIndex = (this.difficultyIndex + (dir === 'up' ? n - 1 : 1)) % n;
+        this._playSfx('cursor');
+      } else if (input.isConfirmPressed?.()) this._startWithDifficulty(DIFFICULTY_ORDER[this.difficultyIndex], callbacks);
+      else if (input.isCancelPressed?.()) {
         this._playSfx('cancel');
         this.titleModal = null;
       }
@@ -575,7 +696,7 @@ export class MenuUI {
 
     // Ornate game logo plaque
     drawWindow(ctx, 210, 88, 860, 210, { alpha: 0.88, filigree: true });
-    drawCrestRibbon(ctx, DISPLAY_WIDTH / 2, 88, 340, 'LEGEND OF ESTELLIA IV');
+    drawCrestRibbon(ctx, DISPLAY_WIDTH / 2, 88, 340, 'CHRONICLE OF ESTELLIA');
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -586,7 +707,7 @@ export class MenuUI {
     drawTextShadow(ctx, `《${GAME_TITLE}》`, DISPLAY_WIDTH / 2, 192, '#fff5d4', 'rgba(28, 6, 8, 0.96)');
 
     ctx.font = `16px ${FONT_FAMILY}`;
-    drawTextShadow(ctx, '32-Bit Tactical Story JRPG · 1996 Classic Homage', DISPLAY_WIDTH / 2, 248, '#e6d4b8');
+    drawTextShadow(ctx, '성흔을 지닌 이들의 여정 · 전술 스토리 RPG', DISPLAY_WIDTH / 2, 248, '#e6d4b8');
 
     // Menu buttons
     const hasSave = Boolean(saveManager && saveManager.hasAnySave());
@@ -613,7 +734,24 @@ export class MenuUI {
     );
 
     // Modals
-    if (this.titleModal === 'continue') {
+    if (this.titleModal === 'difficulty') {
+      drawWindow(ctx, 280, 130, 720, 476, { alpha: 0.97, title: '난이도를 골라 주세요' });
+      DIFFICULTY_ORDER.forEach((id, idx) => {
+        const d = DIFFICULTIES[id];
+        const y = 206 + idx * 80;
+        drawBevelButton(ctx, 320, y, 640, 70, '', { selected: idx === this.difficultyIndex });
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.font = `bold 20px ${FONT_FAMILY}`;
+        drawTextShadow(ctx, d.name, 344, y + 24, ['#9ff2c4', '#ffe394', '#ffb070', '#ff7f90'][idx]);
+        ctx.font = `14px ${FONT_FAMILY}`;
+        drawTextShadow(ctx, d.desc, 344, y + 50, '#eef3ff');
+      });
+      ctx.textAlign = 'center';
+      ctx.font = `13px ${FONT_FAMILY}`;
+      drawTextShadow(ctx, '메뉴의 [설정]에서 언제든 바꿀 수 있습니다', DISPLAY_WIDTH / 2, 186, THEME_COLORS.textMuted);
+      drawBevelButton(ctx, 520, 540, 240, 44, '뒤로 (Esc)', { fontSize: 16 });
+    } else if (this.titleModal === 'continue') {
       drawWindow(ctx, 300, 146, 680, 444, { alpha: 0.96, title: '저장 데이터 불러오기' });
       const slots = saveManager ? saveManager.listSlots() : [];
       slots.forEach((slot, idx) => {
@@ -644,20 +782,21 @@ export class MenuUI {
     } else if (this.titleModal === 'controls') {
       drawWindow(ctx, 290, 130, 700, 476, { alpha: 0.97, title: '조작 안내' });
       const rows = [
-        ['필드 이동', '방향키 / WASD (Shift: 달리기)'],
-        ['대화 · 조사 · 결정', 'Z / Enter / Space / 마우스 좌클릭'],
-        ['메뉴 · 취소', 'X / Esc / 마우스 우클릭'],
-        ['미니맵 토글', 'M 키 또는 우측 상단 [지도(M)] 버튼'],
-        ['전술 전투', '그리드 타일 클릭 또는 방향키 커서, 배후(1.3x)/측면(1.15x) 공략'],
-        ['S-Craft 필살기', 'CP 100 도달 시 [필살기] 커맨드로 전용 컷인 초필살기 발동'],
+        ['이동', '방향키 · WASD (Shift 달리기) / 가고 싶은 바닥을 클릭'],
+        ['대화 · 조사 · 결정', 'Z · Enter · Space / 사람·상자·장치를 클릭'],
+        ['메뉴 · 취소', 'X · Esc / 마우스 우클릭'],
+        ['지도', 'M 키 또는 오른쪽 위 [지도] 버튼'],
+        ['전투 위치 잡기', '배후 1.3배 · 측면 1.15배 · 고지대 · 협공 (T: 위협 범위)'],
+        ['성흔 가속', 'CP 60을 써서 그 동료의 차례를 앞당김 (숫자 1~4)'],
+        ['필살기', 'CP 100부터 발동, CP 200이면 위력이 더 커짐'],
       ];
       rows.forEach(([k, v], i) => {
-        const ry = 196 + i * 52;
-        ctx.font = `bold 17px ${FONT_FAMILY}`;
+        const ry = 188 + i * 48;
+        ctx.font = `bold 16px ${FONT_FAMILY}`;
         ctx.textAlign = 'left';
-        drawTextShadow(ctx, k, 334, ry, THEME_COLORS.textGold);
-        ctx.font = `16px ${FONT_FAMILY}`;
-        drawTextShadow(ctx, v, 504, ry, '#eef3ff');
+        drawTextShadow(ctx, k, 322, ry, THEME_COLORS.textGold);
+        ctx.font = `15px ${FONT_FAMILY}`;
+        drawTextShadow(ctx, v, 478, ry, '#eef3ff');
       });
       drawBevelButton(ctx, 520, 540, 240, 46, '닫기 (Esc / 클릭)', { selected: true, fontSize: 17 });
     }
@@ -703,7 +842,8 @@ export class MenuUI {
     });
   }
 
-  _drawSunCompassMedallion(ctx, cx, cy, r = 24, angle = 0) {
+  /** 나침반. needle(라디안)을 주면 붉은 바늘이 다음 목표 쪽을 가리킨다. */
+  _drawSunCompassMedallion(ctx, cx, cy, r = 24, needle = null) {
     if (!ctx) return;
     ctx.save();
     if (typeof ctx.beginPath === 'function' && typeof ctx.arc === 'function') {
@@ -730,7 +870,7 @@ export class MenuUI {
       // 8-point golden sun-compass needles
       if (typeof ctx.moveTo === 'function' && typeof ctx.lineTo === 'function') {
         for (let i = 0; i < 8; i += 1) {
-          const theta = angle * 0.15 + (i * Math.PI) / 4;
+          const theta = (i * Math.PI) / 4;
           const major = i % 2 === 0;
           const tipR = major ? r - 3 : r - 8;
           const sideR = major ? 4.2 : 2.6;
@@ -747,9 +887,25 @@ export class MenuUI {
           ctx.lineTo(px2, py2);
           ctx.closePath();
           ctx.fillStyle = major
-            ? (i === 6 ? THEME_COLORS.rubyBright : THEME_COLORS.goldHighlight)
+            ? (needle === null ? THEME_COLORS.goldHighlight : THEME_COLORS.bronzeMid)
             : THEME_COLORS.bronzeLip;
           ctx.fill();
+        }
+        if (needle !== null && Number.isFinite(needle)) {
+          const nx = Math.cos(needle);
+          const ny = Math.sin(needle);
+          const tip = r - 1;
+          ctx.beginPath();
+          ctx.moveTo(cx + nx * tip, cy + ny * tip);
+          ctx.lineTo(cx - ny * 6, cy + nx * 6);
+          ctx.lineTo(cx - nx * 8, cy - ny * 8);
+          ctx.lineTo(cx + ny * 6, cy - nx * 6);
+          ctx.closePath();
+          ctx.fillStyle = THEME_COLORS.rubyBright;
+          ctx.fill();
+          ctx.strokeStyle = '#ffe9b8';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
         }
       }
 
@@ -826,26 +982,35 @@ export class MenuUI {
     drawTextShadow(ctx, `✦ ${mapName}`, 32, 24, THEME_COLORS.textGold);
 
     ctx.font = `13px ${FONT_FAMILY}`;
-    const objLines = wrapKoreanText(ctx, `목표: ${getObjectiveText(gameState)}`, 390);
+    const bearing = getGuideBearing(gameState);
+    const objLines = wrapKoreanText(ctx, `목표: ${getObjective(gameState).text}`, 390);
     objLines.slice(0, 2).forEach((line, i) => {
       drawTextShadow(ctx, line, 32, 50 + i * 18, THEME_COLORS.textPrimary);
     });
 
+    if (bearing) {
+      ctx.font = `bold 13px ${FONT_FAMILY}`;
+      ctx.textAlign = 'right';
+      drawTextShadow(ctx, `➤ ${bearing.label}`, 424, 28, '#ffb9a4');
+      ctx.textAlign = 'left';
+    }
+
     // Top-right: Golden Sun-Compass Medallion + Crimson-Framed Gold (G) & Party Mini-Strip
     drawWindow(ctx, 820, 14, 444, 98, { alpha: 0.92, cornerOrnaments: true });
-    this._drawSunCompassMedallion(ctx, 856, 46, 22, time || this.elapsed);
+    this._drawSunCompassMedallion(ctx, 856, 46, 22, bearing ? bearing.angle : null);
 
     const party = Array.isArray(gameState.party) ? gameState.party : [];
     party.slice(0, 4).forEach((hero, idx) => {
       const totals = computeHeroTotalStats(hero, ITEMS || {});
       const hx = 890 + idx * 91;
-      const hy = 22;
-      ctx.font = `bold 11px ${FONT_FAMILY}`;
+      const hy = 24;
+      ctx.font = `bold 12px ${FONT_FAMILY}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      drawTextShadow(ctx, `${hero.name} L${hero.level}`, hx, hy, THEME_COLORS.textPrimary);
-      drawBar(ctx, hx, hy + 15, 86, 9, (hero.hp ?? 0) / Math.max(1, totals.maxHp), THEME_COLORS.hpFill);
-      drawBar(ctx, hx, hy + 27, 86, 7, (hero.mp ?? 0) / Math.max(1, totals.maxMp), THEME_COLORS.mpFill);
+      const low = hero.hp <= 0 || hero.hp / Math.max(1, totals.maxHp) < 0.3;
+      drawTextShadow(ctx, `${hero.name} Lv${hero.level}`, hx, hy, low ? THEME_COLORS.negative : THEME_COLORS.textPrimary);
+      drawBar(ctx, hx, hy + 16, 86, 8, (hero.hp ?? 0) / Math.max(1, totals.maxHp), THEME_COLORS.hpFill);
+      drawBar(ctx, hx, hy + 27, 86, 6, (hero.mp ?? 0) / Math.max(1, totals.maxMp), THEME_COLORS.mpFill);
     });
 
     drawBadgePill(ctx, 830, 74, 136, 28, `${gameState.gold ?? 0} G`, {
@@ -919,7 +1084,7 @@ export class MenuUI {
             isWater = true;
           }
         }
-        ctx.fillStyle = isWater ? '#24587a' : walkable ? '#6e563d' : '#2a1a13';
+        ctx.fillStyle = isWater && !walkable ? '#2c6a92' : minimapCellColor(mapDef, c, r, walkable);
         ctx.fillRect(areaX + c * cellW, areaY + r * cellH, Math.ceil(cellW), Math.ceil(cellH));
       }
     }
@@ -948,11 +1113,13 @@ export class MenuUI {
     });
 
     // NPCs
-    const npcs = worldEngine?.npcs || mapDef?.npcs || [];
+    const npcs = worldEngine?.getActiveNpcs?.(gameState) || mapDef?.npcs || [];
     npcs.forEach((npc) => {
-      const tx = npc.tx ?? Math.floor((npc.x ?? 0) / TILE_SIZE);
-      const ty = npc.ty ?? Math.floor((npc.y ?? 0) / TILE_SIZE);
-      const pos = toMiniPos(tx, ty);
+      // 움직이는 주민은 px/py(픽셀), 지도 자료는 x/y(타일)
+      const pos = toMiniPos(
+        Number.isFinite(npc.px) ? npc.px / TILE_SIZE : npc.x ?? 0,
+        Number.isFinite(npc.py) ? npc.py / TILE_SIZE : npc.y ?? 0,
+      );
       ctx.fillStyle = '#62f295';
       ctx.fillRect(pos.x - 2.5, pos.y - 2.5, 5, 5);
     });
@@ -968,6 +1135,16 @@ export class MenuUI {
       ctx.fillStyle = '#ff546b';
       ctx.fillRect(pos.x - 3, pos.y - 3, 6, 6);
     });
+
+    // 다음 목표
+    const guide = getGuidePoint(gameState);
+    if (guide) {
+      const gp = toMiniPos(guide.x, guide.y);
+      const gr = 6 + Math.sin((time || this.elapsed) * 4) * 1.6;
+      ctx.strokeStyle = '#ffb83c';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(gp.x - gr, gp.y - gr, gr * 2, gr * 2);
+    }
 
     // Player pulsing marker
     const ptx = (gameState.world?.x ?? 0) / TILE_SIZE;
@@ -988,7 +1165,8 @@ export class MenuUI {
       ['#62f295', 'NPC'],
       ['#ff546b', '적'],
       ['#ffe066', '상자'],
-      ['#5ee8ff', '포탈'],
+      ['#5ee8ff', '출구'],
+      ['#ffb83c', '목표'],
     ];
     let lx = mx + 20;
     const ly = my + mh - 20;
@@ -1002,32 +1180,11 @@ export class MenuUI {
 
   // ==================== PAUSE MENU ====================
 
-  _getInventoryEntries(gameState) {
-    const inv = gameState?.inventory || {};
-    return Object.entries(inv)
-      .filter(([, qty]) => qty > 0)
-      .map(([id, qty]) => ({ id, qty, def: ITEMS?.[id] || { id, name: id, description: '' } }));
-  }
 
-  _getEquippableCandidates(gameState, hero, slot) {
-    const inv = gameState?.inventory || {};
-    const list = [];
-    if (hero?.equipment?.[slot]) {
-      list.push({ id: null, name: '[장비 해제]', qty: 1, isUnequip: true });
-    }
-    for (const [id, qty] of Object.entries(inv)) {
-      if (!qty || qty <= 0) continue;
-      const def = ITEMS?.[id];
-      if (!def || getItemSlot(def) !== slot) continue;
-      if (!canHeroEquip(hero, def)) continue;
-      list.push({ ...def, id, qty });
-    }
-    return list;
-  }
 
   _equipCandidate(gameState, hero, slot, candidate) {
     if (!gameState || !hero) return;
-    if (!hero.equipment) hero.equipment = { weapon: null, armor: null, accessory: null };
+    if (!hero.equipment) hero.equipment = Object.fromEntries(EQUIPMENT_SLOTS.map((s) => [s, null]));
     if (!gameState.inventory) gameState.inventory = {};
 
     const prevId = hero.equipment[slot];
@@ -1049,58 +1206,62 @@ export class MenuUI {
     this._playSfx('switch');
   }
 
+
+
+  /** 물건을 쓰고 결과를 알린다. 효과가 없으면 물건을 축내지 않는다. */
   _useFieldItem(gameState, entry, targetHero) {
-    if (!gameState || !entry || !targetHero) return false;
-    const def = entry.def;
-    if (!isConsumableItem(def)) return false;
+    const r = useFieldItem(gameState, entry?.id, targetHero);
+    this._playSfx(r.ok ? 'heal' : 'cancel');
+    this._showToast(r.message, !r.ok);
+    return r.ok;
+  }
 
-    const totals = computeHeroTotalStats(targetHero, ITEMS || {});
-    const isRevive = Boolean(def.revive || def.effect?.revive);
-    if (targetHero.hp <= 0 && !isRevive) {
-      this._playSfx('cancel');
-      return false;
-    }
+  _saveToSlot(slotId, gameState, saveManager, callbacks) {
+    const mapName = MAPS?.[gameState?.world?.mapId]?.name || '';
+    if (callbacks?.onSave) callbacks.onSave(slotId);
+    else saveManager?.save(slotId, gameState, mapName);
+    this._playSfx('confirm');
+    this._showToast(`${SLOT_LABELS[slotId]}에 저장되었습니다!`);
+  }
 
-    const healHp = def.healHp ?? def.effect?.healHp ?? 0;
-    const healMp = def.healMp ?? def.effect?.healMp ?? 0;
-    if (isRevive && targetHero.hp <= 0) {
-      const ratio = def.reviveRatio ?? def.effect?.healRatio ?? 0.5;
-      targetHero.hp = Math.max(1, Math.round(totals.maxHp * ratio));
-    } else if (healHp > 0) {
-      targetHero.hp = Math.min(totals.maxHp, targetHero.hp + healHp);
+  _requestTitle(callbacks) {
+    if (!this.titleConfirm) {
+      this.titleConfirm = true;
+      this._playSfx('cursor');
+      this._showToast('저장하지 않은 진행은 사라집니다. 한 번 더 누르면 나갑니다', true);
+      return;
     }
-    if (healMp > 0) {
-      targetHero.mp = Math.min(totals.maxMp, targetHero.mp + healMp);
-    }
+    this.titleConfirm = false;
+    this._playSfx('confirm');
+    callbacks?.onTitle?.();
+  }
 
-    gameState.inventory[entry.id] = Math.max(0, (gameState.inventory[entry.id] || 0) - 1);
-    if (gameState.inventory[entry.id] === 0) delete gameState.inventory[entry.id];
-    this._playSfx('heal');
-    this._showToast(`${targetHero.name}에게 ${def.name} 사용!`);
-    return true;
+  _questStatus(quest, gameState, worldEngine = null) {
+    return getQuestStatus(quest, gameState, worldEngine);
+  }
+
+  _getInventoryEntries(gameState) {
+    return Object.entries(gameState?.inventory || {})
+      .filter(([id, qty]) => qty > 0 && ITEMS[id])
+      .map(([id, qty]) => ({ id, qty, def: ITEMS[id] }));
+  }
+
+  _setTab(idx, gameState = null) {
+    this.tabIndex = (idx + PAUSE_TABS.length) % PAUSE_TABS.length;
+    this.equipPickerOpen = false;
+    this.itemTargetMode = false;
+    this.partyPick = null;
+    this.equipArmed = -1;
+    this.itemArmed = -1;
+    if (gameState) syncCodex(gameState);
+    this._playSfx('cursor');
   }
 
   _syncPauseButtons(gameState, saveManager, callbacks) {
     this.buttons.clear();
-    const party = gameState?.party || [];
-
     PAUSE_TABS.forEach((tab, idx) => {
-      this.buttons.register({
-        id: `pause_tab_${tab.id}`,
-        x: 34 + idx * 212,
-        y: 28,
-        w: 202,
-        h: 42,
-        data: { type: 'tab', idx },
-        onClick: () => {
-          this._playSfx('cursor');
-          this.tabIndex = idx;
-          this.equipPickerOpen = false;
-          this.itemTargetMode = false;
-        },
-      });
+      this.buttons.register({ id: `pause_tab_${tab.id}`, ...tabRect(idx), data: { type: 'tab', idx }, onClick: () => this._setTab(idx, gameState) });
     });
-
     this.buttons.register({
       id: 'pause_close',
       x: 1112,
@@ -1112,147 +1273,56 @@ export class MenuUI {
         callbacks?.onClose?.();
       },
     });
+    const partySize = gameState?.party?.length || 0;
+    this.heroIndex = Math.max(0, Math.min(partySize - 1, this.heroIndex));
+    const tab = PAUSE_TABS[this.tabIndex] || PAUSE_TABS[0];
+    if (tab.panel) tab.panel.sync(this, gameState, callbacks);
+    else this._syncSaveButtons(gameState, saveManager, callbacks);
+  }
 
-    const activeTab = PAUSE_TABS[this.tabIndex]?.id;
-
-    if (activeTab === 'status' || activeTab === 'skills') {
-      party.forEach((hero, idx) => {
+  _syncSaveButtons(gameState, saveManager, callbacks) {
+    const slots = saveManager ? saveManager.listSlots() : [];
+    slots.forEach((slot, idx) => {
+      const sy = 122 + idx * 124;
+      if (slot.slotId !== SAVE_SLOTS.AUTO) {
         this.buttons.register({
-          id: `pause_hero_${idx}`,
-          x: 42,
-          y: 102 + idx * 116,
-          w: 266,
-          h: 104,
-          data: { type: 'hero', idx },
-          onClick: () => {
-            this._playSfx('cursor');
-            this.heroIndex = idx;
-            this.equipPickerOpen = false;
-            this.skillIndex = 0;
-          },
-        });
-      });
-    }
-
-    if (activeTab === 'status') {
-      EQUIPMENT_SLOTS.forEach((slot, idx) => {
-        this.buttons.register({
-          id: `pause_slot_${slot}`,
-          x: 696,
-          y: 134 + idx * 54,
-          w: 536,
-          h: 44,
-          data: { type: 'slot', idx },
-          onClick: () => {
-            this._playSfx('confirm');
-            this.slotIndex = idx;
-            this.equipPickerOpen = true;
-            this.equipPickIndex = 0;
-          },
-        });
-      });
-
-      if (this.equipPickerOpen) {
-        const hero = party[this.heroIndex];
-        const slot = EQUIPMENT_SLOTS[this.slotIndex];
-        const candidates = this._getEquippableCandidates(gameState, hero, slot);
-        candidates.slice(0, 6).forEach((cand, idx) => {
-          this.buttons.register({
-            id: `pause_equip_cand_${idx}`,
-            x: 696,
-            y: 344 + idx * 48,
-            w: 536,
-            h: 42,
-            data: { type: 'equip_cand', idx, cand },
-            onClick: () => {
-              this.equipPickIndex = idx;
-              this._equipCandidate(gameState, hero, slot, cand);
-              this.equipPickerOpen = false;
-            },
-          });
-        });
-      }
-    } else if (activeTab === 'items') {
-      const items = this._getInventoryEntries(gameState);
-      items.slice(0, 10).forEach((entry, idx) => {
-        this.buttons.register({
-          id: `pause_item_${idx}`,
-          x: 44,
-          y: 106 + idx * 50,
-          w: 636,
-          h: 44,
-          data: { type: 'item', idx, entry },
-          onClick: () => {
-            this.itemIndex = idx;
-            if (isConsumableItem(entry.def)) {
-              this._playSfx('confirm');
-              this.itemTargetMode = true;
-              this.itemTargetIndex = 0;
-            }
-          },
-        });
-      });
-
-      if (this.itemTargetMode) {
-        const entry = items[this.itemIndex];
-        party.forEach((hero, idx) => {
-          this.buttons.register({
-            id: `pause_item_target_${idx}`,
-            x: 710,
-            y: 320 + idx * 62,
-            w: 516,
-            h: 54,
-            data: { type: 'item_target', idx },
-            onClick: () => {
-              this.itemTargetIndex = idx;
-              this._useFieldItem(gameState, entry, hero);
-              if (!gameState.inventory?.[entry?.id]) {
-                this.itemTargetMode = false;
-              }
-            },
-          });
-        });
-      }
-    } else if (activeTab === 'save') {
-      const slots = saveManager ? saveManager.listSlots() : [];
-      slots.forEach((slot, idx) => {
-        const sy = 122 + idx * 124;
-        const isManual = slot.slotId !== SAVE_SLOTS.AUTO;
-        if (isManual) {
-          this.buttons.register({
-            id: `pause_save_btn_${idx}`,
-            x: 880,
-            y: sy + 24,
-            w: 158,
-            h: 46,
-            data: { type: 'save_btn', idx },
-            onClick: () => {
-              this.saveIndex = idx;
-              const mapName = MAPS?.[gameState?.world?.mapId]?.name || '';
-              if (callbacks?.onSave) callbacks.onSave(slot.slotId);
-              else saveManager?.save(slot.slotId, gameState, mapName);
-              this._playSfx('confirm');
-              this._showToast(`${SLOT_LABELS[slot.slotId]}에 저장되었습니다!`);
-            },
-          });
-        }
-        this.buttons.register({
-          id: `pause_load_btn_${idx}`,
-          x: 1054,
+          id: `pause_save_btn_${idx}`,
+          x: 880,
           y: sy + 24,
           w: 158,
           h: 46,
-          disabled: !slot.meta,
-          data: { type: 'load_btn', idx },
+          data: { type: 'save_btn', idx },
           onClick: () => {
-            if (!slot.meta) return;
             this.saveIndex = idx;
-            this._playSfx('confirm');
-            callbacks?.onLoadGame?.(slot.slotId);
+            this._saveToSlot(slot.slotId, gameState, saveManager, callbacks);
           },
         });
+      }
+      this.buttons.register({
+        id: `pause_load_btn_${idx}`,
+        x: 1054,
+        y: sy + 24,
+        w: 158,
+        h: 46,
+        disabled: !slot.meta,
+        data: { type: 'load_btn', idx },
+        onClick: () => {
+          if (!slot.meta) return;
+          this.saveIndex = idx;
+          this._playSfx('confirm');
+          callbacks?.onLoadGame?.(slot.slotId);
+        },
       });
-    }
+    });
+    this.buttons.register({
+      id: 'pause_to_title',
+      ...TITLE_BUTTON,
+      data: { type: 'to_title' },
+      onClick: () => {
+        this.saveIndex = slots.length;
+        this._requestTitle(callbacks);
+      },
+    });
   }
 
   updatePauseMenu(dt, input, gameState, saveManager, callbacks = {}) {
@@ -1260,176 +1330,61 @@ export class MenuUI {
     this._tickToast(dt);
     this._syncPauseButtons(gameState, saveManager, callbacks);
     if (!input || !gameState) return;
+    if (this.toastTimer === 0) this.titleConfirm = false;
 
+    const { panel } = PAUSE_TABS[this.tabIndex];
     const mx = input.mouse?.x ?? -1;
     const my = input.mouse?.y ?? -1;
-    if (input.mouse?.inside) {
-      const hit = this.buttons.hitTest(mx, my, false);
-      if (hit?.data?.type === 'equip_cand') this.equipPickIndex = hit.data.idx;
-      if (hit?.data?.type === 'item') this.itemIndex = hit.data.idx;
-      if (hit?.data?.type === 'item_target') this.itemTargetIndex = hit.data.idx;
-    }
-
+    if (this._pointerMoved(input)) panel?.onHover(this, this.buttons.hitTest(mx, my, false));
+    if (input.mouse?.wheel) panel?.onWheel(this, gameState, Math.sign(input.mouse.wheel));
     if (input.mouse?.justClicked) {
       this.buttons.clickAt(mx, my);
       return;
     }
-
     if (input.mouse?.justRightClicked || input.isCancelPressed?.()) {
-      if (this.equipPickerOpen) {
-        this._playSfx('cancel');
-        this.equipPickerOpen = false;
-        return;
-      }
-      if (this.itemTargetMode) {
-        this._playSfx('cancel');
-        this.itemTargetMode = false;
-        return;
-      }
       this._playSfx('cancel');
-      callbacks?.onClose?.();
+      if (!panel?.onCancel(this)) callbacks?.onClose?.();
       return;
     }
-
-    if (input.wasPressed?.('KeyQ')) {
-      this.tabIndex = (this.tabIndex - 1 + PAUSE_TABS.length) % PAUSE_TABS.length;
-      this.equipPickerOpen = false;
-      this.itemTargetMode = false;
-      this._playSfx('cursor');
+    if (input.wasPressed?.('KeyQ') || input.wasPressed?.('KeyE')) {
+      this._setTab(this.tabIndex + (input.wasPressed('KeyQ') ? -1 : 1), gameState);
       return;
     }
-    if (input.wasPressed?.('KeyE')) {
-      this.tabIndex = (this.tabIndex + 1) % PAUSE_TABS.length;
-      this.equipPickerOpen = false;
-      this.itemTargetMode = false;
-      this._playSfx('cursor');
-      return;
-    }
-
     const dir = input.getDirPressed?.();
-    const activeTab = PAUSE_TABS[this.tabIndex]?.id;
-    const party = gameState.party || [];
+    if (!panel) {
+      this._updateSaveTab(input, dir, gameState, saveManager, callbacks);
+      return;
+    }
+    if ((dir === 'left' || dir === 'right') && !panel.wantsHorizontal(this)) {
+      this._setTab(this.tabIndex + (dir === 'left' ? -1 : 1), gameState);
+      return;
+    }
+    panel.onKeys(this, input, gameState, dir, callbacks);
+  }
 
-    // Left/Right switches top tab unless inside an inner modal
-    if ((dir === 'left' || dir === 'right') && !this.equipPickerOpen && !this.itemTargetMode) {
-      if (activeTab === 'save') {
-        this.saveActionMode = this.saveActionMode === 0 ? 1 : 0;
-        this._playSfx('cursor');
+  _updateSaveTab(input, dir, gameState, saveManager, callbacks) {
+    if (dir === 'left' || dir === 'right') {
+      this.saveActionMode = this.saveActionMode === 0 ? 1 : 0;
+      this._playSfx('cursor');
+      return;
+    }
+    const slots = saveManager ? saveManager.listSlots() : [];
+    if (slots.length === 0) return;
+    const rows = slots.length + 1; // 마지막 줄은 [타이틀 화면으로]
+    if (dir === 'up' || dir === 'down') {
+      this.saveIndex = (this.saveIndex + (dir === 'up' ? rows - 1 : 1)) % rows;
+      this._playSfx('cursor');
+    } else if (input.isConfirmPressed?.()) {
+      if (this.saveIndex === slots.length) {
+        this._requestTitle(callbacks);
         return;
       }
-      this.tabIndex = dir === 'left'
-        ? (this.tabIndex - 1 + PAUSE_TABS.length) % PAUSE_TABS.length
-        : (this.tabIndex + 1) % PAUSE_TABS.length;
-      this._playSfx('cursor');
-      return;
-    }
-
-    if (activeTab === 'status') {
-      const hero = party[this.heroIndex];
-      const slot = EQUIPMENT_SLOTS[this.slotIndex];
-      if (this.equipPickerOpen) {
-        const candidates = this._getEquippableCandidates(gameState, hero, slot);
-        if (candidates.length > 0) {
-          if (dir === 'up') {
-            this.equipPickIndex = (this.equipPickIndex - 1 + candidates.length) % candidates.length;
-            this._playSfx('cursor');
-          } else if (dir === 'down') {
-            this.equipPickIndex = (this.equipPickIndex + 1) % candidates.length;
-            this._playSfx('cursor');
-          } else if (input.isConfirmPressed?.()) {
-            this._equipCandidate(gameState, hero, slot, candidates[this.equipPickIndex]);
-            this.equipPickerOpen = false;
-          }
-        }
-      } else {
-        if (dir === 'up') {
-          this.slotIndex = (this.slotIndex - 1 + EQUIPMENT_SLOTS.length) % EQUIPMENT_SLOTS.length;
-          this._playSfx('cursor');
-        } else if (dir === 'down') {
-          this.slotIndex = (this.slotIndex + 1) % EQUIPMENT_SLOTS.length;
-          this._playSfx('cursor');
-        } else if (input.isConfirmPressed?.()) {
-          this.equipPickerOpen = true;
-          this.equipPickIndex = 0;
-          this._playSfx('confirm');
-        }
-      }
-    } else if (activeTab === 'items') {
-      const items = this._getInventoryEntries(gameState);
-      if (this.itemTargetMode) {
-        if (dir === 'up' && party.length > 0) {
-          this.itemTargetIndex = (this.itemTargetIndex - 1 + party.length) % party.length;
-          this._playSfx('cursor');
-        } else if (dir === 'down' && party.length > 0) {
-          this.itemTargetIndex = (this.itemTargetIndex + 1) % party.length;
-          this._playSfx('cursor');
-        } else if (input.isConfirmPressed?.()) {
-          const entry = items[this.itemIndex];
-          this._useFieldItem(gameState, entry, party[this.itemTargetIndex]);
-          if (!gameState.inventory?.[entry?.id]) this.itemTargetMode = false;
-        }
-      } else if (items.length > 0) {
-        if (dir === 'up') {
-          this.itemIndex = (this.itemIndex - 1 + items.length) % items.length;
-          this._playSfx('cursor');
-        } else if (dir === 'down') {
-          this.itemIndex = (this.itemIndex + 1) % items.length;
-          this._playSfx('cursor');
-        } else if (input.isConfirmPressed?.()) {
-          const entry = items[this.itemIndex];
-          if (entry && isConsumableItem(entry.def)) {
-            this.itemTargetMode = true;
-            this.itemTargetIndex = 0;
-            this._playSfx('confirm');
-          }
-        }
-      }
-    } else if (activeTab === 'skills') {
-      if (dir === 'up' && party.length > 0) {
-        this.heroIndex = (this.heroIndex - 1 + party.length) % party.length;
-        this._playSfx('cursor');
-      } else if (dir === 'down' && party.length > 0) {
-        this.heroIndex = (this.heroIndex + 1) % party.length;
-        this._playSfx('cursor');
-      }
-    } else if (activeTab === 'quests') {
-      const quests = getAllQuests();
-      if (quests.length > 0) {
-        if (dir === 'up') {
-          this.questIndex = (this.questIndex - 1 + quests.length) % quests.length;
-          this._playSfx('cursor');
-        } else if (dir === 'down') {
-          this.questIndex = (this.questIndex + 1) % quests.length;
-          this._playSfx('cursor');
-        }
-      }
-    } else if (activeTab === 'save') {
-      const slots = saveManager ? saveManager.listSlots() : [];
-      if (slots.length > 0) {
-        if (dir === 'up') {
-          this.saveIndex = (this.saveIndex - 1 + slots.length) % slots.length;
-          this._playSfx('cursor');
-        } else if (dir === 'down') {
-          this.saveIndex = (this.saveIndex + 1) % slots.length;
-          this._playSfx('cursor');
-        } else if (input.isConfirmPressed?.()) {
-          const slot = slots[this.saveIndex];
-          if (!slot) return;
-          const isManual = slot.slotId !== SAVE_SLOTS.AUTO;
-          if (this.saveActionMode === 0 && isManual) {
-            const mapName = MAPS?.[gameState?.world?.mapId]?.name || '';
-            if (callbacks?.onSave) callbacks.onSave(slot.slotId);
-            else saveManager?.save(slot.slotId, gameState, mapName);
-            this._playSfx('confirm');
-            this._showToast(`${SLOT_LABELS[slot.slotId]}에 저장되었습니다!`);
-          } else if (slot.meta) {
-            this._playSfx('confirm');
-            callbacks?.onLoadGame?.(slot.slotId);
-          } else {
-            this._playSfx('cancel');
-          }
-        }
-      }
+      const slot = slots[this.saveIndex];
+      if (this.saveActionMode === 0 && slot.slotId !== SAVE_SLOTS.AUTO) this._saveToSlot(slot.slotId, gameState, saveManager, callbacks);
+      else if (slot.meta) {
+        this._playSfx('confirm');
+        callbacks?.onLoadGame?.(slot.slotId);
+      } else this._playSfx('cancel');
     }
   }
 
@@ -1438,360 +1393,32 @@ export class MenuUI {
     this._syncPauseButtons(gameState, saveManager, {});
 
     ctx.save();
-    ctx.fillStyle = 'rgba(10, 4, 3, 0.76)';
+    ctx.fillStyle = 'rgba(10, 4, 3, 0.80)';
     ctx.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
-
-    // Top tab bar
     drawWindow(ctx, 18, 16, 1244, 66, { alpha: 0.96, cornerOrnaments: false });
     PAUSE_TABS.forEach((tab, idx) => {
-      drawBevelButton(ctx, 34 + idx * 212, 28, 202, 42, tab.label, {
-        selected: idx === this.tabIndex,
-        fontSize: 17,
-      });
+      const r = tabRect(idx);
+      drawBevelButton(ctx, r.x, r.y, r.w, r.h, tab.label, { selected: idx === this.tabIndex, fontSize: 17 });
     });
-    drawBevelButton(ctx, 1112, 28, 134, 42, '닫기 (Esc)', {
-      accent: '#631d25',
-      fontSize: 15,
-    });
+    drawBevelButton(ctx, 1112, 28, 134, 42, '닫기 (Esc)', { accent: '#631d25', fontSize: 15 });
 
-    const activeTab = PAUSE_TABS[this.tabIndex]?.id;
-    const party = gameState.party || [];
+    const { panel } = PAUSE_TABS[this.tabIndex];
+    if (panel) panel.render(this, ctx, gameState, renderer);
+    else this._renderSaveTab(ctx, gameState, saveManager);
 
-    if (activeTab === 'status') {
-      this._renderStatusEquipTab(ctx, gameState, party, renderer);
-    } else if (activeTab === 'items') {
-      this._renderItemsTab(ctx, gameState, party, renderer);
-    } else if (activeTab === 'skills') {
-      this._renderSkillsTab(ctx, party, renderer);
-    } else if (activeTab === 'quests') {
-      this._renderQuestsTab(ctx, gameState, renderer);
-    } else if (activeTab === 'save') {
-      this._renderSaveTab(ctx, gameState, saveManager);
+    if (this.toastText) this._drawToast(ctx, 330, 660, 620, 42, 16);
+    else {
+      ctx.font = `13px ${FONT_FAMILY}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      drawTextShadow(ctx, 'Q / E: 화면 바꾸기', DISPLAY_WIDTH / 2, 682, THEME_COLORS.textMuted);
     }
-
-    if (this.toastText) {
-      drawBadgePill(ctx, 430, 654, 420, 40, this.toastText, {
-        bgTop: '#1f5438',
-        bgBot: '#103020',
-        borderColor: THEME_COLORS.positive,
-        textColor: '#ffffff',
-        fontSize: 16,
-      });
-    }
-
     ctx.restore();
   }
 
-  _renderStatusEquipTab(ctx, gameState, party, renderer) {
-    // Left: party list
-    drawWindow(ctx, 18, 92, 314, 558, { alpha: 0.95 });
-    party.slice(0, 4).forEach((hero, idx) => {
-      const hy = 102 + idx * 116;
-      const sel = idx === this.heroIndex;
-      drawWindow(ctx, 36, hy, 278, 104, {
-        alpha: 0.95,
-        borderInner: sel ? '#ffe394' : '#8c6636',
-        cornerOrnaments: false,
-      });
-      const portrait = resolvePortrait(renderer, hero.portraitId || hero.id);
-      drawPortraitBox(ctx, portrait, 48, hy + 14, 76, hero.name, THEME_COLORS.goldBright);
 
-      const totals = computeHeroTotalStats(hero, ITEMS || {});
-      const cp = hero.cp ?? 0;
-      const maxCp = hero.maxCp ?? 200;
-      ctx.font = `bold 17px ${FONT_FAMILY}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      drawTextShadow(ctx, `${hero.name} Lv.${hero.level}`, 136, hy + 12, sel ? THEME_COLORS.goldHighlight : THEME_COLORS.textPrimary);
-      drawBar(ctx, 136, hy + 38, 162, 16, (hero.hp ?? 0) / Math.max(1, totals.maxHp), THEME_COLORS.hpFill, '#120a08', `HP ${hero.hp}/${totals.maxHp}`);
-      drawBar(ctx, 136, hy + 58, 162, 14, (hero.mp ?? 0) / Math.max(1, totals.maxMp), THEME_COLORS.mpFill, '#120a08', `MP ${hero.mp}/${totals.maxMp}`);
-      drawBar(ctx, 136, hy + 76, 162, 13, cp / Math.max(1, maxCp), cp >= 100 ? THEME_COLORS.cpFull : THEME_COLORS.cpFill, '#120a08', `CP ${cp}/${maxCp}`);
-    });
 
-    ctx.font = `bold 16px ${FONT_FAMILY}`;
-    ctx.textAlign = 'left';
-    drawTextShadow(ctx, `소지금: ${gameState.gold ?? 0} G`, 42, 588, THEME_COLORS.goldHighlight);
-    ctx.font = `14px ${FONT_FAMILY}`;
-    drawTextShadow(ctx, `플레이 시간: ${formatDuration(gameState.playTimeSec)}`, 42, 616, THEME_COLORS.textMuted);
 
-    const hero = party[this.heroIndex];
-    if (!hero) return;
-    const totals = computeHeroTotalStats(hero, ITEMS || {});
-
-    // Center: detailed stats
-    drawWindow(ctx, 344, 92, 326, 558, { alpha: 0.95, filigree: true, title: `${hero.name} 능력치` });
-    ctx.font = `15px ${FONT_FAMILY}`;
-    ctx.textAlign = 'left';
-    drawTextShadow(ctx, `${hero.title || ''} · ${hero.role || ''}`, 366, 136, THEME_COLORS.textGold);
-
-    const needXp = nextLevelXp(hero.level);
-    drawBar(ctx, 366, 166, 282, 18, (hero.xp || 0) / Math.max(1, needXp), '#a072e8', '#120a08', `EXP ${hero.xp || 0} / ${needXp}`);
-
-    const statRows = [
-      ['최대 HP', totals.maxHp],
-      ['최대 MP', totals.maxMp],
-      ['공격력 ATK', totals.atk],
-      ['방어력 DEF', totals.def],
-      ['마력 MAG', totals.mag],
-      ['속도 SPD', totals.spd],
-      ['치명타 CRIT', `${Math.round(totals.crit * 100)}%`],
-      ['회피 EVA', `${Math.round(totals.eva * 100)}%`],
-      ['이동력 MOV', totals.mov],
-      ['사거리 RNG', `${totals.minRng}~${totals.rng}`],
-    ];
-    statRows.forEach(([k, v], i) => {
-      const sy = 204 + i * 38;
-      ctx.font = `16px ${FONT_FAMILY}`;
-      ctx.textAlign = 'left';
-      drawTextShadow(ctx, k, 368, sy, THEME_COLORS.textMuted);
-      ctx.font = `bold 17px ${FONT_FAMILY}`;
-      ctx.textAlign = 'right';
-      drawTextShadow(ctx, String(v), 644, sy, THEME_COLORS.textPrimary);
-    });
-
-    // Right: equipment slots & live stat delta preview
-    drawWindow(ctx, 682, 92, 580, 558, { alpha: 0.95, filigree: true, title: '장비 장착 & 능력 변화' });
-    EQUIPMENT_SLOTS.forEach((slot, idx) => {
-      const itemId = hero.equipment?.[slot];
-      const itemDef = itemId ? ITEMS?.[itemId] : null;
-      const isSel = idx === this.slotIndex;
-      drawBevelButton(
-        ctx,
-        696,
-        134 + idx * 54,
-        536,
-        44,
-        `${EQUIP_SLOT_LABELS[slot]}: ${itemDef?.name || '없음'}`,
-        {
-          selected: !this.equipPickerOpen && isSel,
-          align: 'left',
-          fontSize: 16,
-          subLabel: isSel ? '변경 ▶' : '',
-          ...(itemDef ? itemIconOptions(renderer, itemDef) : { showIconSlot: true }),
-        },
-      );
-    });
-
-    const selectedSlot = EQUIPMENT_SLOTS[this.slotIndex];
-    const candidates = this._getEquippableCandidates(gameState, hero, selectedSlot);
-
-    ctx.font = `bold 15px ${FONT_FAMILY}`;
-    ctx.textAlign = 'left';
-    drawTextShadow(
-      ctx,
-      this.equipPickerOpen
-        ? `${EQUIP_SLOT_LABELS[selectedSlot]} 교체 선택 (Enter/클릭)`
-        : `${EQUIP_SLOT_LABELS[selectedSlot]} 교체 가능 장비 (${Math.max(0, candidates.length - (hero.equipment?.[selectedSlot] ? 1 : 0))}종)`,
-      700,
-      314,
-      THEME_COLORS.textGold,
-    );
-
-    if (candidates.length === 0) {
-      ctx.font = `15px ${FONT_FAMILY}`;
-      drawTextShadow(ctx, '장착 가능한 장비가 소지품에 없습니다.', 704, 360, THEME_COLORS.textMuted);
-    } else {
-      candidates.slice(0, 6).forEach((cand, idx) => {
-        const isSel = this.equipPickerOpen && idx === this.equipPickIndex;
-        const deltas = computeEquipStatDeltas(hero, selectedSlot, cand.isUnequip ? null : cand);
-        const deltaStr = deltas.map((d) => `${d.diff > 0 ? '+' : ''}${d.diff} ${d.label}`).join(' ');
-        const deltaColor = deltas.some((d) => d.diff > 0)
-          ? THEME_COLORS.positive
-          : deltas.some((d) => d.diff < 0)
-            ? THEME_COLORS.negative
-            : THEME_COLORS.textMuted;
-
-        drawBevelButton(
-          ctx,
-          696,
-          344 + idx * 48,
-          536,
-          42,
-          cand.isUnequip ? cand.name : `${cand.name} (×${cand.qty})`,
-          {
-            selected: isSel,
-            align: 'left',
-            fontSize: 15,
-            subLabel: deltaStr || '변화 없음',
-            subColor: deltaColor,
-            ...(cand.isUnequip ? {} : itemIconOptions(renderer, ITEMS?.[cand.id] || cand)),
-          },
-        );
-      });
-    }
-  }
-
-  _renderItemsTab(ctx, gameState, party, renderer = null) {
-    drawWindow(ctx, 18, 92, 676, 558, { alpha: 0.95, title: '소지품 목록' });
-    const items = this._getInventoryEntries(gameState);
-    if (items.length === 0) {
-      ctx.font = `17px ${FONT_FAMILY}`;
-      ctx.textAlign = 'center';
-      drawTextShadow(ctx, '소지한 아이템이 없습니다.', 356, 300, THEME_COLORS.textMuted);
-    } else {
-      items.slice(0, 10).forEach((entry, idx) => {
-        const usable = isConsumableItem(entry.def);
-        drawBevelButton(ctx, 44, 106 + idx * 50, 636, 44, entry.def.name || entry.id, {
-          selected: !this.itemTargetMode && idx === this.itemIndex,
-          align: 'left',
-          fontSize: 16,
-          subLabel: `${usable ? '[사용가능] ' : ''}×${entry.qty}`,
-          subColor: usable ? THEME_COLORS.positive : THEME_COLORS.textGold,
-          ...itemIconOptions(renderer, entry.def),
-        });
-      });
-    }
-
-    const selected = items[this.itemIndex];
-    drawWindow(ctx, 706, 92, 556, 558, { alpha: 0.95, filigree: true, title: '아이템 상세 & 사용' });
-    if (selected) {
-      drawItemIconBox(ctx, resolveItemIcon(renderer, selected.id), 728, 122, 76, {
-        borderColor: getItemAccentColor(selected.def),
-      });
-      ctx.font = `bold 20px ${FONT_FAMILY}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      drawTextShadow(ctx, selected.def.name || selected.id, 820, 126, THEME_COLORS.goldHighlight);
-      ctx.font = `14px ${FONT_FAMILY}`;
-      const priceTag = selected.def.sellPrice ? ` · 판매가 ${selected.def.sellPrice} G` : '';
-      drawTextShadow(ctx, `${itemTypeLabel(selected.def)} · 보유 ×${selected.qty}${priceTag}`, 820, 156, THEME_COLORS.textMuted);
-      ctx.font = `16px ${FONT_FAMILY}`;
-      const lines = wrapKoreanText(ctx, selected.def.desc || selected.def.description || '모험에 도움이 되는 물품입니다.', 420);
-      lines.slice(0, 3).forEach((line, i) => {
-        drawTextShadow(ctx, line, 820, 180 + i * 24, THEME_COLORS.textPrimary);
-      });
-      const statLine = formatItemStatsSummary(selected.def);
-      if (statLine) {
-        ctx.font = `bold 15px ${FONT_FAMILY}`;
-        drawTextShadow(ctx, statLine, 728, 256, THEME_COLORS.positive);
-      }
-
-      if (this.itemTargetMode) {
-        ctx.font = `bold 16px ${FONT_FAMILY}`;
-        drawTextShadow(ctx, '사용할 대상을 선택하세요:', 728, 286, THEME_COLORS.positive);
-        party.forEach((hero, idx) => {
-          const totals = computeHeroTotalStats(hero, ITEMS || {});
-          drawBevelButton(
-            ctx,
-            710,
-            320 + idx * 62,
-            516,
-            54,
-            `${hero.name} (Lv.${hero.level})`,
-            {
-              selected: idx === this.itemTargetIndex,
-              align: 'left',
-              fontSize: 16,
-              subLabel: `HP ${hero.hp}/${totals.maxHp} · MP ${hero.mp}/${totals.maxMp}`,
-            },
-          );
-        });
-      }
-    }
-  }
-
-  _renderSkillsTab(ctx, party, renderer) {
-    drawWindow(ctx, 18, 92, 314, 558, { alpha: 0.95 });
-    party.slice(0, 4).forEach((hero, idx) => {
-      const hy = 102 + idx * 116;
-      const sel = idx === this.heroIndex;
-      drawWindow(ctx, 36, hy, 278, 104, {
-        alpha: 0.95,
-        borderInner: sel ? '#ffe394' : '#8c6636',
-        cornerOrnaments: false,
-      });
-      const portrait = resolvePortrait(renderer, hero.portraitId || hero.id);
-      drawPortraitBox(ctx, portrait, 48, hy + 14, 76, hero.name, THEME_COLORS.goldBright);
-      const cp = hero.cp ?? 0;
-      const maxCp = hero.maxCp ?? 200;
-      ctx.font = `bold 17px ${FONT_FAMILY}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      drawTextShadow(ctx, `${hero.name} Lv.${hero.level}`, 136, hy + 18, sel ? THEME_COLORS.goldHighlight : THEME_COLORS.textPrimary);
-      ctx.font = `14px ${FONT_FAMILY}`;
-      drawTextShadow(ctx, hero.role || '', 136, hy + 46, THEME_COLORS.textMuted);
-      drawBar(ctx, 136, hy + 72, 162, 14, cp / Math.max(1, maxCp), cp >= 100 ? THEME_COLORS.cpFull : THEME_COLORS.cpFill, '#120a08', `CP ${cp}/${maxCp}`);
-    });
-
-    const hero = party[this.heroIndex];
-    drawWindow(ctx, 344, 92, 918, 558, { alpha: 0.95, filigree: true, title: `${hero?.name || ''} 기술 · 마법 · S-Craft` });
-    if (!hero) return;
-
-    const allSkills = [...(hero.skills || [])];
-    if (hero.sCraftId && !allSkills.includes(hero.sCraftId)) allSkills.push(hero.sCraftId);
-
-    allSkills.slice(0, 7).forEach((sid, idx) => {
-      const sk = SKILLS?.[sid];
-      if (!sk) return;
-      const sy = 136 + idx * 68;
-      const isSCraft = sid === hero.sCraftId || sk.isSCraft || sk.category === 'scraft';
-      const costStr = sk.mpCost ? `MP ${sk.mpCost}` : `CP ${sk.cpCost ?? 100}`;
-      const baseDesc = sk.desc || sk.description || '';
-      const descStr = isSCraft && !baseDesc.includes('오버차지')
-        ? `${baseDesc} (CP 100~200 오버차지 시 최대 +50% 위력)`
-        : baseDesc;
-
-      drawWindow(ctx, 364, sy, 878, 58, {
-        alpha: 0.88,
-        borderInner: isSCraft ? '#ffcf56' : '#8c6636',
-        cornerOrnaments: false,
-      });
-      ctx.font = `bold 17px ${FONT_FAMILY}`;
-      ctx.textAlign = 'left';
-      drawTextShadow(ctx, `${isSCraft ? '★ [S-Craft] ' : ''}${sk.name}`, 382, sy + 12, isSCraft ? '#ffe680' : THEME_COLORS.textPrimary);
-      ctx.textAlign = 'right';
-      drawTextShadow(ctx, `${costStr} · 범위 ${sk.shape || sk.aoeShape || 'single'}`, 1224, sy + 12, THEME_COLORS.textGold);
-      ctx.font = `14px ${FONT_FAMILY}`;
-      ctx.textAlign = 'left';
-      drawTextShadow(ctx, descStr, 382, sy + 36, THEME_COLORS.textMuted);
-    });
-
-    const heroCp = hero.cp ?? 0;
-    const heroMaxCp = hero.maxCp ?? 200;
-    ctx.font = `bold 14px ${FONT_FAMILY}`;
-    ctx.textAlign = 'left';
-    drawTextShadow(
-      ctx,
-      `현재 CP: ${heroCp}/${heroMaxCp} · S-Craft는 CP 100~200 오버차지 시 최대 +50% 위력`,
-      366,
-      618,
-      heroCp >= 100 ? THEME_COLORS.cpFull : THEME_COLORS.textGold,
-    );
-  }
-
-  _renderQuestsTab(ctx, gameState, renderer = null) {
-    drawWindow(ctx, 18, 92, 1244, 558, { alpha: 0.95, filigree: true, title: '모험가 길드 의뢰 현황' });
-    const quests = getAllQuests();
-    quests.forEach((q, idx) => {
-      const qy = 134 + idx * 120;
-      const status = getQuestStatus(q, gameState, null);
-      const prog = gameState?.quests?.progress?.[q.id] || 0;
-      const target = q.targetCount ?? q.requiredCount ?? q.count ?? 1;
-      const badgeColor = status === '보상 수령'
-        ? '#8f7d67'
-        : status === '완료 가능'
-          ? THEME_COLORS.positive
-          : status === '진행중'
-            ? THEME_COLORS.goldHighlight
-            : THEME_COLORS.textMuted;
-
-      drawWindow(ctx, 42, qy, 1196, 106, {
-        alpha: 0.9,
-        borderInner: idx === this.questIndex ? '#ffe394' : '#8c6636',
-        cornerOrnaments: false,
-      });
-      ctx.font = `bold 19px ${FONT_FAMILY}`;
-      ctx.textAlign = 'left';
-      drawTextShadow(ctx, q.title || q.name || q.id, 64, qy + 16, THEME_COLORS.textGold);
-      ctx.textAlign = 'right';
-      drawTextShadow(ctx, `[${status}] (${Math.min(prog, target)}/${target})`, 1216, qy + 16, badgeColor);
-
-      ctx.font = `15px ${FONT_FAMILY}`;
-      ctx.textAlign = 'left';
-      drawTextShadow(ctx, q.desc || q.description || '', 64, qy + 46, THEME_COLORS.textPrimary);
-      drawRewardRow(ctx, renderer, q, 64, qy + 70, 28, 15);
-    });
-  }
 
   _renderSaveTab(ctx, gameState, saveManager) {
     drawWindow(ctx, 18, 92, 1244, 558, { alpha: 0.95, filigree: true, title: '저장 · 불러오기' });
@@ -1810,7 +1437,8 @@ export class MenuUI {
 
       ctx.font = `bold 20px ${FONT_FAMILY}`;
       ctx.textAlign = 'left';
-      drawTextShadow(ctx, SLOT_LABELS[slot.slotId] || slot.slotId, 68, sy + 20, THEME_COLORS.textGold);
+      ctx.textBaseline = 'top';
+      drawTextShadow(ctx, SLOT_LABELS[slot.slotId] || slot.slotId, 68, sy + 24, THEME_COLORS.textGold);
 
       ctx.font = `16px ${FONT_FAMILY}`;
       if (meta) {
@@ -1838,13 +1466,19 @@ export class MenuUI {
         fontSize: 17,
       });
     });
+    const tb = TITLE_BUTTON;
+    drawBevelButton(ctx, tb.x, tb.y, tb.w, tb.h, this.titleConfirm ? '정말 나갈까요? (한 번 더)' : '타이틀 화면으로', {
+      selected: this.saveIndex === slots.length,
+      accent: this.titleConfirm ? '#7a2230' : null,
+      fontSize: 15,
+    });
   }
 
   // ==================== SHOP SCREEN ====================
 
   _getShopContext(gameState, shopType) {
     const list = this.shopMode === 'buy'
-      ? getShopItems(shopType)
+      ? getShopItems(shopType, gameState)
       : this._getInventoryEntries(gameState).filter((e) => (e.def.price || 0) > 0);
 
     if (list.length === 0) {
@@ -1884,7 +1518,7 @@ export class MenuUI {
     const totalCost = (item.price || 0) * count;
     if ((gameState.gold || 0) < totalCost) {
       this._playSfx('cancel');
-      this._showToast('골드가 부족합니다!');
+      this._showToast('골드가 부족합니다!', true);
       return;
     }
     gameState.gold -= totalCost;
@@ -1910,33 +1544,56 @@ export class MenuUI {
     this._showToast(count > 1 ? `${entry.def.name} ×${count} 판매 (+${totalGain} G)` : `${entry.def.name} 판매 (+${totalGain} G)`);
   }
 
+  _setShopMode(mode) {
+    this.shopMode = mode;
+    this.shopIndex = 0;
+    this.shopQty = 1;
+    this.shopArmedIndex = -1;
+    this.meltConfirm = false;
+    this._scroll.shop = 0;
+  }
+
+  _selectShopRow(idx) {
+    if (this.shopIndex === idx) return;
+    this.shopIndex = idx;
+    this.shopQty = 1;
+    this.shopArmedIndex = -1;
+  }
+
+  /** 산 장비를 상점에서 바로 채울 수 있으면 그 동료를 돌려준다. */
+  _getQuickEquipHero(gameState, focused, slot) {
+    const hero = gameState?.party?.[this.shopHeroIndex];
+    if (!hero || !focused || !slot) return null;
+    if (!(gameState.inventory?.[focused.id] > 0) || !canHeroEquip(hero, focused)) return null;
+    return hero.equipment?.[slot] === focused.id ? null : hero;
+  }
+
+  _quickEquip(gameState, focused, slot) {
+    const hero = this._getQuickEquipHero(gameState, focused, slot);
+    if (!hero) {
+      this._playSfx('cancel');
+      return;
+    }
+    this._equipCandidate(gameState, hero, slot, focused);
+    this._showToast(`${hero.name}이(가) ${focused.name} 장착!`);
+  }
+
   _syncShopButtons(gameState, shopType, callbacks) {
     this.buttons.clear();
-    this.buttons.register({
-      id: 'shop_tab_buy',
-      x: 42,
-      y: 34,
-      w: 150,
-      h: 40,
-      onClick: () => {
-        this._playSfx('cursor');
-        this.shopMode = 'buy';
-        this.shopIndex = 0;
-        this.shopQty = 1;
-      },
-    });
-    this.buttons.register({
-      id: 'shop_tab_sell',
-      x: 204,
-      y: 34,
-      w: 150,
-      h: 40,
-      onClick: () => {
-        this._playSfx('cursor');
-        this.shopMode = 'sell';
-        this.shopIndex = 0;
-        this.shopQty = 1;
-      },
+    const modes = shopModes(shopType);
+    if (!modes.includes(this.shopMode)) this.shopMode = 'buy';
+    modes.forEach((mode, i) => {
+      this.buttons.register({
+        id: `shop_tab_${mode}`,
+        x: 36 + i * 110,
+        y: 34,
+        w: 104,
+        h: 40,
+        onClick: () => {
+          this._playSfx('cursor');
+          this._setShopMode(mode);
+        },
+      });
     });
     this.buttons.register({
       id: 'shop_close',
@@ -1951,20 +1608,32 @@ export class MenuUI {
       },
     });
 
+    if (FORGE_MODES.includes(this.shopMode)) {
+      forgePanel.sync(this, gameState);
+      return;
+    }
     const { list, focusedRaw, focused, slot, unitPrice, maxQty, qty } = this._getShopContext(gameState, shopType);
 
-    list.slice(0, 9).forEach((entry, idx) => {
+    const start = this._listStart('shop', this.shopIndex, list.length, SHOP_ROWS);
+    this._registerListScroll('shop', SHOP_SCROLL, list.length, SHOP_ROWS, (d) => {
+      this._selectShopRow(this._scrollList('shop', d, this.shopIndex, list.length, SHOP_ROWS));
+    });
+    list.slice(start, start + SHOP_ROWS).forEach((entry, row) => {
+      const idx = start + row;
       this.buttons.register({
         id: `shop_row_${idx}`,
         x: 40,
-        y: 112 + idx * 52,
-        w: 640,
+        y: 112 + row * 52,
+        w: list.length > SHOP_ROWS ? 596 : 640,
         h: 46,
         data: { type: 'shop_row', idx, entry },
         onClick: () => {
-          if (this.shopIndex !== idx) {
-            this.shopIndex = idx;
-            this.shopQty = 1;
+          // 첫 클릭은 고르기만, 같은 줄을 한 번 더 눌러야 거래한다
+          this._selectShopRow(idx);
+          if (this.shopArmedIndex !== idx) {
+            this.shopArmedIndex = idx;
+            this._playSfx('cursor');
+            return;
           }
           const entryDef = this.shopMode === 'buy' ? entry : entry.def;
           const actionQty = getItemSlot(entryDef) ? 1 : (this.shopQty || 1);
@@ -2034,11 +1703,22 @@ export class MenuUI {
       const canConfirm = this.shopMode === 'buy'
         ? (gameState?.gold || 0) >= totalPrice
         : Boolean(focusedRaw && (focusedRaw.qty ?? 0) > 0);
+      const quickHero = this._getQuickEquipHero(gameState, focused, slot);
+      if (quickHero) {
+        this.buttons.register({
+          id: 'shop_quick_equip',
+          x: 992,
+          y: 626,
+          w: 248,
+          h: 48,
+          onClick: () => this._quickEquip(gameState, focused, slot),
+        });
+      }
       this.buttons.register({
         id: 'shop_confirm_action',
         x: 734,
         y: 626,
-        w: 506,
+        w: quickHero ? 250 : 506,
         h: 48,
         disabled: !canConfirm,
         onClick: () => {
@@ -2065,17 +1745,22 @@ export class MenuUI {
     }
     this.elapsed += dt;
     this._tickToast(dt);
+    if (this.toastTimer === 0) this.meltConfirm = false;
+    this.forgeFlash = Math.max(0, this.forgeFlash - dt * 1.6);
     this._syncShopButtons(gameState, shopType, callbacks || {});
     if (!input || !gameState) return;
+    const forging = FORGE_MODES.includes(this.shopMode);
 
     const mx = input.mouse?.x ?? -1;
     const my = input.mouse?.y ?? -1;
-    if (input.mouse?.inside) {
+    if (this._pointerMoved(input)) {
       const hit = this.buttons.hitTest(mx, my, false);
-      if (hit?.data?.type === 'shop_row' && hit.data.idx !== this.shopIndex) {
-        this.shopIndex = hit.data.idx;
-        this.shopQty = 1;
-      }
+      if (hit?.data?.type === 'shop_row') this._selectShopRow(hit.data.idx);
+    }
+    if (input.mouse?.wheel && forging) forgePanel.onWheel(this, gameState, Math.sign(input.mouse.wheel));
+    else if (input.mouse?.wheel) {
+      const total = this._getShopContext(gameState, shopType).list.length;
+      this._selectShopRow(this._scrollList('shop', Math.sign(input.mouse.wheel), this.shopIndex, total, SHOP_ROWS));
     }
     if (input.mouse?.justClicked) {
       this.buttons.clickAt(mx, my);
@@ -2088,21 +1773,39 @@ export class MenuUI {
       return;
     }
 
-    const { list, focusedRaw, focused, qty } = this._getShopContext(gameState, shopType);
+    if (input.wasPressed?.('KeyQ') || input.wasPressed?.('KeyE')) {
+      const modes = shopModes(shopType);
+      const step = input.wasPressed('KeyQ') ? modes.length - 1 : 1;
+      this._setShopMode(modes[(modes.indexOf(this.shopMode) + step) % modes.length]);
+      this._playSfx('cursor');
+      return;
+    }
+    if (forging) {
+      forgePanel.onKeys(this, input, gameState, input.getDirPressed?.());
+      return;
+    }
+    const { list, focusedRaw, focused, slot, qty, maxQty } = this._getShopContext(gameState, shopType);
+    if (input.wasPressed?.('KeyF') && focused && slot) {
+      this._quickEquip(gameState, focused, slot);
+      return;
+    }
 
     const dir = input.getDirPressed?.();
     if (dir === 'left' || dir === 'right') {
-      this.shopMode = this.shopMode === 'buy' ? 'sell' : 'buy';
-      this.shopIndex = 0;
-      this.shopQty = 1;
+      const step = dir === 'right' ? 1 : -1;
+      const partySize = gameState.party?.length || 0;
+      if (slot && partySize > 0) {
+        // 장비는 비교할 동료를, 소모품은 수량을 바꾼다
+        this.shopHeroIndex = (this.shopHeroIndex + step + partySize) % partySize;
+      } else if (focused) {
+        this.shopQty = Math.max(1, Math.min(maxQty, qty + step));
+      }
       this._playSfx('cursor');
     } else if (dir === 'up' && list.length > 0) {
-      this.shopIndex = (this.shopIndex - 1 + list.length) % list.length;
-      this.shopQty = 1;
+      this._selectShopRow((this.shopIndex - 1 + list.length) % list.length);
       this._playSfx('cursor');
     } else if (dir === 'down' && list.length > 0) {
-      this.shopIndex = (this.shopIndex + 1) % list.length;
-      this.shopQty = 1;
+      this._selectShopRow((this.shopIndex + 1) % list.length);
       this._playSfx('cursor');
     } else if (input.isConfirmPressed?.() && focused) {
       if (this.shopMode === 'buy') this._buyShopItem(gameState, focused, qty);
@@ -2196,6 +1899,13 @@ export class MenuUI {
         });
       } else {
         const deltas = computeEquipStatDeltas(hero, slot, focused);
+        const gain = scoreGear(hero, focused) - scoreGear(hero, currentDef);
+        if (Math.abs(gain) > 0.5) {
+          ctx.font = `bold 13px ${FONT_FAMILY}`;
+          ctx.textAlign = 'right';
+          drawTextShadow(ctx, gain > 0 ? '▲ 추천' : '▼', cardX + cardW - 12, cardY + 12, gain > 0 ? THEME_COLORS.positive : THEME_COLORS.negative);
+          ctx.textAlign = 'left';
+        }
         if (deltas.length === 0) {
           ctx.font = `13px ${FONT_FAMILY}`;
           drawTextShadow(ctx, '변화 없음', cardX + 12, cardY + 82, THEME_COLORS.textMuted);
@@ -2277,24 +1987,31 @@ export class MenuUI {
   renderShop(ctx, gameState, shopType = 'weapon', renderer = null) {
     if (!ctx || !gameState) return;
     this._syncShopButtons(gameState, shopType, {});
-    const isEquip = shopType === 'weapon' || shopType === 'blacksmith' || shopType === 'armor' || shopType === 'equip';
+    const modes = shopModes(shopType);
+    const shop = getShopInfo(shopType);
 
     ctx.save();
     ctx.fillStyle = 'rgba(10, 4, 3, 0.76)';
     ctx.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
 
     drawWindow(ctx, 18, 18, 1244, 72, { alpha: 0.96, cornerOrnaments: false });
-    drawBevelButton(ctx, 42, 34, 150, 40, '구매', { selected: this.shopMode === 'buy', fontSize: 17 });
-    drawBevelButton(ctx, 204, 34, 150, 40, '판매', { selected: this.shopMode === 'sell', fontSize: 17 });
-    ctx.font = `bold 20px ${FONT_FAMILY}`;
+    modes.forEach((mode, i) => drawBevelButton(ctx, 36 + i * 110, 34, 104, 40, SHOP_MODE_LABELS[mode], { selected: this.shopMode === mode, fontSize: 17 }));
+    ctx.font = `bold 19px ${FONT_FAMILY}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    drawTextShadow(ctx, isEquip ? '엘름하트 대장간 (무기·방어구)' : '약초·잡화 상점', 640, 54, THEME_COLORS.textGold);
+    drawTextShadow(ctx, shop.name, 710, 54, THEME_COLORS.textGold);
     ctx.textAlign = 'right';
     drawTextShadow(ctx, `보유 골드: ${gameState.gold ?? 0} G`, 1072, 54, THEME_COLORS.goldHighlight);
     drawBevelButton(ctx, 1094, 34, 150, 40, '나가기 (Esc)', { accent: '#631d25', fontSize: 15 });
 
     drawWindow(ctx, 18, 98, 684, 598, { alpha: 0.95, filigree: true });
+    if (FORGE_MODES.includes(this.shopMode)) {
+      drawWindow(ctx, 712, 98, 550, 598, { alpha: 0.95, cornerOrnaments: false });
+      forgePanel.render(this, ctx, gameState, renderer);
+      if (this.toastText) this._drawToast(ctx, 120, 576, 480, 38, 15);
+      ctx.restore();
+      return;
+    }
     const { list, focusedRaw, focused, slot, unitPrice, maxQty, qty } = this._getShopContext(gameState, shopType);
 
     if (list.length === 0) {
@@ -2302,7 +2019,10 @@ export class MenuUI {
       ctx.textAlign = 'center';
       drawTextShadow(ctx, '품목이 없습니다.', 360, 320, THEME_COLORS.textMuted);
     } else {
-      list.slice(0, 9).forEach((entry, idx) => {
+      const start = this._listStart('shop', this.shopIndex, list.length, SHOP_ROWS);
+      this._drawListScroll(ctx, 'shop', SHOP_SCROLL, list.length, SHOP_ROWS);
+      list.slice(start, start + SHOP_ROWS).forEach((entry, row) => {
+        const idx = start + row;
         const def = this.shopMode === 'buy' ? entry : entry.def;
         const price = this.shopMode === 'buy'
           ? def.price
@@ -2312,8 +2032,8 @@ export class MenuUI {
         drawBevelButton(
           ctx,
           40,
-          112 + idx * 52,
-          640,
+          112 + row * 52,
+          list.length > SHOP_ROWS ? 596 : 640,
           46,
           `${def.name} (보유 ${owned})`,
           {
@@ -2330,10 +2050,14 @@ export class MenuUI {
     }
 
     // Right: comparison & description panel
-    drawWindow(ctx, 712, 98, 550, 598, { alpha: 0.95, filigree: true, title: '장비 비교 & 상세 정보' });
-    if (focused) {
+    drawWindow(ctx, 712, 98, 550, 598, { alpha: 0.95, cornerOrnaments: false });
+    if (focused && slot) {
+      const hero = gameState.party?.[this.shopHeroIndex];
+      drawGearCard(ctx, renderer, focused, 720, 106, 534, 222, { hero, time: this.elapsed, frame: false, icon: 84, note: `${this.shopMode === 'buy' ? '구매가' : '판매가'} ${unitPrice} G · 보유 ${gameState.inventory?.[focused.id] || 0}` });
+    } else if (focused) {
       drawItemIconBox(ctx, resolveItemIcon(renderer, focused.id), 734, 124, 76, {
         borderColor: getItemAccentColor(focused),
+        def: focused,
       });
       ctx.font = `bold 21px ${FONT_FAMILY}`;
       ctx.textAlign = 'left';
@@ -2354,12 +2078,8 @@ export class MenuUI {
       descLines.slice(0, 3).forEach((line, i) => {
         drawTextShadow(ctx, line, 826, 186 + i * 24, THEME_COLORS.textPrimary);
       });
-      const statLine = formatItemStatsSummary(focused);
-      if (statLine) {
-        ctx.font = `bold 15px ${FONT_FAMILY}`;
-        drawTextShadow(ctx, statLine, 734, 296, THEME_COLORS.positive);
-      }
-
+    }
+    if (focused) {
       if (slot) {
         this._renderShopEquipComparisonGrid(ctx, gameState, focused, slot, renderer);
       } else {
@@ -2370,13 +2090,19 @@ export class MenuUI {
       const canConfirm = this.shopMode === 'buy'
         ? (gameState.gold || 0) >= totalPrice
         : Boolean(focusedRaw && (focusedRaw.qty ?? 0) > 0);
+      const quickHero = this._getQuickEquipHero(gameState, focused, slot);
+      if (quickHero) {
+        drawBevelButton(ctx, 992, 626, 248, 48, `${quickHero.name} 장착 (F)`, { accent: '#235940', fontSize: 17 });
+      }
       drawBevelButton(
         ctx,
         734,
         626,
-        506,
+        quickHero ? 250 : 506,
         48,
-        this.shopMode === 'buy' ? '구매하기 (Enter)' : '판매하기 (Enter)',
+        quickHero
+          ? (this.shopMode === 'buy' ? '구매' : '판매')
+          : (this.shopMode === 'buy' ? '구매하기 (Enter)' : '판매하기 (Enter)'),
         {
           selected: canConfirm,
           disabled: !canConfirm,
@@ -2389,20 +2115,27 @@ export class MenuUI {
     }
 
     if (this.toastText) {
-      drawBadgePill(ctx, 120, 634, 480, 38, this.toastText, {
-        bgTop: '#1f5438',
-        bgBot: '#103020',
-        borderColor: THEME_COLORS.positive,
-        textColor: '#ffffff',
-        fontSize: 15,
-      });
+      this._drawToast(ctx, 120, 618, 480, 38, 15);
+    } else {
+      ctx.font = `13px ${FONT_FAMILY}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      drawTextShadow(
+        ctx,
+        slot
+          ? '↑↓ 물건 · ←→ 비교할 동료 · Q/E 화면 · 클릭 두 번으로 거래'
+          : '↑↓ 물건 · ←→ 수량 · Q/E 화면 · 클릭 두 번으로 거래',
+        360,
+        640,
+        THEME_COLORS.textMuted,
+      );
     }
     ctx.restore();
   }
 
   // ==================== ADVENTURER'S GUILD BOARD ====================
 
-  _acceptOrClaimQuest(quest, gameState, worldEngine) {
+  _acceptOrClaimQuest(quest, gameState, worldEngine, callbacks = null) {
     if (!quest || !gameState) return;
     const status = getQuestStatus(quest, gameState, worldEngine);
     if (status === '미수락') {
@@ -2434,17 +2167,23 @@ export class MenuUI {
       }
       this._playSfx('levelup');
       this._showToast(`의뢰 [${quest.title || quest.name}] 보상 수령 완료!`);
+      syncCodex(gameState);
+      callbacks?.onQuestClaimed?.(quest);
     } else {
       this._playSfx('cancel');
     }
+  }
+
+  _getGuildQuests(gameState, worldEngine) {
+    return getQuestList(gameState, (q) => getQuestStatus(q, gameState, worldEngine), { board: true });
   }
 
   _syncGuildButtons(gameState, worldEngine, callbacks) {
     this.buttons.clear();
     this.buttons.register({
       id: 'guild_close',
-      x: 1084,
-      y: 36,
+      x: 1094,
+      y: 34,
       w: 150,
       h: 40,
       onClick: () => {
@@ -2452,26 +2191,16 @@ export class MenuUI {
         callbacks?.onClose?.();
       },
     });
-
-    const quests = getAllQuests();
-    quests.forEach((q, idx) => {
-      const qy = 120 + idx * 136;
-      const status = getQuestStatus(q, gameState, worldEngine);
-      const actionable = status === '미수락' || status === '완료 가능';
+    const list = this._getGuildQuests(gameState, worldEngine);
+    syncQuestList(this, list, 'guildIndex', 112);
+    const picked = list[this.guildIndex];
+    if (picked && (picked.status === '미수락' || picked.status === '완료 가능')) {
       this.buttons.register({
-        id: `guild_action_${q.id}`,
-        x: 1018,
-        y: qy + 38,
-        w: 196,
-        h: 46,
-        disabled: !actionable,
-        data: { type: 'guild_quest', idx, quest: q },
-        onClick: () => {
-          this.guildIndex = idx;
-          this._acceptOrClaimQuest(q, gameState, worldEngine);
-        },
+        id: `guild_action_${picked.quest.id}`,
+        ...QUEST_ACTION,
+        onClick: () => this._acceptOrClaimQuest(picked.quest, gameState, worldEngine, callbacks),
       });
-    });
+    }
   }
 
   updateGuild(arg0, arg1, arg2, arg3, arg4) {
@@ -2494,10 +2223,8 @@ export class MenuUI {
 
     const mx = input.mouse?.x ?? -1;
     const my = input.mouse?.y ?? -1;
-    if (input.mouse?.inside) {
-      const hit = this.buttons.hitTest(mx, my, true);
-      if (hit?.data?.type === 'guild_quest') this.guildIndex = hit.data.idx;
-    }
+    const list = this._getGuildQuests(gameState, worldEngine);
+    if (input.mouse?.wheel) this.guildIndex = this._scrollList('quest', Math.sign(input.mouse.wheel), this.guildIndex, list.length, 8);
     if (input.mouse?.justClicked) {
       this.buttons.clickAt(mx, my);
       return;
@@ -2508,16 +2235,12 @@ export class MenuUI {
       return;
     }
 
-    const quests = getAllQuests();
     const dir = input.getDirPressed?.();
-    if (dir === 'up' && quests.length > 0) {
-      this.guildIndex = (this.guildIndex - 1 + quests.length) % quests.length;
+    if ((dir === 'up' || dir === 'down') && list.length > 0) {
+      this.guildIndex = (this.guildIndex + (dir === 'up' ? list.length - 1 : 1)) % list.length;
       this._playSfx('cursor');
-    } else if (dir === 'down' && quests.length > 0) {
-      this.guildIndex = (this.guildIndex + 1) % quests.length;
-      this._playSfx('cursor');
-    } else if (input.isConfirmPressed?.() && quests[this.guildIndex]) {
-      this._acceptOrClaimQuest(quests[this.guildIndex], gameState, worldEngine);
+    } else if (input.isConfirmPressed?.() && list[this.guildIndex]) {
+      this._acceptOrClaimQuest(list[this.guildIndex].quest, gameState, worldEngine, callbacks);
     }
   }
 
@@ -2526,106 +2249,72 @@ export class MenuUI {
     this._syncGuildButtons(gameState, worldEngine, {});
 
     ctx.save();
-    ctx.fillStyle = 'rgba(10, 4, 3, 0.76)';
+    ctx.fillStyle = 'rgba(10, 4, 3, 0.80)';
     ctx.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
-
-    drawWindow(ctx, 24, 22, 1232, 674, { alpha: 0.96, filigree: true, title: '모험가 길드 의뢰 게시판' });
-    ctx.font = `bold 17px ${FONT_FAMILY}`;
+    drawWindow(ctx, 18, 18, 1244, 72, { alpha: 0.96, cornerOrnaments: false });
+    drawPortraitBox(ctx, resolvePortrait(renderer, 'npc_guild'), 34, 26, 56, '그렉', THEME_COLORS.goldBright);
     ctx.textAlign = 'left';
-    drawPortraitBox(ctx, resolvePortrait(renderer, 'npc_guild'), 46, 36, 56, '그렉', THEME_COLORS.goldBright);
-    drawTextShadow(ctx, `길드장 그렉: "실력 있는 모험가라면 의뢰를 완수하고 보상을 받아가게!"   |   보유 골드: ${gameState.gold ?? 0} G`, 116, 56, THEME_COLORS.textPrimary);
-    drawBevelButton(ctx, 1084, 36, 150, 40, '나가기 (Esc)', { accent: '#631d25', fontSize: 15 });
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold 20px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, '모험가 길드 의뢰 게시판', 106, 44, THEME_COLORS.textGold);
+    ctx.font = `14px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, '길드장 그렉: "맡을 일이 있으면 골라 보게. 끝냈으면 보상을 받아 가고."', 106, 70, THEME_COLORS.textMuted);
+    ctx.textAlign = 'right';
+    ctx.font = `bold 17px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, `보유 골드 ${gameState.gold ?? 0} G`, 1072, 54, THEME_COLORS.goldHighlight);
+    drawBevelButton(ctx, 1094, 34, 150, 40, '나가기 (Esc)', { accent: '#631d25', fontSize: 15 });
 
-    const quests = getAllQuests();
-    quests.forEach((q, idx) => {
-      const qy = 120 + idx * 136;
-      const status = getQuestStatus(q, gameState, worldEngine);
-      const prog = gameState?.quests?.progress?.[q.id] || 0;
-      const target = q.targetCount ?? q.requiredCount ?? q.count ?? 1;
-      const sel = idx === this.guildIndex;
-
-      drawWindow(ctx, 44, qy, 1190, 122, {
-        alpha: 0.92,
-        borderInner: sel ? '#ffe394' : '#8c6636',
-        cornerOrnaments: false,
-      });
-
-      const statusColor = status === '완료 가능'
-        ? THEME_COLORS.positive
-        : status === '진행중'
-          ? THEME_COLORS.goldHighlight
-          : status === '보상 수령'
-            ? '#8f7d67'
-            : THEME_COLORS.textMuted;
-
-      ctx.font = `bold 20px ${FONT_FAMILY}`;
-      ctx.textAlign = 'left';
-      drawTextShadow(ctx, q.title || q.name || q.id, 66, qy + 18, THEME_COLORS.textGold);
-      drawTextShadow(ctx, `[${status}] (${Math.min(prog, target)}/${target})`, 430, qy + 20, statusColor);
-
-      ctx.font = `15px ${FONT_FAMILY}`;
-      drawTextShadow(ctx, q.desc || q.description || '', 66, qy + 52, THEME_COLORS.textPrimary);
-
-      drawRewardRow(ctx, renderer, q, 66, qy + 80, 30, 15);
-
-      const btnLabel = status === '미수락'
-        ? '의뢰 수락'
-        : status === '완료 가능'
-          ? '보상 수령!'
-          : status === '진행중'
-            ? '진행중'
-            : '완료됨';
-      drawBevelButton(ctx, 1018, qy + 38, 196, 46, btnLabel, {
-        selected: sel && (status === '미수락' || status === '완료 가능'),
-        disabled: status === '진행중' || status === '보상 수령',
-        accent: status === '완료 가능' ? '#256b43' : null,
-        fontSize: 17,
-      });
-    });
-
-    if (this.toastText) {
-      drawBadgePill(ctx, 420, 650, 440, 38, this.toastText, {
-        bgTop: '#1f5438',
-        bgBot: '#103020',
-        borderColor: THEME_COLORS.positive,
-        textColor: '#ffffff',
-        fontSize: 15,
+    drawWindow(ctx, 18, 98, 630, 598, { alpha: 0.95, cornerOrnaments: false });
+    drawWindow(ctx, 656, 98, 606, 598, { alpha: 0.95, cornerOrnaments: false });
+    const list = this._getGuildQuests(gameState, worldEngine);
+    renderQuestList(this, ctx, gameState, list, this.guildIndex, renderer, 112);
+    const picked = list[this.guildIndex];
+    if (picked) {
+      const open = picked.status === '미수락' || picked.status === '완료 가능';
+      const label = { 미수락: '의뢰 맡기 (Enter)', '완료 가능': '보상 받기 (Enter)', 진행중: '진행 중인 의뢰', '보상 수령': '끝낸 의뢰' }[picked.status];
+      drawBevelButton(ctx, QUEST_ACTION.x, QUEST_ACTION.y, QUEST_ACTION.w, QUEST_ACTION.h, label, {
+        selected: open, disabled: !open, accent: picked.status === '완료 가능' ? '#256b43' : null, fontSize: 18,
       });
     }
+    if (this.toastText) this._drawToast(ctx, 400, 650, 480, 38, 15);
     ctx.restore();
   }
 
   // ==================== ENDING SCREEN ====================
 
+  _endingOptions(gameState, saveManager, callbacks) {
+    return [
+      {
+        id: 'ending_save_clear',
+        label: '클리어 저장',
+        accent: '#28528f',
+        run: () => {
+          if (callbacks?.onSaveClear) callbacks.onSaveClear();
+          else saveManager?.save(SAVE_SLOTS.SLOT_1, gameState, '클리어 데이터');
+          this._showToast('클리어 데이터가 슬롯 1에 저장되었습니다!');
+        },
+      },
+      { id: 'ending_continue', label: '여정 계속하기', accent: '#235940', run: () => callbacks?.onContinue?.() },
+      { id: 'ending_title', label: '타이틀로', accent: null, run: () => callbacks?.onTitle?.() },
+    ];
+  }
+
   _syncEndingButtons(gameState, saveManager, callbacks) {
     this.buttons.clear();
-    this.buttons.register({
-      id: 'ending_save_clear',
-      x: 376,
-      y: 620,
-      w: 244,
-      h: 50,
-      data: { idx: 0 },
-      onClick: () => {
-        this.endingIndex = 0;
-        if (callbacks?.onSaveClear) callbacks.onSaveClear();
-        else saveManager?.save(SAVE_SLOTS.SLOT_1, gameState, '클리어 데이터');
-        this._playSfx('confirm');
-        this._showToast('클리어 데이터가 슬롯 1에 저장되었습니다!');
-      },
-    });
-    this.buttons.register({
-      id: 'ending_title',
-      x: 660,
-      y: 620,
-      w: 244,
-      h: 50,
-      data: { idx: 1 },
-      onClick: () => {
-        this.endingIndex = 1;
-        this._playSfx('confirm');
-        callbacks?.onTitle?.();
-      },
+    this._endingOptions(gameState, saveManager, callbacks).forEach((opt, idx) => {
+      this.buttons.register({
+        id: opt.id,
+        x: 250 + idx * 268,
+        y: 628,
+        w: 244,
+        h: 50,
+        data: { idx },
+        onClick: () => {
+          this.endingIndex = idx;
+          this._playSfx('confirm');
+          opt.run();
+        },
+      });
     });
   }
 
@@ -2658,20 +2347,14 @@ export class MenuUI {
       return;
     }
 
+    const options = this._endingOptions(gameState, saveManager, callbacks);
     const dir = input.getDirPressed?.();
     if (dir === 'left' || dir === 'right') {
-      this.endingIndex = this.endingIndex === 0 ? 1 : 0;
+      this.endingIndex = (this.endingIndex + (dir === 'left' ? options.length - 1 : 1)) % options.length;
       this._playSfx('cursor');
     } else if (input.isConfirmPressed?.()) {
-      if (this.endingIndex === 0) {
-        if (callbacks?.onSaveClear) callbacks.onSaveClear();
-        else saveManager?.save(SAVE_SLOTS.SLOT_1, gameState, '클리어 데이터');
-        this._playSfx('confirm');
-        this._showToast('클리어 데이터가 슬롯 1에 저장되었습니다!');
-      } else {
-        this._playSfx('confirm');
-        callbacks?.onTitle?.();
-      }
+      this._playSfx('confirm');
+      options[this.endingIndex]?.run();
     }
   }
 
@@ -2681,82 +2364,85 @@ export class MenuUI {
     const t = time || this.elapsed;
 
     ctx.save();
-    // Dawn sky gradient
-    if (typeof ctx.createLinearGradient === 'function') {
-      const g = ctx.createLinearGradient(0, 0, 0, DISPLAY_HEIGHT);
-      if (g && typeof g.addColorStop === 'function') {
-        g.addColorStop(0, '#182b63');
-        g.addColorStop(0.5, '#994e66');
-        g.addColorStop(1, '#f2b872');
-        ctx.fillStyle = g;
-      } else {
-        ctx.fillStyle = '#283668';
-      }
-    } else {
-      ctx.fillStyle = '#283668';
-    }
+    const sky = ctx.createLinearGradient(0, 0, 0, DISPLAY_HEIGHT);
+    sky.addColorStop(0, '#182b63');
+    sky.addColorStop(0.5, '#994e66');
+    sky.addColorStop(1, '#f2b872');
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
 
-    // Floating dawn motes
     for (let i = 0; i < 28; i += 1) {
       const x = (i * 197 + 60) % DISPLAY_WIDTH;
-      const y = DISPLAY_HEIGHT - (((t * (18 + (i % 4) * 8) + i * 71) % DISPLAY_HEIGHT));
+      const y = DISPLAY_HEIGHT - ((t * (18 + (i % 4) * 8) + i * 71) % DISPLAY_HEIGHT);
       ctx.fillStyle = 'rgba(255, 245, 196, 0.55)';
       ctx.fillRect(x, y, 4, 4);
     }
 
-    drawWindow(ctx, 110, 44, 1060, 548, { alpha: 0.92, filigree: true });
-    drawCrestRibbon(ctx, DISPLAY_WIDTH / 2, 44, 360, 'EPILOGUE · A TEAR OF VERMILLION');
+    drawWindow(ctx, 90, 40, 1100, 566, { alpha: 0.92, filigree: true });
+    drawCrestRibbon(ctx, DISPLAY_WIDTH / 2, 40, 360, 'EPILOGUE · DAWN OF ESTELLIA');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.font = `bold 34px ${FONT_FAMILY}`;
-    drawTextShadow(ctx, '에필로그 · 홍연의 여명', DISPLAY_WIDTH / 2, 74, THEME_COLORS.goldHighlight);
-
+    drawTextShadow(ctx, '에필로그 · 홍연의 여명', DISPLAY_WIDTH / 2, 68, THEME_COLORS.goldHighlight);
     ctx.font = `17px ${FONT_FAMILY}`;
-    const epilogue = '심연의 집행관 발렌이 쓰러지고, 홍연의 물방울은 다시금 평온한 빛을 되찾았다. 카이엔과 세리아, 레이븐, 아이라는 엘름하트 성당 위로 떠오르는 따스한 여명을 바라보며 에스텔리아의 새로운 내일을 약속한다.';
-    const lines = wrapKoreanText(ctx, epilogue, 920);
-    lines.forEach((line, i) => {
-      drawTextShadow(ctx, line, DISPLAY_WIDTH / 2, 134 + i * 28, THEME_COLORS.textPrimary);
-    });
+    const epilogue = '대사교 발렌이 쓰러지고, 홍연의 성흔은 다시 평온한 빛을 되찾았다. 엘름하트 성당 위로 해가 떠오른다. 오랫동안 아무도 똑바로 바라보지 못했던, 붉지 않은 아침이었다.';
+    wrapKoreanText(ctx, epilogue, 900).forEach((line, i) => drawTextShadow(ctx, line, DISPLAY_WIDTH / 2, 120 + i * 27, THEME_COLORS.textPrimary));
 
-    // Party portraits row
-    const party = gameState.party || [];
-    const startX = DISPLAY_WIDTH / 2 - (party.length * 144 - 24) / 2;
-    party.slice(0, 4).forEach((hero, idx) => {
-      const px = startX + idx * 144;
-      const portrait = resolvePortrait(renderer, hero.portraitId || hero.id);
-      drawPortraitBox(ctx, portrait, px, 232, 120, hero.name, THEME_COLORS.goldBright);
-      ctx.font = `bold 16px ${FONT_FAMILY}`;
+    // 함께한 모두의 초상. 지금 이야기를 들려주는 사람에게 빛이 든다
+    const roster = [...(gameState.party || []), ...(gameState.reserve || [])];
+    const size = roster.length > 7 ? 92 : 108;
+    const step = Math.min(size + 22, 1040 / Math.max(1, roster.length));
+    const startX = DISPLAY_WIDTH / 2 - (roster.length * step - (step - size)) / 2;
+    const turn = roster.length ? Math.floor(t / 6) % roster.length : 0;
+    const local = t % 6;
+    roster.forEach((hero, idx) => {
+      const px = startX + idx * step;
+      const lit = idx === turn;
+      ctx.globalAlpha = lit ? 1 : 0.5;
+      drawPortraitBox(ctx, resolvePortrait(renderer, hero.portraitId || hero.id), px, lit ? 188 : 196, size, hero.name, lit ? THEME_COLORS.goldBright : '#6e4e2a');
+      ctx.font = `bold 15px ${FONT_FAMILY}`;
       ctx.textAlign = 'center';
-      drawTextShadow(ctx, `${hero.name} Lv.${hero.level}`, px + 60, 360, '#fff7de');
+      drawTextShadow(ctx, hero.name, px + size / 2, 204 + size, lit ? '#fff7de' : '#b8a68c');
     });
+    ctx.globalAlpha = 1;
 
-    // Stats & Rank card
-    const rank = computeClearRank(gameState);
+    const teller = roster[turn];
+    if (teller) {
+      const bond = getBondLevel(gameState, teller.id);
+      drawWindow(ctx, 170, 344, 940, 104, { alpha: 0.8, cornerOrnaments: false });
+      ctx.globalAlpha = Math.max(0, Math.min(1, local * 1.6, (6 - local) * 2.5));
+      ctx.textAlign = 'center';
+      ctx.font = `18px ${FONT_FAMILY}`;
+      const lines = wrapKoreanText(ctx, getEpilogue(teller.id, bond), 880).slice(0, 3);
+      lines.forEach((line, i) => drawTextShadow(ctx, line, DISPLAY_WIDTH / 2, 396 - lines.length * 14 + i * 28, '#fff3d6'));
+      ctx.globalAlpha = 1;
+    }
+
+    const rank = gameState.clearRank || computeClearRank(gameState);
     const stats = gameState.stats || {};
-    drawWindow(ctx, 210, 404, 860, 160, { alpha: 0.85, cornerOrnaments: false });
-    ctx.font = `bold 28px ${FONT_FAMILY}`;
+    const codex = getCodexCounts(gameState);
+    const quests = Object.values(gameState.quests?.completed || {}).filter(Boolean).length;
+    drawWindow(ctx, 170, 462, 940, 124, { alpha: 0.85, cornerOrnaments: false });
+    ctx.textAlign = 'center';
+    ctx.font = `bold 17px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, '최종 평가', 262, 482, THEME_COLORS.textGold);
+    ctx.font = `bold 56px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, rank, 262, 508, '#ffe678');
     ctx.textAlign = 'left';
-    drawTextShadow(ctx, `최종 평가 RANK ${rank}`, 248, 430, '#ffe678');
-
     ctx.font = `17px ${FONT_FAMILY}`;
-    drawTextShadow(ctx, `플레이 시간: ${formatDuration(gameState.playTimeSec)}`, 248, 484, '#e6eeff');
-    drawTextShadow(ctx, `전투 승리: ${stats.battlesWon ?? 0}회`, 248, 516, '#e6eeff');
-    drawTextShadow(ctx, `격파한 적: ${stats.enemiesDefeated ?? 0}체`, 610, 484, '#e6eeff');
-    drawTextShadow(ctx, `최대 피해량: ${stats.maxDamageDealt ?? 0}`, 610, 516, '#e6eeff');
+    const facts = [
+      `플레이 시간  ${formatDuration(gameState.playTimeSec)}`, `전투 승리  ${stats.battlesWon ?? 0}회`,
+      `함께한 동료  ${roster.length}명`, `끝낸 의뢰  ${quests}건`,
+      `도감  ${codex.items} / ${codex.itemTotal}`, `최대 피해량  ${stats.maxDamageDealt ?? 0}`,
+    ];
+    facts.forEach((text, i) => drawTextShadow(ctx, text, 360 + (i % 3) * 250, 490 + Math.floor(i / 3) * 42, '#e6eeff'));
 
-    drawBevelButton(ctx, 376, 620, 244, 50, '클리어 저장', {
-      selected: this.endingIndex === 0,
-      accent: '#235940',
-      fontSize: 18,
-    });
-    drawBevelButton(ctx, 660, 620, 244, 50, '타이틀로', {
-      selected: this.endingIndex === 1,
-      fontSize: 18,
+    this._endingOptions(gameState, null, {}).forEach((opt, idx) => {
+      drawBevelButton(ctx, 250 + idx * 268, 628, 244, 50, opt.label, { selected: this.endingIndex === idx, accent: opt.accent, fontSize: 18 });
     });
 
     if (this.toastText) {
-      drawBadgePill(ctx, 420, 574, 440, 36, this.toastText, {
+      drawBadgePill(ctx, 420, 684, 440, 32, this.toastText, {
         bgTop: '#1f5438',
         bgBot: '#103020',
         borderColor: THEME_COLORS.positive,

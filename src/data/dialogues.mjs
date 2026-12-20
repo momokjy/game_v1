@@ -1,6 +1,10 @@
-// Story, NPC, Boss, and Lore dialogues in Korean (inspired by LoH4 & Astonishia Story R)
+// Story, NPC, boss and lore dialogues in Korean
+
+import { MAP_TALKS } from './mapsWild.mjs';
 
 export const DIALOGUES = Object.freeze({
+  ...MAP_TALKS,
+
   // =========================================================================
   // Main Story Cutscenes
   // =========================================================================
@@ -136,10 +140,10 @@ export const DIALOGUES = Object.freeze({
 
   dlg_woods_switch: [
     {
-      speaker: '아이라',
-      portraitId: 'aira',
+      speaker: '세리아',
+      portraitId: 'seria',
       emote: '!',
-      text: '에메랄드 정령석이 공명하고 있어요! 강을 가로지르는 덩굴 다리가 솟아올랐어요!',
+      text: '에메랄드 정령석이 공명하고 있어요! 보세요, 강을 막던 덩굴이 서로 얽혀 다리가 되고 있어요!',
     },
   ],
 
@@ -157,7 +161,21 @@ export const DIALOGUES = Object.freeze({
       speaker: '세리아',
       portraitId: 'seria',
       emote: '!',
-      text: '봉인석의 마력이 공명하고 있어요! 동서 양쪽의 봉인석을 모두 활성화하면 중앙 성소 문이 열릴 거예요.',
+      text: '봉인석 하나가 깨어났어요! 유적 반대편의 봉인석까지 깨우면 중앙 성소의 문이 열릴 거예요.',
+    },
+  ],
+
+  dlg_ruins_gate_open: [
+    {
+      speaker: '아이라',
+      portraitId: 'aira',
+      emote: '!',
+      text: '두 봉인석이 서로를 부르고 있어요! 들리세요? 북쪽에서 돌문이 갈라지는 소리가 나요!',
+    },
+    {
+      speaker: '카이엔',
+      portraitId: 'kaien',
+      text: '성소로 가는 길이 열렸다. 다들 장비를 다시 확인해. 저 문을 지나면 교단도 더는 숨지 않을 거야.',
     },
   ],
 
@@ -341,6 +359,225 @@ export const DIALOGUES = Object.freeze({
       speaker: '음유시인 엘렌',
       portraitId: 'npc_bard',
       text: '♪ 붉은 성흔이 밤하늘을 가를 때~ 네 명의 별빛이 한곳에 모이리~ ♪ 참, Shift 키를 누르면 필드를 빠르게 달릴 수 있답니다!',
+    },
+  ],
+
+  // =========================================================================
+  // 이야기가 진행되면 바뀌는 주민들의 말 (woods: 레이븐 합류 뒤 / ruins: 수호목 정화 뒤 / gate: 성소 개방 뒤)
+  // =========================================================================
+  dlg_npc_guild_woods: [
+    {
+      speaker: '길드장 그레그',
+      portraitId: 'npc_guild',
+      text: '가도 쪽 의뢰는 그대들 덕에 한숨 돌렸네. 마을에 들를 때마다 게시판을 살펴보게. 보수를 제때 치르는 게 이 길드의 자랑이지!',
+      action: { type: 'open_guild' },
+    },
+  ],
+
+  dlg_npc_guild_ruins: [
+    {
+      speaker: '길드장 그레그',
+      portraitId: 'npc_guild',
+      emote: '!',
+      text: '수호목을 되돌려 놓았다고? 허허, 게시판에 새 소식을 붙여야겠군! 유적 깊은 곳에 묻힌 비문 이야기도 길드로 가져와 주게.',
+      action: { type: 'open_guild' },
+    },
+  ],
+
+  dlg_npc_guild_gate: [
+    {
+      speaker: '길드장 그레그',
+      portraitId: 'npc_guild',
+      emote: '...',
+      text: '성소의 문이 열렸다지. 의뢰서는 접어 두고 하나만 부탁하겠네. 모두 함께 이 문으로 다시 걸어 들어오게.',
+      action: { type: 'open_guild' },
+    },
+  ],
+
+  dlg_npc_blacksmith_woods: [
+    {
+      speaker: '대장장이 브론',
+      portraitId: 'npc_smith',
+      text: '새 활잡이가 들어왔다지? 활은 시위가 절반이야! 자네들 날붙이도 슬슬 바꿀 때가 됐군. 들어와서 보라고!',
+      action: { type: 'open_shop', shopType: 'weapon' },
+    },
+  ],
+
+  dlg_npc_blacksmith_ruins: [
+    {
+      speaker: '대장장이 브론',
+      portraitId: 'npc_smith',
+      emote: 'sweat',
+      text: '고목 껍질을 베던 칼이라니, 날이 엉망이잖아! 유적에 들어가기 전에 갑옷까지 제대로 손보고 가!',
+      action: { type: 'open_shop', shopType: 'weapon' },
+    },
+  ],
+
+  dlg_npc_blacksmith_gate: [
+    {
+      speaker: '대장장이 브론',
+      portraitId: 'npc_smith',
+      text: '잘 들어, 이게 내 마지막 잔소리야. 좋은 장비는 아끼는 게 아니라 입는 거다! 전부 살펴보고 가라고!',
+      action: { type: 'open_shop', shopType: 'weapon' },
+    },
+  ],
+
+  dlg_npc_merchant_woods: [
+    {
+      speaker: '도구상 마리나',
+      portraitId: 'npc_merchant',
+      emote: 'heart',
+      text: '일행이 늘었네요! 홍염 폭탄은 적이 십자로 모여 있을 때 던지세요. 나무로 된 마물에게는 더 잘 듣는답니다.',
+      action: { type: 'open_shop', shopType: 'item' },
+    },
+  ],
+
+  dlg_npc_merchant_ruins: [
+    {
+      speaker: '도구상 마리나',
+      portraitId: 'npc_merchant',
+      emote: '!',
+      text: '유적에서 돌아온 순찰대가 독에 당했더라고요. 만능 해독제를 넉넉히 챙겨 가세요. 값은 깎아 드릴 수 없지만요!',
+      action: { type: 'open_shop', shopType: 'item' },
+    },
+  ],
+
+  dlg_npc_merchant_gate: [
+    {
+      speaker: '도구상 마리나',
+      portraitId: 'npc_merchant',
+      emote: '...',
+      text: '생명의 잎사귀는 따로 빼 두었어요. 쓸 일이 없으면 제일 좋겠지만... 그래도 꼭 가져가세요.',
+      action: { type: 'open_shop', shopType: 'item' },
+    },
+  ],
+
+  dlg_npc_priest_woods: [
+    {
+      speaker: '성당 사제 알렌',
+      portraitId: 'npc_priest',
+      text: '실피드 숲의 세 정령석은 하루의 순서를 따른다고 합니다. 새벽, 한낮, 그리고 황혼. 바르게 깨우면 정령이 축복을 내린다지요.',
+    },
+  ],
+
+  dlg_npc_priest_ruins: [
+    {
+      speaker: '성당 사제 알렌',
+      portraitId: 'npc_priest',
+      emote: '...',
+      text: '발렌은 한때 루미나의 제단을 지키던 사제였습니다. 잃은 이들을 되살리겠다던 사람이, 산 이들을 제물로 삼게 될 줄은 몰랐습니다.',
+    },
+  ],
+
+  dlg_npc_priest_gate: [
+    {
+      speaker: '성당 사제 알렌',
+      portraitId: 'npc_priest',
+      emote: '...',
+      text: '그를 만나거든 전해 주십시오. 성당의 저녁 종은 아직도 그가 떠난 시각에 맞춰 울리고 있다고.',
+    },
+  ],
+
+  dlg_npc_elder_woods: [
+    {
+      speaker: '마을 장로 하워드',
+      portraitId: 'npc_elder',
+      text: '숲에 들거든 서쪽 물가의 에메랄드 정령석부터 찾게나. 그 돌이 깨어나야 강 건너로 길이 이어진다네.',
+    },
+  ],
+
+  dlg_npc_elder_ruins: [
+    {
+      speaker: '마을 장로 하워드',
+      portraitId: 'npc_elder',
+      text: '숲바람이 다시 맑아졌더구나. 유적에는 봉인석이 둘, 서쪽은 홍연이요 동쪽은 창공이라. 둘 다 깨워야 성소의 문이 열린다고 들었네.',
+    },
+  ],
+
+  dlg_npc_elder_gate: [
+    {
+      speaker: '마을 장로 하워드',
+      portraitId: 'npc_elder',
+      emote: 'sweat',
+      text: '땅이 울리는 걸 느꼈네. 성소 문이 열린 게로군. ...자네들 몫의 저녁을 비워 두겠네. 식기 전에 돌아오게.',
+    },
+  ],
+
+  dlg_npc_lina_woods: [
+    {
+      speaker: '소녀 리나',
+      portraitId: 'npc_girl',
+      emote: '!',
+      text: '레이븐 오빠가 그러는데요, 높은 데서 싸우면 훨씬 유리하대요. 그러니까 언덕은 먼저 올라가는 사람이 임자래요!',
+    },
+  ],
+
+  dlg_npc_lina_ruins: [
+    {
+      speaker: '소녀 리나',
+      portraitId: 'npc_girl',
+      emote: 'heart',
+      text: '아이라 언니한테 꽃을 드렸더니 바람이 꽃잎을 빙글빙글 돌려 줬어요! 숲도 이제 안 아픈 거죠?',
+    },
+  ],
+
+  dlg_npc_lina_gate: [
+    {
+      speaker: '소녀 리나',
+      portraitId: 'npc_girl',
+      emote: 'sweat',
+      text: '아까 붉은빛이 하늘까지 닿았어요. 그래도 안 울었어요! 모두 돌아오면 제일 큰 꽃다발을 드릴 거니까요.',
+    },
+  ],
+
+  dlg_npc_guard_woods: [
+    {
+      speaker: '경비대원 마르코',
+      portraitId: 'npc_guard',
+      emote: '!',
+      text: '산적을 쫓아내셨다면서요! 적을 사이에 두고 앞뒤로 서면 협공이 됩니다. 경비대 훈련에서도 제일 먼저 배우는 겁니다.',
+    },
+  ],
+
+  dlg_npc_guard_ruins: [
+    {
+      speaker: '경비대원 마르코',
+      portraitId: 'npc_guard',
+      text: '교단의 술사는 큰 주문을 외울 때 빈틈이 생긴답니다. 발밑이 붉게 물들면 피하거나, 그 전에 두들겨 끊으세요!',
+    },
+  ],
+
+  dlg_npc_guard_gate: [
+    {
+      speaker: '경비대원 마르코',
+      portraitId: 'npc_guard',
+      text: '마을은 저희가 지키겠습니다. 벅찬 싸움이라면 물러나 채비를 다시 하세요. 물러날 줄 아는 것도 실력이니까요.',
+    },
+  ],
+
+  dlg_npc_bard_woods: [
+    {
+      speaker: '음유시인 엘렌',
+      portraitId: 'npc_bard',
+      text: '♪ 은빛 화살이 가도를 가르고~ ♪ 성흔의 힘이 모이면 동료의 차례를 앞당길 수 있다면서요? 박자를 훔치는 셈이네요!',
+    },
+  ],
+
+  dlg_npc_bard_ruins: [
+    {
+      speaker: '음유시인 엘렌',
+      portraitId: 'npc_bard',
+      emote: '...',
+      text: '♪ 네 개의 돌이 붉고 푸르게 노래하네~ ♪ 하나를 만지면 이웃도 함께 뒤집히지요. 양 끝만 붉게, 그게 마지막 소절이랍니다.',
+    },
+  ],
+
+  dlg_npc_bard_gate: [
+    {
+      speaker: '음유시인 엘렌',
+      portraitId: 'npc_bard',
+      emote: 'heart',
+      text: '♪ 문이 열리고 네 별이 그 앞에 서니~ ♪ 다음 소절은 비워 둘게요. 돌아와서 직접 들려주세요!',
     },
   ],
 

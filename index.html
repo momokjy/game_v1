@@ -116,7 +116,7 @@
 
     #game-canvas {
       display: block;
-      width: min(1280px, calc(100vw - 36px), calc((100dvh - 76px) * 16 / 9));
+      width: min(2560px, calc(100vw - 36px), calc((100dvh - 76px) * 16 / 9));
       height: auto;
       aspect-ratio: 16 / 9;
       background-color: #0d0705;
@@ -129,7 +129,7 @@
 
     /* Desktop Keyboard Legend */
     .legend-bar {
-      width: min(1280px, calc(100vw - 36px), calc((100dvh - 76px) * 16 / 9 + 10px));
+      width: min(2570px, calc(100vw - 36px), calc((100dvh - 76px) * 16 / 9 + 10px));
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -394,6 +394,7 @@
     body.screen-zoom #game-canvas {
       width: 100%;
       height: 100%;
+      max-height: calc((100vw - 34px) * 9 / 16); /* 16:9보다 길쭉한 창에서 그림이 늘어나지 않게 한다 */
       aspect-ratio: auto;
     }
 
@@ -413,7 +414,9 @@
         padding: 3px 10px;
       }
 
-      .stage-frame {
+      .stage-frame,
+      body.screen-wide .stage-frame,
+      body.screen-zoom .stage-frame {
         width: 100%;
         flex: 0 0 auto;
         padding: 0;
@@ -471,6 +474,21 @@
         background: rgba(42, 24, 18, 0.85);
       }
 
+      /* 전투·메뉴 화면에서는 위쪽 줄을 가리지 않도록 왼쪽 여백에 세로로 세운다 */
+      body.scene-panel .mobile-topbar {
+        left: max(4px, env(safe-area-inset-left));
+        transform: none;
+        border-radius: 10px;
+        padding: 4px;
+        opacity: 0.8;
+      }
+
+      body.scene-panel .mobile-top-actions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+      }
+
       .mobile-title {
         display: none;
       }
@@ -493,6 +511,7 @@
       body.screen-zoom #game-canvas {
         width: 100%;
         height: 100%;
+        max-height: 56.25vw;
         aspect-ratio: auto;
         border-radius: 0;
       }
@@ -560,6 +579,135 @@
 
       .ab-sub {
         font-size: 9px;
+      }
+
+      /* 걷는 화면이 아니면 패드를 줄여 양옆 여백에 붙인다. 상태창과 목록을 가리지 않게 하려는 것이다 */
+      body.pad-compact .vpad-stick {
+        left: max(3px, env(safe-area-inset-left));
+        bottom: max(6px, env(safe-area-inset-bottom));
+        width: 70px;
+        height: 70px;
+        opacity: 0.62;
+      }
+
+      body.pad-compact .vpad-arrow {
+        font-size: 9px;
+      }
+
+      body.pad-compact .vpad-arrow[data-dir="up"] { top: 3px; }
+      body.pad-compact .vpad-arrow[data-dir="down"] { bottom: 3px; }
+      body.pad-compact .vpad-arrow[data-dir="left"] { left: 4px; }
+      body.pad-compact .vpad-arrow[data-dir="right"] { right: 4px; }
+
+      body.pad-compact .ab-cluster {
+        right: max(5px, env(safe-area-inset-right));
+        bottom: max(6px, env(safe-area-inset-bottom));
+        width: 58px;
+        height: 118px;
+        opacity: 0.72;
+      }
+
+      body.pad-compact .ab-btn {
+        left: 1px;
+        right: auto;
+      }
+
+      body.pad-compact .ab-btn-a { top: 0; }
+      body.pad-compact .ab-btn-b { bottom: 0; }
+
+      body.pad-compact .mobile-center-pills {
+        right: max(4px, env(safe-area-inset-right));
+      }
+
+      body.pad-compact #btn-map,
+      body.pad-compact:not(.scene-battle) #btn-sprint {
+        display: none;
+      }
+    }
+
+    /* 양옆 여백이 거의 없는 16:9 전화기: 걷는 화면이 아니면 화면 설정 단추를 감추고 패드를 더 옅게 둔다 */
+    @media ((pointer: coarse) or (max-height: 560px)) and (min-aspect-ratio: 11/10) and (max-aspect-ratio: 39/20) {
+      body.scene-panel .mobile-topbar {
+        display: none;
+      }
+
+      body.pad-compact .vpad-stick {
+        width: 56px;
+        height: 56px;
+        opacity: 0.42;
+      }
+
+      body.pad-compact .ab-cluster {
+        width: 48px;
+        height: 100px;
+        opacity: 0.5;
+      }
+
+      body.pad-compact .ab-btn {
+        width: 46px;
+        height: 46px;
+      }
+    }
+
+    /* 태블릿: 손이 닿기 좋은 크기로 키우고, 위아래 남는 띠에 패드를 앉힌다 */
+    @media (pointer: coarse) and (min-aspect-ratio: 11/10) and (min-height: 640px) {
+      .mobile-topbar .mini-pill-btn {
+        font-size: 13px;
+        padding: 5px 12px;
+      }
+
+      .vpad-stick {
+        width: 148px;
+        height: 148px;
+      }
+
+      .util-btn {
+        min-width: 74px;
+        padding: 9px 12px;
+        font-size: 14px;
+      }
+
+      .ab-cluster {
+        width: 172px;
+        height: 148px;
+      }
+
+      .ab-btn {
+        width: 78px;
+        height: 78px;
+      }
+
+      body.scene-panel .mobile-topbar {
+        display: none;
+      }
+
+      body.pad-compact .vpad-stick {
+        width: 76px;
+        height: 76px;
+        opacity: 0.7;
+      }
+
+      body.pad-compact .ab-cluster {
+        width: 128px;
+        height: 62px;
+        opacity: 0.8;
+      }
+
+      body.pad-compact .ab-btn {
+        width: 60px;
+        height: 60px;
+      }
+
+      body.pad-compact .ab-btn-a {
+        left: auto;
+        right: 0;
+      }
+
+      body.pad-compact .mobile-center-pills {
+        top: auto;
+        right: 146px;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        transform: none;
       }
     }
 
@@ -786,6 +934,7 @@
     })();
   </script>
   <script src="./dist/assets.bundle.js"></script>
+  <script src="./dist/art.bundle.js"></script>
   <script src="./dist/game.bundle.js"></script>
 </body>
 </html>

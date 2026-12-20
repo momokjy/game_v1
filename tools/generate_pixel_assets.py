@@ -28,6 +28,7 @@ from extract_sprites import (
     resize_rgba_area,
 )
 from generate_item_icons import build_item_icons_dict
+from generate_equipment_icons import build_equipment_icons_dict
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 PORTRAIT_DIR = os.path.join(ROOT, 'assets', 'portraits')
@@ -2531,7 +2532,7 @@ def main() -> None:
     decors = build_hd_decors_dict(SHEETS_DIR, encode_png_data_uri)
     sprites = build_hd_sprites_dict(SHEETS_DIR, encode_png_data_uri)
     battle_bgs = build_hd_battle_bgs_dict(ROOT, SHEETS_DIR, encode_png_data_uri)
-    item_icons = build_item_icons_dict()
+    item_icons = {**build_item_icons_dict(), **build_equipment_icons_dict()}
 
     payload = {
         'hdScale': 2,

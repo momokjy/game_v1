@@ -1,4 +1,5 @@
 import { createHeroInstance } from '../core/contracts.mjs';
+import { COMPANION_DEFS, RECRUIT_LEVELS } from './companions.mjs';
 
 export const HERO_DEFS = Object.freeze({
   kaien: {
@@ -28,6 +29,7 @@ export const HERO_DEFS = Object.freeze({
       mag: 1.5,
       spd: 1.8,
     },
+    trait: { id: 'charge_instinct', name: '돌격 본능', desc: '이동한 칸마다 물리 피해 +4% (최대 +16%)' },
     sCraftId: 'sc_crimson_dawn',
     skills: ['sk_gale_slash', 'sk_guard_shout'],
     skillProgression: [
@@ -72,6 +74,7 @@ export const HERO_DEFS = Object.freeze({
       mag: 4.0,
       spd: 1.7,
     },
+    trait: { id: 'saint_grace', name: '성녀의 가호', desc: '차례를 시작할 때 자신과 인접 아군의 HP를 5% 회복' },
     sCraftId: 'sc_saint_miracle',
     skills: ['sk_heal_prayer', 'sk_holy_judgment'],
     skillProgression: [
@@ -116,6 +119,7 @@ export const HERO_DEFS = Object.freeze({
       mag: 1.4,
       spd: 2.4,
     },
+    trait: { id: 'marksman', name: '저격 본능', desc: '3칸 이상 떨어진 적에게 물리 피해 +12%' },
     sCraftId: 'sc_tempest_barrage',
     skills: ['sk_piercing_arrow', 'sk_venom_shot'],
     skillProgression: [
@@ -127,8 +131,9 @@ export const HERO_DEFS = Object.freeze({
     ],
     startEquip: {
       weapon: 'eq_hunter_bow',
+      head: 'eq_leather_hood',
       armor: 'eq_leather_mail',
-      accessory: 'eq_lucky_coin',
+      accessory: null,
     },
   },
 
@@ -159,6 +164,7 @@ export const HERO_DEFS = Object.freeze({
       mag: 4.5,
       spd: 2.0,
     },
+    trait: { id: 'elemental_echo', name: '원소 잔향', desc: '약점을 찌르면 대상의 행동을 12만큼 추가로 늦춤' },
     sCraftId: 'sc_astral_cataclysm',
     skills: ['sk_fire_bolt', 'sk_ice_lance'],
     skillProgression: [
@@ -169,9 +175,10 @@ export const HERO_DEFS = Object.freeze({
       { unlockLevel: 7, skillId: 'sk_meteor_flare' },
     ],
     startEquip: {
-      weapon: 'eq_apprentice_tome',
+      weapon: 'eq_ember_grimoire',
+      head: 'eq_witch_hat',
       armor: 'eq_mage_coat',
-      accessory: 'eq_spirit_ring',
+      accessory: null,
     },
   },
 });
@@ -184,10 +191,10 @@ export function getStarterParty() {
 }
 
 export function createRecruitHero(heroId, level = null) {
-  const def = HERO_DEFS[heroId];
+  const def = HERO_DEFS[heroId] || COMPANION_DEFS[heroId];
   if (!def) {
     throw new Error(`Unknown heroId: ${heroId}`);
   }
-  const defaultLv = heroId === 'raven' ? 3 : heroId === 'aira' ? 5 : 1;
+  const defaultLv = heroId === 'raven' ? 3 : heroId === 'aira' ? 5 : RECRUIT_LEVELS[heroId] || 1;
   return createHeroInstance(def, level ?? defaultLv);
 }

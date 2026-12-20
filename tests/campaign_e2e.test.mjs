@@ -9,10 +9,10 @@ import {
   DISPLAY_HEIGHT,
 } from '../src/core/constants.mjs';
 import { SKILLS } from '../src/data/skills.mjs';
-import { ITEMS } from '../src/data/items.mjs';
 import { manhattan } from '../src/combat/grid.mjs';
 import { GameApp } from '../src/main.mjs';
 import { createMockCanvas, installMockSurfaces, uninstallMockSurfaces } from './helpers/mockCanvas.mjs';
+import { shopForParty, wearBest } from './helpers/gear.mjs';
 
 function createMemoryStorage() {
   const store = new Map();
@@ -322,8 +322,9 @@ function runHeroTurn(engine) {
   engine.waitTurn();
 }
 
-function resolveCurrentBattle(app, maxSteps = 400) {
+function resolveCurrentBattle(app, maxSteps = 1200) {
   let steps = 0;
+  let retries = 0;
   while ((app.gameState.scene === SCENES.BATTLE || app.gameState.scene === SCENES.DIALOGUE) && steps < maxSteps) {
     steps += 1;
     if (app.gameState.scene === SCENES.DIALOGUE) {
@@ -346,7 +347,10 @@ function resolveCurrentBattle(app, maxSteps = 400) {
       app.step(1 / 60);
       break;
     } else if (eng.phase === 'DEFEAT') {
-      assert.fail(`Hero party defeated in battle ${eng.groupId}`);
+      // v9: 강적에게는 질 수 있다. 패배 화면의 '재도전'으로 다시 붙는다
+      retries += 1;
+      assert.ok(retries <= 3, `Hero party kept losing to ${eng.groupId}`);
+      eng.retryBattle();
     } else {
       app.step(0.3);
     }
@@ -355,26 +359,6 @@ function resolveCurrentBattle(app, maxSteps = 400) {
   // Handle post-battle dialogue if any
   if (app.gameState.scene === SCENES.DIALOGUE) {
     advanceDialogue(app);
-  }
-}
-
-function autoEquipBest(party, inventory) {
-  for (const hero of party) {
-    for (const [itemId, qty] of Object.entries(inventory)) {
-      if (!qty || qty <= 0) continue;
-      const item = ITEMS[itemId];
-      if (!item || item.type !== 'equipment') continue;
-      if (!item.allowedHeroes.includes(hero.id)) continue;
-      const curId = hero.equipment[item.slot];
-      const curScore = curId ? Object.values(ITEMS[curId]?.stats || {}).reduce((a, b) => a + b, 0) : 0;
-      const newScore = Object.values(item.stats || {}).reduce((a, b) => a + b, 0);
-      if (newScore > curScore) {
-        if (curId) inventory[curId] = (inventory[curId] || 0) + 1;
-        hero.equipment[item.slot] = itemId;
-        if (qty <= 1) delete inventory[itemId];
-        else inventory[itemId] -= 1;
-      }
-    }
   }
 }
 
@@ -429,7 +413,7 @@ test('Campaign E2E: Chapter 1 New Game -> Quests, Recruits, Switches, Bosses -> 
     app.step(1 / 60);
     app.input.tapKey('Escape');
     app.step(1 / 60);
-    autoEquipBest(app.gameState.party, app.gameState.inventory);
+    wearBest(app.gameState);
 
     // 3. Walk to Windwhisper Road via pt_town_to_road (27, 10)
     walkToTile(app, 27, 10);
@@ -450,7 +434,7 @@ test('Campaign E2E: Chapter 1 New Game -> Quests, Recruits, Switches, Bosses -> 
       app.input.tapKey('Enter');
       app.step(1 / 60);
     }
-    autoEquipBest(app.gameState.party, app.gameState.inventory);
+    wearBest(app.gameState);
 
     // Gather 2 herbs: node_herb_1 (12,6) and node_herb_2 (18,7)
     walkToTile(app, 12, 6, { stopBefore: true, avoidTriggers: true });
@@ -481,6 +465,10 @@ test('Campaign E2E: Chapter 1 New Game -> Quests, Recruits, Switches, Bosses -> 
     app.input.tapKey('Enter');
     app.step(1 / 60);
 
+    // 모은 돈으로 장비를 갖추고 숲에 들어간다 (v9: 장비가 승패를 가른다)
+    shopForParty(app.gameState);
+    app.worldEngine.healParty(app.gameState);
+
     // 4. Enter Sylphid Woods via pt_road_to_woods (29, 1)
     walkToTile(app, 29, 1);
     assert.equal(app.gameState.world.mapId, 'sylphid_woods');
@@ -502,6 +490,10 @@ test('Campaign E2E: Chapter 1 New Game -> Quests, Recruits, Switches, Bosses -> 
     // Clear a woods patrol for XP
     app.startBattle('grp_woods_patrol', 'preemptive', { symbolId: 'sym_woods_1' });
     resolveCurrentBattle(app);
+    app.startBattle('grp_woods_patrol', 'preemptive', { symbolId: 'sym_woods_2' });
+    resolveCurrentBattle(app);
+    shopForParty(app.gameState);
+    app.worldEngine.healParty(app.gameState);
 
     // Trigger trg_woods_treant -> dlg_aira_treant -> recruits Aira & fights grp_woods_treant
     walkToTile(app, 16, 6, { stopOnDialogue: true });
@@ -515,13 +507,15 @@ test('Campaign E2E: Chapter 1 New Game -> Quests, Recruits, Switches, Bosses -> 
     walkToTile(app, 26, 8, { stopBefore: true });
     app.input.tapKey('Enter');
     app.step(1 / 60);
-    autoEquipBest(app.gameState.party, app.gameState.inventory);
+    wearBest(app.gameState);
 
     // Heal at statue_woods (16, 4)
     walkToTile(app, 16, 4, { stopBefore: true });
     app.input.tapKey('Enter');
     app.step(1 / 60);
     advanceDialogue(app);
+
+    shopForParty(app.gameState);
 
     // 5. Enter Ashen Ruins via pt_woods_to_ruins (16, 1)
     walkToTile(app, 16, 1);
@@ -542,7 +536,7 @@ test('Campaign E2E: Chapter 1 New Game -> Quests, Recruits, Switches, Bosses -> 
       app.input.tapKey('Enter');
       app.step(1 / 60);
     }
-    autoEquipBest(app.gameState.party, app.gameState.inventory);
+    wearBest(app.gameState);
 
     // Clear ruins encounters for level scaling
     app.startBattle('grp_ruins_undead', 'preemptive', { symbolId: 'sym_ruins_1' });
@@ -569,7 +563,9 @@ test('Campaign E2E: Chapter 1 New Game -> Quests, Recruits, Switches, Bosses -> 
       assert.ok(res);
       assert.equal(app.gameState.quests.completed[qid], true);
     }
-    autoEquipBest(app.gameState.party, app.gameState.inventory);
+    wearBest(app.gameState);
+
+    shopForParty(app.gameState);
 
     // Heal at statue_ruins (17, 6)
     walkToTile(app, 17, 6, { stopBefore: true });
@@ -593,7 +589,7 @@ test('Campaign E2E: Chapter 1 New Game -> Quests, Recruits, Switches, Bosses -> 
       app.input.tapKey('Enter');
       app.step(1 / 60);
     }
-    autoEquipBest(app.gameState.party, app.gameState.inventory);
+    wearBest(app.gameState);
 
     // Heal at statue_sanctum (14, 18)
     walkToTile(app, 14, 18, { stopBefore: true, avoidTriggers: true });
@@ -604,7 +600,7 @@ test('Campaign E2E: Chapter 1 New Game -> Quests, Recruits, Switches, Bosses -> 
     // Trigger trg_sanctum_valen -> dlg_valen_pre -> grp_sanctum_valen (2-phase boss) -> dlg_epilogue -> ENDING
     walkToTile(app, 14, 6, { stopOnDialogue: true });
     assert.equal(app.gameState.scene, SCENES.DIALOGUE);
-    resolveCurrentBattle(app, 600);
+    resolveCurrentBattle(app, 2000);
 
     assert.equal(app.gameState.flags.valenDefeated, true);
     assert.equal(app.gameState.flags.gameCleared, true);

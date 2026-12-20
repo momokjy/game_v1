@@ -42,6 +42,9 @@ export const DIR_VECTORS = Object.freeze({
 });
 
 export const HERO_IDS = Object.freeze(['kaien', 'seria', 'raven', 'aira']);
+/** 이야기와 상관없이 여행 중에 만나 합류하는 동료 */
+export const COMPANION_IDS = Object.freeze(['marco', 'ellen', 'bron', 'garret', 'mongle']);
+export const ALL_HERO_IDS = Object.freeze([...HERO_IDS, ...COMPANION_IDS]);
 
 export const MAP_IDS = Object.freeze([
   'elmheart_town',
@@ -49,6 +52,10 @@ export const MAP_IDS = Object.freeze([
   'sylphid_woods',
   'ashen_ruins',
   'ashen_sanctum',
+  // 갈래길과 마을
+  'moon_lake', 'old_mine', 'old_mine_deep', 'mist_swamp', 'ashen_crypt', 'trial_tower', 'liberne_harbor',
+  'elm_chapel', 'elm_inn', 'elm_west_house', 'elm_east_house', 'elm_lina', 'elm_elder', 'elm_farm', 'elm_study',
+  'lib_tavern', 'lib_warehouse', 'lib_captain', 'lib_lighthouse', 'lib_home',
 ]);
 
 export const QUEST_IDS = Object.freeze([
@@ -86,6 +93,11 @@ export const STATUS_IDS = Object.freeze([
   'def_up',
   'mag_up',
   'shield',
+  'regen',
+  'taunt',
+  'blind',
+  'armor_break',
+  'mark',
 ]);
 
 export const BGM_IDS = Object.freeze([
@@ -97,6 +109,15 @@ export const BGM_IDS = Object.freeze([
   'battle',
   'boss',
   'victory',
+  'harbor',
+  'hearth',
+  'lake',
+  'mine',
+  'swamp',
+  'crypt',
+  'tower',
+  'boss_wild',
+  'boss_final',
 ]);
 
 export const SFX_IDS = Object.freeze([
@@ -117,9 +138,28 @@ export const SFX_IDS = Object.freeze([
   'hit',
   'levelup',
   'scraft',
+  'break',
+  'guard',
+  'charge',
+  'defeat',
+  'ult_charge',
+  'ult_focus',
+  'ult_slash',
+  'ult_boom',
+  'ult_choir',
+  'ult_bless',
+  'ult_arrow',
+  'ult_rain',
+  'ult_ice',
+  'ult_thunder',
+  'ult_meteor',
+  'ult_stone',
+  'ult_lute',
+  'ult_shatter',
+  'ult_bounce',
 ]);
 
-export const EQUIPMENT_SLOTS = Object.freeze(['weapon', 'armor', 'accessory']);
+export const EQUIPMENT_SLOTS = Object.freeze(['weapon', 'head', 'armor', 'accessory', 'relic']);
 
 export const EMOTE_TYPES = Object.freeze(['!', '?', '...', 'heart', 'anger', 'sweat']);
 

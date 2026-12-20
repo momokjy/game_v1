@@ -1,6 +1,6 @@
 import { createAppServer } from '../server.mjs';
 
-const TARGET_PATHS = ['/', '/dist/assets.bundle.js', '/dist/game.bundle.js'];
+const TARGET_PATHS = ['/', '/dist/assets.bundle.js', '/dist/art.bundle.js', '/dist/game.bundle.js'];
 
 async function verifyHttp() {
   const server = createAppServer();

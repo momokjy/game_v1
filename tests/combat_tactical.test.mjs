@@ -19,6 +19,7 @@ import {
   manhattan,
 } from '../src/combat/grid.mjs';
 import { BattleEngine } from '../src/combat/battleEngine.mjs';
+import { dressParty } from './helpers/gear.mjs';
 
 function buildFullParty(level, equipTier = 'mid') {
   const party = [
@@ -408,17 +409,22 @@ test('Seeded tactical AI-vs-AI simulations: Lv 1 slimes, Lv 5 treant, Lv 10 Vale
   assert.ok(eng1.turnsTaken <= 60);
 
   // Lv 5: grp_woods_treant
-  const gs5 = createInitialGameState(buildFullParty(5, 'mid'));
+  const gs5 = createInitialGameState(dressParty(buildFullParty(5, 'mid'), { tier: 2, rarity: 'uncommon' }));
   const eng5 = simulateBattle(gs5, 'grp_woods_treant', 202, 160);
   assert.equal(eng5.phase, 'VICTORY');
   assert.ok(eng5.turnsTaken <= 100);
 
-  // Lv 10: grp_sanctum_valen
-  const gs10 = createInitialGameState(buildFullParty(10, 'high'));
-  const eng10 = simulateBattle(gs10, 'grp_sanctum_valen', 303, 220);
-  assert.equal(eng10.phase, 'VICTORY');
-  assert.equal(eng10.valenPhase2, true);
-  assert.ok(eng10.turnsTaken <= 160);
+  // Lv 10: grp_sanctum_valen. 한 번의 운이 아니라 여러 번 싸워도 대체로 이기는지 본다
+  const runs = [300, 301, 302, 303, 304, 305].map((seed) => {
+    const gs10 = createInitialGameState(dressParty(buildFullParty(10, 'high'), { tier: 4, rarity: 'epic', plus: 2 }));
+    return simulateBattle(gs10, 'grp_sanctum_valen', seed, 220);
+  });
+  const won = runs.filter((e) => e.phase === 'VICTORY');
+  assert.ok(won.length >= 5, `${won.length} of ${runs.length} fights won`);
+  for (const e of won) {
+    assert.equal(e.valenPhase2, true);
+    assert.ok(e.turnsTaken <= 160);
+  }
 });
 
 test('Battle movement and attack animations: path walk, melee lunge, cast pose, target recoil, and enemy 2-stage turn', () => {

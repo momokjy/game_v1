@@ -525,7 +525,16 @@ export class MobileOverlayController {
     const rect = canvas?.getBoundingClientRect?.();
     const cssW = rect && rect.width > 0 ? rect.width : vw;
     const cssH = rect && rect.height > 0 ? rect.height : vh;
+    this._syncCanvasSharpness(canvas, cssW);
     this.onSyncViewport?.(this.screenMode, cssW, cssH);
+  }
+
+  /** 화면 배율이 정수가 아닐 때 최근접 확대를 쓰면 글자 획이 군데군데 빠진다. 정수배일 때만 또렷한 도트로 둔다. */
+  _syncCanvasSharpness(canvas, cssW) {
+    if (!canvas?.style || !canvas.width) return;
+    const ratio = (cssW * (window.devicePixelRatio || 1)) / canvas.width;
+    const isWhole = ratio >= 0.99 && Math.abs(ratio - Math.round(ratio)) < 0.01;
+    canvas.style.imageRendering = isWhole ? 'pixelated' : 'auto';
   }
 
   _syncPadToggleLabel() {
@@ -542,6 +551,15 @@ export class MobileOverlayController {
 
   syncState(scene, battlePhase = null, menuUI = null) {
     if (!this.attached) return;
+    if (this._shownScene !== scene) {
+      this._shownScene = scene;
+      // 전투·메뉴처럼 위쪽 줄에 정보가 있는 화면에서는 상단 버튼 자리를 CSS가 왼쪽으로 옮긴다
+      const hasTopRow = ![SCENES.TITLE, SCENES.FIELD, SCENES.DIALOGUE].includes(scene);
+      document.body?.classList?.toggle?.('scene-panel', hasTopRow);
+      document.body?.classList?.toggle?.('pad-compact', scene !== SCENES.FIELD);
+      document.body?.classList?.toggle?.('scene-battle', scene === SCENES.BATTLE);
+      if (this.els.btnSprint) this.els.btnSprint.textContent = scene === SCENES.BATTLE ? '빠르게' : '달리기';
+    }
     let [hintA, hintB] = SCENE_HINTS[scene] || ['확인', '취소'];
     if (scene === SCENES.BATTLE) {
       if (battlePhase === 'MOVE_SELECT' || battlePhase === 'TARGET_SELECT') {
@@ -561,6 +579,13 @@ export class MobileOverlayController {
     if (this.els.btnMap && menuUI) {
       this.els.btnMap.classList.toggle('is-toggled', Boolean(menuUI.showMinimap));
     }
+  }
+
+  /** 화면에 가상패드가 떠 있는지. 조작 안내 문구를 고를 때 쓴다. */
+  isVisible() {
+    if (!this.attached || typeof window === 'undefined' || typeof document === 'undefined') return false;
+    const deck = document.getElementById?.('mobile-deck');
+    return deck ? window.getComputedStyle?.(deck)?.display !== 'none' : false;
   }
 
   detach() {
