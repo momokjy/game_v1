@@ -33,7 +33,7 @@ import { DialogueUI } from './ui/dialogueUI.mjs';
 import { BattleUI } from './ui/battleUI.mjs';
 import { MenuUI } from './ui/menuUI.mjs';
 import { MobileOverlayController } from './ui/mobileOverlay.mjs';
-import { drawBadgePill, FONT_FAMILY, THEME_COLORS } from './ui/uiTheme.mjs';
+import { byInput, drawBadgePill, FONT_FAMILY, setTouchUi, THEME_COLORS } from './ui/uiTheme.mjs';
 
 export class GameApp {
   constructor(displayCanvas, options = {}) {
@@ -397,7 +397,7 @@ export class GameApp {
     const state = this.gameState;
     state.flags.postGame = true;
     this.worldEngine.initMap(state, 'elmheart_town', 'default');
-    this.worldEngine.healParty(state);
+    this.worldEngine.restoreParty(state);
     state.scene = SCENES.FIELD;
     this._showMapCard(getMap('elmheart_town'));
     this._playMapBgm();
@@ -529,6 +529,11 @@ export class GameApp {
         this._playMapBgm();
         this.renderer.getParticleSystem().clear();
         this._showMapCard(nextMap);
+        // 처음 마을 밖으로 나설 때 한 번만, 달리는 법을 일러 준다
+        if (nextMap.id === 'windwhisper_road' && !this.gameState.flags.ravenJoined && !this.gameState.flags.sprintTip) {
+          this.gameState.flags.sprintTip = true;
+          this.showNotice(byInput('Shift를 누른 채 움직이면 달릴 수 있습니다', '오른쪽 [달리기]를 켜면 달릴 수 있습니다'), 4.5);
+        }
         this.saveManager.save(SAVE_SLOTS.AUTO, this.gameState, nextMap.name);
       },
       onDialogue: (dialogueId, ctx) => {
@@ -693,6 +698,7 @@ export class GameApp {
     particles.update(dt);
     this.input.updateVirtualControls?.(dt);
     this.mobileOverlay?.syncState?.(this.gameState.scene, this.battleEngine?.phase, this.menuUI);
+    setTouchUi(this.mobileOverlay?.isVisible?.() || this.input.mouse?.isTouch);
 
     const scene = this.gameState.scene;
     if (scene !== SCENES.TITLE && scene !== SCENES.ENDING) {

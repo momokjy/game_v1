@@ -31,6 +31,8 @@ import {
   wrapKoreanText,
   drawItemIconBox,
   getItemAccentColor,
+  byInput,
+  withKey,
 } from './uiTheme.mjs';
 import { DIFFICULTIES, DIFFICULTY_ORDER } from '../data/difficulty.mjs';
 import { syncCodex } from '../core/loot.mjs';
@@ -727,7 +729,7 @@ export class MenuUI {
     ctx.font = `13px ${FONT_FAMILY}`;
     drawTextShadow(
       ctx,
-      '방향키/WASD 선택 · Z/Enter/클릭 결정 · X/Esc 취소',
+      byInput('방향키/WASD 선택 · Z/Enter/클릭 결정 · X/Esc 취소', '누르면 바로 골라집니다'),
       DISPLAY_WIDTH / 2,
       676,
       '#dfd0b8',
@@ -750,7 +752,7 @@ export class MenuUI {
       ctx.textAlign = 'center';
       ctx.font = `13px ${FONT_FAMILY}`;
       drawTextShadow(ctx, '메뉴의 [설정]에서 언제든 바꿀 수 있습니다', DISPLAY_WIDTH / 2, 186, THEME_COLORS.textMuted);
-      drawBevelButton(ctx, 520, 540, 240, 44, '뒤로 (Esc)', { fontSize: 16 });
+      drawBevelButton(ctx, 520, 540, 240, 44, withKey('뒤로', 'Esc'), { fontSize: 16 });
     } else if (this.titleModal === 'continue') {
       drawWindow(ctx, 300, 146, 680, 444, { alpha: 0.96, title: '저장 데이터 불러오기' });
       const slots = saveManager ? saveManager.listSlots() : [];
@@ -778,16 +780,16 @@ export class MenuUI {
           });
         }
       });
-      drawBevelButton(ctx, 520, 526, 240, 44, '뒤로 (Esc)', { fontSize: 16 });
+      drawBevelButton(ctx, 520, 526, 240, 44, withKey('뒤로', 'Esc'), { fontSize: 16 });
     } else if (this.titleModal === 'controls') {
       drawWindow(ctx, 290, 130, 700, 476, { alpha: 0.97, title: '조작 안내' });
       const rows = [
-        ['이동', '방향키 · WASD (Shift 달리기) / 가고 싶은 바닥을 클릭'],
-        ['대화 · 조사 · 결정', 'Z · Enter · Space / 사람·상자·장치를 클릭'],
-        ['메뉴 · 취소', 'X · Esc / 마우스 우클릭'],
-        ['지도', 'M 키 또는 오른쪽 위 [지도] 버튼'],
-        ['전투 위치 잡기', '배후 1.3배 · 측면 1.15배 · 고지대 · 협공 (T: 위협 범위)'],
-        ['성흔 가속', 'CP 60을 써서 그 동료의 차례를 앞당김 (숫자 1~4)'],
+        ['이동', byInput('방향키 · WASD (Shift 달리기) / 가고 싶은 바닥을 클릭', '왼쪽 스틱 / 가고 싶은 바닥을 누르기 ([달리기]를 켜면 빠르게)')],
+        ['대화 · 조사 · 결정', byInput('Z · Enter · Space / 사람·상자·장치를 클릭', '[A] / 사람·상자·장치를 누르기')],
+        ['메뉴 · 취소', byInput('X · Esc / 마우스 우클릭', '[B]')],
+        ['지도', byInput('M 키 또는 오른쪽 위 [지도] 버튼', '오른쪽 [지도] 단추')],
+        ['전투 위치 잡기', byInput('배후 1.3배 · 측면 1.15배 · 고지대 · 협공 (T: 위협 범위)', '배후 1.3배 · 측면 1.15배 · 고지대 · 협공')],
+        ['성흔 가속', byInput('CP 60을 써서 그 동료의 차례를 앞당김 (숫자 1~4)', 'CP 60을 써서 그 동료의 차례를 앞당김 (상태창을 누르기)')],
         ['필살기', 'CP 100부터 발동, CP 200이면 위력이 더 커짐'],
       ];
       rows.forEach(([k, v], i) => {
@@ -798,7 +800,7 @@ export class MenuUI {
         ctx.font = `15px ${FONT_FAMILY}`;
         drawTextShadow(ctx, v, 478, ry, '#eef3ff');
       });
-      drawBevelButton(ctx, 520, 540, 240, 46, '닫기 (Esc / 클릭)', { selected: true, fontSize: 17 });
+      drawBevelButton(ctx, 520, 540, 240, 46, withKey('닫기', 'Esc / 클릭'), { selected: true, fontSize: 17 });
     }
 
     ctx.restore();
@@ -1023,8 +1025,8 @@ export class MenuUI {
     });
 
     const muted = Boolean(this.soundEngine?.isMuted?.());
-    drawBevelButton(ctx, 974, 74, 92, 28, '메뉴(Esc)', { fontSize: 12 });
-    drawBevelButton(ctx, 1072, 74, 90, 28, '지도(M)', { selected: this.showMinimap, fontSize: 12 });
+    drawBevelButton(ctx, 974, 74, 92, 28, byInput('메뉴(Esc)', '메뉴'), { fontSize: 12 });
+    drawBevelButton(ctx, 1072, 74, 90, 28, byInput('지도(M)', '지도'), { selected: this.showMinimap, fontSize: 12 });
     drawBevelButton(ctx, 1168, 74, 84, 28, muted ? '음소거됨' : '음소거', {
       accent: muted ? '#6b1d26' : null,
       fontSize: 12,
@@ -1043,7 +1045,7 @@ export class MenuUI {
     const mw = 370;
     const mh = 290;
 
-    drawWindow(ctx, mx, my, mw, mh, { alpha: 0.88, title: '지역 미니맵 (M)' });
+    drawWindow(ctx, mx, my, mw, mh, { alpha: 0.88, title: withKey('지역 미니맵', 'M') });
 
     const grid = mapDef?.tiles || mapDef?.grid || mapDef?.layout;
     const cols = mapDef?.width || mapDef?.cols || (Array.isArray(grid?.[0]) ? grid[0].length : (typeof grid?.[0] === 'string' ? grid[0].length : 30));
@@ -1400,7 +1402,7 @@ export class MenuUI {
       const r = tabRect(idx);
       drawBevelButton(ctx, r.x, r.y, r.w, r.h, tab.label, { selected: idx === this.tabIndex, fontSize: 17 });
     });
-    drawBevelButton(ctx, 1112, 28, 134, 42, '닫기 (Esc)', { accent: '#631d25', fontSize: 15 });
+    drawBevelButton(ctx, 1112, 28, 134, 42, withKey('닫기', 'Esc'), { accent: '#631d25', fontSize: 15 });
 
     const { panel } = PAUSE_TABS[this.tabIndex];
     if (panel) panel.render(this, ctx, gameState, renderer);
@@ -1411,7 +1413,7 @@ export class MenuUI {
       ctx.font = `13px ${FONT_FAMILY}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      drawTextShadow(ctx, 'Q / E: 화면 바꾸기', DISPLAY_WIDTH / 2, 682, THEME_COLORS.textMuted);
+      drawTextShadow(ctx, byInput('Q / E: 화면 바꾸기', '위쪽 이름을 누르면 화면이 바뀝니다'), DISPLAY_WIDTH / 2, 682, THEME_COLORS.textMuted);
     }
     ctx.restore();
   }
@@ -2002,7 +2004,7 @@ export class MenuUI {
     drawTextShadow(ctx, shop.name, 710, 54, THEME_COLORS.textGold);
     ctx.textAlign = 'right';
     drawTextShadow(ctx, `보유 골드: ${gameState.gold ?? 0} G`, 1072, 54, THEME_COLORS.goldHighlight);
-    drawBevelButton(ctx, 1094, 34, 150, 40, '나가기 (Esc)', { accent: '#631d25', fontSize: 15 });
+    drawBevelButton(ctx, 1094, 34, 150, 40, withKey('나가기', 'Esc'), { accent: '#631d25', fontSize: 15 });
 
     drawWindow(ctx, 18, 98, 684, 598, { alpha: 0.95, filigree: true });
     if (FORGE_MODES.includes(this.shopMode)) {
@@ -2092,7 +2094,7 @@ export class MenuUI {
         : Boolean(focusedRaw && (focusedRaw.qty ?? 0) > 0);
       const quickHero = this._getQuickEquipHero(gameState, focused, slot);
       if (quickHero) {
-        drawBevelButton(ctx, 992, 626, 248, 48, `${quickHero.name} 장착 (F)`, { accent: '#235940', fontSize: 17 });
+        drawBevelButton(ctx, 992, 626, 248, 48, withKey(`${quickHero.name} 장착`, 'F'), { accent: '#235940', fontSize: 17 });
       }
       drawBevelButton(
         ctx,
@@ -2102,7 +2104,7 @@ export class MenuUI {
         48,
         quickHero
           ? (this.shopMode === 'buy' ? '구매' : '판매')
-          : (this.shopMode === 'buy' ? '구매하기 (Enter)' : '판매하기 (Enter)'),
+          : withKey(this.shopMode === 'buy' ? '구매하기' : '판매하기', 'Enter'),
         {
           selected: canConfirm,
           disabled: !canConfirm,
@@ -2123,8 +2125,8 @@ export class MenuUI {
       drawTextShadow(
         ctx,
         slot
-          ? '↑↓ 물건 · ←→ 비교할 동료 · Q/E 화면 · 클릭 두 번으로 거래'
-          : '↑↓ 물건 · ←→ 수량 · Q/E 화면 · 클릭 두 번으로 거래',
+          ? byInput('↑↓ 물건 · ←→ 비교할 동료 · Q/E 화면 · 클릭 두 번으로 거래', '같은 물건을 두 번 누르면 거래합니다')
+          : byInput('↑↓ 물건 · ←→ 수량 · Q/E 화면 · 클릭 두 번으로 거래', '같은 물건을 두 번 누르면 거래합니다'),
         360,
         640,
         THEME_COLORS.textMuted,
@@ -2262,7 +2264,7 @@ export class MenuUI {
     ctx.textAlign = 'right';
     ctx.font = `bold 17px ${FONT_FAMILY}`;
     drawTextShadow(ctx, `보유 골드 ${gameState.gold ?? 0} G`, 1072, 54, THEME_COLORS.goldHighlight);
-    drawBevelButton(ctx, 1094, 34, 150, 40, '나가기 (Esc)', { accent: '#631d25', fontSize: 15 });
+    drawBevelButton(ctx, 1094, 34, 150, 40, withKey('나가기', 'Esc'), { accent: '#631d25', fontSize: 15 });
 
     drawWindow(ctx, 18, 98, 630, 598, { alpha: 0.95, cornerOrnaments: false });
     drawWindow(ctx, 656, 98, 606, 598, { alpha: 0.95, cornerOrnaments: false });
@@ -2271,7 +2273,7 @@ export class MenuUI {
     const picked = list[this.guildIndex];
     if (picked) {
       const open = picked.status === '미수락' || picked.status === '완료 가능';
-      const label = { 미수락: '의뢰 맡기 (Enter)', '완료 가능': '보상 받기 (Enter)', 진행중: '진행 중인 의뢰', '보상 수령': '끝낸 의뢰' }[picked.status];
+      const label = { 미수락: withKey('의뢰 맡기', 'Enter'), '완료 가능': withKey('보상 받기', 'Enter'), 진행중: '진행 중인 의뢰', '보상 수령': '끝낸 의뢰' }[picked.status];
       drawBevelButton(ctx, QUEST_ACTION.x, QUEST_ACTION.y, QUEST_ACTION.w, QUEST_ACTION.h, label, {
         selected: open, disabled: !open, accent: picked.status === '완료 가능' ? '#256b43' : null, fontSize: 18,
       });

@@ -3,7 +3,7 @@ import { ITEMS } from '../../data/items.mjs';
 import { GEAR_KINDS } from '../../data/equipment.mjs';
 import { getDismantleYield, getEnhanceCost, hasMaterials } from '../../data/recipes.mjs';
 import { craftGear, enhanceGear, getForgeGear, getMeltAllTargets, getMeltGear, getNextGearId, getRecipeEntries, meltAll, meltGear } from '../../core/forge.mjs';
-import { THEME_COLORS, FONT_FAMILY, drawBevelButton, drawTextShadow, getRarity } from '../uiTheme.mjs';
+import { THEME_COLORS, FONT_FAMILY, drawBevelButton, drawTextShadow, getRarity, withKey } from '../uiTheme.mjs';
 import { drawGearCard, drawGearIcon, itemIcon } from '../gearView.mjs';
 import { drawHint } from './panelKit.mjs';
 
@@ -147,7 +147,7 @@ export const forgePanel = {
       });
     });
     ui._drawListScroll(ctx, 'shop', SCROLL, list.length, ROWS);
-    if (ui.shopMode === 'melt') drawBevelButton(ctx, ALL_BTN.x, ALL_BTN.y, ALL_BTN.w, ALL_BTN.h, ui.meltConfirm ? '정말 풀까요? (한 번 더)' : '일반·고급 모두 풀기 (F)', { accent: ui.meltConfirm ? '#7a2230' : null, fontSize: 15 });
+    if (ui.shopMode === 'melt') drawBevelButton(ctx, ALL_BTN.x, ALL_BTN.y, ALL_BTN.w, ALL_BTN.h, ui.meltConfirm ? '정말 풀까요? (한 번 더)' : withKey('일반·고급 모두 풀기', 'F'), { accent: ui.meltConfirm ? '#7a2230' : null, fontSize: 15 });
     else drawHint(ctx, ui.shopMode === 'enhance' ? '강화는 실패하지 않습니다. 걸친 장비도 그대로 맡길 수 있습니다.' : '강적에게서 얻은 재료로 특별한 장비를 만듭니다.', 44, 656);
 
     if (!entry) return;
@@ -198,7 +198,7 @@ export const forgePanel = {
       drawTextShadow(ctx, `${ui.shopMode === 'craft' ? '제작' : '강화'} 비용  ${cost.gold} G`, 738, 578, (state.gold || 0) >= cost.gold ? THEME_COLORS.goldHighlight : THEME_COLORS.negative);
     }
     const ok = ui.shopMode === 'melt' || (cost && hasMaterials(state.inventory, state.gold, cost));
-    const label = ui.shopMode === 'enhance' ? (cost ? '강화하기 (Enter)' : '최고 단계입니다') : ui.shopMode === 'craft' ? '만들기 (Enter)' : '분해하기 (Enter)';
+    const label = ui.shopMode === 'enhance' ? (cost ? withKey('강화하기', 'Enter') : '최고 단계입니다') : withKey(ui.shopMode === 'craft' ? '만들기' : '분해하기', 'Enter');
     drawBevelButton(ctx, ACTION.x, ACTION.y, ACTION.w, ACTION.h, label, { selected: ok, disabled: !ok, accent: ok ? '#5a2228' : null, fontSize: 18 });
   },
 

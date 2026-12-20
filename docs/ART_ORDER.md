@@ -2,6 +2,16 @@
 
 이 문서는 그림을 그리는 AI(또는 작가)에게 건네는 주문서입니다. 파일을 정해진 폴더에 정해진 이름으로 넣으면 코드를 고치지 않아도 게임에 나타납니다.
 
+## 지금까지 받은 것
+
+1~3순위와 타이틀, 모두 27장이 들어와 게임에 쓰이고 있습니다. 남은 일은 두 가지입니다.
+
+1. **다시 받아야 할 10장.** 오른쪽 아래에 생성 도구의 별(✦) 표시가 있습니다. 같은 이름, 같은 크기로 표시가 없는 그림이 필요합니다.
+   - `portraits/`: `shadow_knight.png` · `skeleton_king.png` · `swamp_hag.png` · `wolf_alpha.png`
+   - `battles/`: `crypt.png` · `lake.png` · `mine.png` · `swamp.png` · `tower.png`
+   - `title/`: `title.png`
+2. **4순위의 일반 몬스터 16종.** 아직 한 장도 없습니다.
+
 ## 꼭 지킬 것
 
 1. **`art_extra/` 폴더 안에만** 파일을 추가합니다. `assets/`, `dist/`, `src/`, `tools/`는 열어 보기만 하고 고치지 않습니다.
@@ -53,7 +63,7 @@ light from upper left, no text, no signature, no watermark, no border
 
 ## 2순위: 새 보스와 강적 6종
 
-지금은 기존 몬스터의 색을 바꾼 모습입니다. 한 종마다 **전신**과 **초상화**가 짝입니다.
+그림이 없으면 기존 몬스터의 색을 바꾼 모습으로 나옵니다. 한 종마다 **전신**과 **초상화**가 짝입니다.
 
 **전신** — 폴더 `art_extra/monsters/`
 - 크기: **512×512, 투명 배경**

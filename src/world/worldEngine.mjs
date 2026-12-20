@@ -1151,9 +1151,8 @@ export class WorldEngine {
           state.flags.woodsSpiritPuzzleSolved = true;
           for (const h of state.party || []) {
             h.maxHp += 18;
-            h.hp = h.maxHp;
             h.maxMp += 10;
-            h.mp = h.maxMp;
+            fillHeroVitals(h);
           }
           state.inventory.it_ether_high = (state.inventory.it_ether_high || 0) + 1;
           state.gold = (state.gold || 0) + 150;

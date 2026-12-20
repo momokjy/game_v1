@@ -2,7 +2,7 @@
 import { ITEMS } from '../../data/items.mjs';
 import { RARITIES } from '../../data/equipment.mjs';
 import { getFieldUseProblem, isConsumable, isWarpItem, previewFieldUse, targetsParty, consumeItem } from '../../core/fieldItems.mjs';
-import { THEME_COLORS, FONT_FAMILY, drawBar, drawBevelButton, drawPortraitBox, drawTextShadow, drawWindow, getItemAccentColor, getRarity, wrapKoreanText } from '../uiTheme.mjs';
+import { THEME_COLORS, FONT_FAMILY, drawBar, drawBevelButton, drawPortraitBox, drawTextShadow, drawWindow, getItemAccentColor, getRarity, wrapKoreanText, byInput } from '../uiTheme.mjs';
 import { drawGearCard, drawGearIcon } from '../gearView.mjs';
 import { PANEL_H, PANEL_Y, drawCellCursor, drawChips, drawGridScroll, drawHint, gridMove, gridScroll, gridStart, portraitOf, registerChips, registerGridScroll } from './panelKit.mjs';
 
@@ -190,7 +190,7 @@ export const bagPanel = {
       if (start + i === ui.itemIndex) drawCellCursor(ctx, p.x, p.y, CELL, ui.elapsed);
     }
     drawGridScroll(ui, ctx, 'items', SCROLL, items.length, COLS, ROWS);
-    drawHint(ctx, `${items.length}종 · F: 갈래 바꾸기`, 34, 636);
+    drawHint(ctx, byInput(`${items.length}종 · F: 갈래 바꾸기`, `${items.length}종`), 34, 636);
 
     drawWindow(ctx, 702, PANEL_Y, 560, PANEL_H, { alpha: 0.95, cornerOrnaments: false });
     const entry = items[ui.itemIndex];

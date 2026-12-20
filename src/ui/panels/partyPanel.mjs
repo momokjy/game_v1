@@ -6,7 +6,7 @@ import { describeFx } from '../../data/equipment.mjs';
 import { BOND_REWARDS, BOND_TITLES, MAX_BOND } from '../../data/bonds.mjs';
 import { getHeroDef } from '../../data/roster.mjs';
 import { LEADER_ID, PARTY_MAX, getBondProgress, getReserve, reorderParty, restHero, swapIn } from '../../core/partyOps.mjs';
-import { THEME_COLORS, FONT_FAMILY, drawBar, drawBevelButton, drawPortraitBox, drawTextShadow, drawWindow, wrapKoreanText } from '../uiTheme.mjs';
+import { THEME_COLORS, FONT_FAMILY, drawBar, drawBevelButton, drawPortraitBox, drawTextShadow, drawWindow, wrapKoreanText, byInput, withKey } from '../uiTheme.mjs';
 import { PANEL_H, PANEL_Y, drawHint, portraitOf } from './panelKit.mjs';
 
 const partyRect = (i) => ({ x: 34 + i * 158, y: 136, w: 150, h: 176 });
@@ -114,7 +114,7 @@ export const partyPanel = {
     ctx.font = `bold 17px ${FONT_FAMILY}`;
     drawTextShadow(ctx, '함께 싸우는 동료', 36, 116, THEME_COLORS.goldHighlight);
     drawTextShadow(ctx, '쉬는 동료', 36, 342, THEME_COLORS.goldHighlight);
-    drawHint(ctx, ui.partyPick ? '바꿀 상대를 고르세요 (취소: X)' : '고른 뒤 다른 칸을 누르면 자리를 바꿉니다', 650, 116, 'right');
+    drawHint(ctx, ui.partyPick ? byInput('바꿀 상대를 고르세요 (취소: X)', '바꿀 상대를 고르세요 (취소: B)') : '고른 뒤 다른 칸을 누르면 자리를 바꿉니다', 650, 116, 'right');
     if (getReserve(state).length === 0) drawHint(ctx, '마을과 던전 곳곳에 힘이 되어 줄 사람들이 있습니다.', 36, 382);
     list.forEach((s, i) => {
       const r = rectOf(s);
@@ -189,7 +189,7 @@ export const partyPanel = {
     });
     drawHint(ctx, '함께 싸우거나 모닥불에서 이야기를 나누면 깊어집니다', 694, 566);
     if (hero.id !== LEADER_ID) {
-      if (cur.kind === 'party') drawBevelButton(ctx, REST_BTN.x, REST_BTN.y, REST_BTN.w, REST_BTN.h, '쉬게 하기 (F)', { fontSize: 15 });
+      if (cur.kind === 'party') drawBevelButton(ctx, REST_BTN.x, REST_BTN.y, REST_BTN.w, REST_BTN.h, withKey('쉬게 하기', 'F'), { fontSize: 15 });
       drawBevelButton(ctx, SWAP_BTN.x, SWAP_BTN.y, SWAP_BTN.w, SWAP_BTN.h, cur.kind === 'reserve' && state.party.length < PARTY_MAX ? '함께 싸우기' : '자리 바꾸기', { accent: '#235940', fontSize: 15 });
     }
   },

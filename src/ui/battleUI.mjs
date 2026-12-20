@@ -15,6 +15,7 @@ import { TERRAIN_TYPES } from '../combat/terrain.mjs';
 import { STATUS_LABELS, DRIVE_CP_COST } from '../combat/battleEngine.mjs';
 import { SKILLS } from '../data/skills.mjs';
 import { getUltimateCamera } from '../gfx/ultimateFx.mjs';
+import { getUltimate } from '../data/ultimates.mjs';
 import { ITEMS } from '../data/items.mjs';
 import { getSkillMpCost } from '../combat/gearCombat.mjs';
 import { getEasierDifficulty } from '../data/difficulty.mjs';
@@ -32,6 +33,8 @@ import {
   drawTextShadow,
   wrapKoreanText,
   getItemAccentColor,
+  byInput,
+  withKey,
 } from './uiTheme.mjs';
 
 /** 전리품을 귀한 순서로 늘어놓는 기준: 장비가 먼저, 그 안에서는 등급이 높은 것부터. */
@@ -303,7 +306,6 @@ export class BattleUI {
     this.lastPhase = null;
     this.lastActiveUnitId = null;
     this.elapsed = 0;
-    this._lastInputIsTouch = false;
   }
 
   setSoundEngine(soundEngine) {
@@ -407,7 +409,7 @@ export class BattleUI {
     for (const [itemId, qty] of Object.entries(inv)) {
       if (!qty || qty <= 0) continue;
       const def = getItemDef(itemId);
-      if (!def) continue;
+      if (!def || def.fieldOnly) continue;
       const isConsumable =
         def.category === 'consumable' ||
         def.type === 'consumable' ||
@@ -862,7 +864,6 @@ export class BattleUI {
     this._syncButtons(battleEngine, callbacks);
 
     if (input) {
-      this._lastInputIsTouch = Boolean(input.mouse?.isTouch);
       battleEngine.setFastForward?.(Boolean(input.isSprintHeld?.()));
       if (phase === 'INTRO' && battleEngine.bossIntro && battleEngine.introTimer < battleEngine.bossIntro.duration - 0.5) {
         if (input.isConfirmPressed?.() || input.isCancelPressed?.() || input.mouse?.justClicked) battleEngine.skipIntro?.();
@@ -1308,7 +1309,7 @@ export class BattleUI {
       accent: autoOn ? '#1e5e3a' : null,
       fontSize: 14,
       stackSub: true,
-      subLabel: '[Q]',
+      subLabel: byInput('[Q]', null),
       subColor: autoOn ? '#a6ffcb' : THEME_COLORS.textMuted,
     });
     drawBevelButton(ctx, 804, 18, 64, 50, spd === 2 ? '▶▶×2' : '▶×1', {
@@ -1316,7 +1317,7 @@ export class BattleUI {
       accent: spd === 2 ? '#784212' : null,
       fontSize: 14,
       stackSub: true,
-      subLabel: '[E]',
+      subLabel: byInput('[E]', null),
       subColor: spd === 2 ? '#ffe394' : THEME_COLORS.textMuted,
     });
   }
@@ -1368,12 +1369,12 @@ export class BattleUI {
     const terrainCell = typeof battleEngine.getTerrainAt === 'function' ? battleEngine.getTerrainAt(col, row) : null;
     const target = hoveredUnit || activeUnit;
 
+    if (!target && !(terrainCell && !hoveredUnit)) return; // 보여 줄 것이 없으면 빈 틀도 그리지 않는다
     drawWindow(ctx, 892, 10, 372, 134, { alpha: 0.93 });
     if (!hoveredUnit && terrainCell) {
       this._renderTerrainCard(ctx, terrainCell);
       return;
     }
-    if (!target) return;
 
     const hero = isHeroUnit(target);
     const prediction = this._getHoverPrediction(battleEngine, activeUnit, hoveredUnit, col, row);
@@ -1511,7 +1512,7 @@ export class BattleUI {
         accent: isSCraftReady ? '#944318' : cmd.id === 'flee' && this._fleeArmed ? '#8a2430' : null,
         align: half ? 'center' : 'left',
         fontSize: half ? 15 : 17,
-        subLabel: isSCraftReady ? 'READY!' : cmd.id === 'move' && canUndo ? '[X]' : null,
+        subLabel: isSCraftReady ? 'READY!' : cmd.id === 'move' && canUndo ? byInput('[X]', null) : null,
         subColor: '#ffe97d',
       });
     });
@@ -1604,6 +1605,50 @@ export class BattleUI {
     }
   }
 
+  /** 성흔이 처음 깨어난 차례: 눌러야 할 명령을 빛내고 한 줄로 일러 준다. */
+  _renderCoach(ctx, battleEngine, time) {
+    const unit = getActiveUnit(battleEngine);
+    if (!battleEngine.coach || battleEngine.coach.unitId !== unit?.id || battleEngine.autoBattle || unit.hasActed || this.subMenu) return;
+    const ultimate = getSkillDef(unit.sCraftId);
+    const near = (battleEngine.units || []).some(
+      (u) => u.team === 'enemy' && u.hp > 0 && Math.abs(u.col - unit.col) + Math.abs(u.row - unit.row) <= (ultimate?.range || 1),
+    );
+    const step = near ? 'scraft' : unit.hasMoved ? null : 'move';
+    const text = {
+      scraft: '성흔이 타오른다! [필살기]를 골라 성흔 오의를 펼치자',
+      move: '성흔이 타오른다! 먼저 [이동]으로 적에게 다가가자',
+    }[step] || '투지는 사라지지 않는다. 다음 차례에 적 가까이에서 [필살기]를 쓰자';
+    const glow = 0.55 + 0.45 * Math.sin((time || this.elapsed) * 5);
+
+    ctx.save();
+    drawWindow(ctx, 232, 82, 644, 56, { alpha: 0.95, cornerOrnaments: false });
+    ctx.font = `bold 18px ${FONT_FAMILY}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    drawTextShadow(ctx, text, 554, 111, '#ffd98a', '#5a1010');
+    if (step) {
+      const r = getCommandRect(COMMAND_DEFS.findIndex((c) => c.id === step));
+      ctx.globalAlpha = glow;
+      ctx.strokeStyle = '#ffe97d';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6);
+      ctx.globalAlpha = 1;
+      const ax = r.x + r.w + 12 + glow * 8;
+      const ay = r.y + r.h / 2;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(ax + 18, ay - 12);
+      ctx.lineTo(ax + 18, ay + 12);
+      ctx.closePath();
+      ctx.fillStyle = '#ffe97d';
+      ctx.fill();
+      ctx.strokeStyle = '#3a0c08';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   _renderSubModeBar(ctx, battleEngine) {
     const phase = battleEngine.phase;
     if (phase !== 'MOVE_SELECT' && phase !== 'TARGET_SELECT') return;
@@ -1612,9 +1657,7 @@ export class BattleUI {
     const pending = battleEngine.pendingAction || battleEngine.selectedAction || {};
     const skill = getSkillDef(pending.skillId || pending.skill || (pending.actionType !== 'item' ? pending.id : null));
     const item = getItemDef(pending.itemId || pending.item || (pending.actionType === 'item' ? pending.id : null));
-    const confirmHint = this._lastInputIsTouch
-      ? (this._touchPreviewCol !== null ? '같은 타일 다시 터치 / A 확정' : '터치로 미리보기 · A 확정')
-      : '클릭 / Enter';
+    const confirmHint = byInput('클릭 / Enter', this._touchPreviewCol !== null ? '같은 타일 다시 터치 / A 확정' : '터치로 미리보기 · A 확정');
     const label = phase === 'MOVE_SELECT'
       ? `이동할 파란색 타일 선택 (${confirmHint})`
       : pending.actionType === 'defend'
@@ -1626,7 +1669,7 @@ export class BattleUI {
     ctx.textBaseline = 'middle';
     drawTextShadow(ctx, label, 250, 110, THEME_COLORS.textGold);
 
-    drawBevelButton(ctx, 750, 92, 116, 36, '취소 (Esc)', {
+    drawBevelButton(ctx, 750, 92, 116, 36, withKey('취소', 'Esc'), {
       fontSize: 14,
       accent: '#631d25',
     });
@@ -1923,7 +1966,7 @@ export class BattleUI {
   /** 위협 범위 토글과 이번 전장에 깔린 지형 설명. */
   _renderTacticalSidebar(ctx, battleEngine) {
     if (battleEngine.phase === 'INTRO') return;
-    drawBevelButton(ctx, 1130, 152, 136, 34, this.showThreat ? '위협 범위 끄기' : '위협 범위 [T]', {
+    drawBevelButton(ctx, 1130, 152, 136, 34, this.showThreat ? '위협 범위 끄기' : byInput('위협 범위 [T]', '위협 범위'), {
       selected: false,
       hovered: this.showThreat,
       accent: this.showThreat ? '#8a2430' : null,
@@ -2109,7 +2152,8 @@ export class BattleUI {
       dark: ['#1e0c34', '#6a2aa4', '#eeb8ff'],
       wind: ['#0c3a2a', '#2a9a68', '#c8ffdc'],
       earth: ['#3c2410', '#a8682c', '#ffdca0'],
-    }[skill.element] || ['#4f0c1e', '#b0243c', '#ffd875'];
+      rose: ['#561232', '#e0668f', '#ffe08a'],
+    }[getUltimate(skill.id)?.tone || skill.element] || ['#4f0c1e', '#b0243c', '#ffd875'];
 
     ctx.save();
     ctx.fillStyle = `rgba(6, 3, 12, ${(0.84 * Math.min(1, open * 1.4)).toFixed(3)})`;
@@ -2201,25 +2245,36 @@ export class BattleUI {
     }
 
     // 기술 이름은 한 글자씩 내리꽂힌다
-    const tx = isFoe ? 96 : 560;
-    ctx.globalAlpha = nameIn * Math.min(1, open * 1.5);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.font = `bold 22px ${FONT_FAMILY}`;
-    drawTextShadow(ctx, title ? `${heroName} · ${title}` : heroName, tx + (1 - nameIn) * 120, midY - 78, hue[2]);
     let size = 76;
     ctx.font = `bold ${size}px ${FONT_FAMILY}`;
     while (size > 40 && ctx.measureText(skillName).width > 610) {
       size -= 4;
       ctx.font = `bold ${size}px ${FONT_FAMILY}`;
     }
+    // 상반신 그림이 있으면 얼굴과 손을 가리지 않게, 이름을 그림 반대쪽 아래의 이름판에 새긴다
+    const nameY = midY + (figure ? 192 : 4);
+    let tx = isFoe ? 96 : 560;
+    if (figure) {
+      ctx.font = `bold 23px ${FONT_FAMILY}`;
+      const shoutW = cutIn.shout ? ctx.measureText(`“${cutIn.shout}”`).width : 0;
+      ctx.font = `bold ${size}px ${FONT_FAMILY}`;
+      const plateW = Math.max(ctx.measureText(skillName).width, shoutW, 360);
+      tx = isFoe ? 56 : DISPLAY_WIDTH - 56 - plateW;
+      this._renderCutInPlate(ctx, { isFoe, edge: isFoe ? tx + plateW + 60 : tx - 60, top: nameY - 86, bottom: nameY + 104, shown: nameIn * Math.min(1, open * 1.5), hue });
+    }
+    ctx.globalAlpha = nameIn * Math.min(1, open * 1.5);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold 22px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, title ? `${heroName} · ${title}` : heroName, tx + (1 - nameIn) * 120, nameY - (figure ? 60 : 82), hue[2]);
+    ctx.font = `bold ${size}px ${FONT_FAMILY}`;
     let cx = tx;
     [...skillName].forEach((ch, i) => {
       const drop = ease((age - 0.16 - i * 0.028) / 0.12);
       const w = ctx.measureText(ch).width;
       if (drop > 0) {
         ctx.globalAlpha = drop * Math.min(1, open * 1.5);
-        const y = midY + 4 - (1 - drop) * 70;
+        const y = nameY - (1 - drop) * 70;
         drawTextShadow(ctx, ch, cx + 4, y + 5, 'rgba(0, 0, 0, 0.65)');
         drawTextShadow(ctx, ch, cx, y, '#ffffff', hue[0]);
       }
@@ -2227,10 +2282,10 @@ export class BattleUI {
     });
     ctx.globalAlpha = nameIn * Math.min(1, open * 1.5);
     ctx.fillStyle = hue[2];
-    ctx.fillRect(tx, midY + size * 0.5 + 10, Math.max(0, cx - tx) * nameIn, 3);
+    ctx.fillRect(tx, nameY + size * 0.5 + 6, Math.max(0, cx - tx) * nameIn, 3);
     ctx.font = `bold 23px ${FONT_FAMILY}`;
     const line = cutIn.shout ? `“${cutIn.shout}”` : skill.desc || skill.description || '';
-    drawTextShadow(ctx, wrapKoreanText(ctx, line, 660)[0] || '', tx + 2, midY + size * 0.5 + 38, '#fff0d2');
+    drawTextShadow(ctx, wrapKoreanText(ctx, line, 660)[0] || '', tx + 2, nameY + size * 0.5 + 34, '#fff0d2');
     if (cutIn.overcharge >= 0.05) {
       ctx.font = `bold 26px ${FONT_FAMILY}`;
       ctx.textAlign = 'right';
@@ -2243,6 +2298,39 @@ export class BattleUI {
       ctx.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
     }
     ctx.restore();
+  }
+
+  /** 컷인 이름판. 그림 쪽 끝은 비스듬히 깎고, 화면 끝까지 이어진다. */
+  _renderCutInPlate(ctx, { isFoe, edge, top, bottom, shown, hue }) {
+    if (shown <= 0.02) return;
+    const lean = 46;
+    const push = (1 - shown) * 160;
+    const far = isFoe ? -10 : DISPLAY_WIDTH + 10;
+    const near = edge + (isFoe ? -push : push);
+    const trace = (grow) => {
+      const out = isFoe ? grow : -grow;
+      ctx.beginPath();
+      ctx.moveTo(far, top - grow);
+      ctx.lineTo(near + lean + out, top - grow);
+      ctx.lineTo(near - lean + out, bottom + grow);
+      ctx.lineTo(far, bottom + grow);
+      ctx.closePath();
+    };
+    ctx.globalAlpha = 0.95 * shown;
+    ctx.fillStyle = hue[2];
+    trace(4);
+    ctx.fill();
+    ctx.fillStyle = '#120710';
+    trace(0);
+    ctx.fill();
+    ctx.globalAlpha = 0.75 * shown;
+    const shade = ctx.createLinearGradient(near, 0, far, 0);
+    shade.addColorStop(0, hue[0]);
+    shade.addColorStop(1, '#120710');
+    ctx.fillStyle = shade;
+    trace(0);
+    ctx.fill();
+    ctx.globalAlpha = 1;
   }
 
   /** 필살기 장면 위의 최소 정보: 검은 띠, 기술 이름, 타격 수와 누적 피해. */
@@ -2261,7 +2349,7 @@ export class BattleUI {
     drawTextShadow(ctx, ult.name, 40, DISPLAY_HEIGHT - 31, '#ffe9b8');
     ctx.textAlign = 'right';
     ctx.font = `bold 16px ${FONT_FAMILY}`;
-    drawTextShadow(ctx, this._lastInputIsTouch ? '화면을 누르면 넘기기' : 'Enter · 클릭  넘기기', DISPLAY_WIDTH - 40, DISPLAY_HEIGHT - 31, 'rgba(226, 214, 196, 0.75)');
+    drawTextShadow(ctx, byInput('Enter · 클릭  넘기기', '화면을 누르면 넘기기'), DISPLAY_WIDTH - 40, DISPLAY_HEIGHT - 31, 'rgba(226, 214, 196, 0.75)');
     if (ult.total > 0) {
       const pop = 1 + 0.55 * Math.max(0, 1 - (ult.t - ult.hitPulseAt) / 0.16);
       const final = ult.t >= ult.finalAt;
@@ -2387,7 +2475,7 @@ export class BattleUI {
       drawTextShadow(ctx, [facts.join(' · ') || '배후·협공·저지를 성공시키면 평가가 오른다', bonusText].filter(Boolean).join('   '), mx + mw / 2, my + 402, gradeColor);
     }
 
-    drawBevelButton(ctx, 510, 536, 260, 46, '확인 (Enter / 클릭)', {
+    drawBevelButton(ctx, 510, 536, 260, 46, withKey('확인', 'Enter / 클릭'), {
       selected: true,
       hovered: true,
       fontSize: 18,
@@ -2552,6 +2640,7 @@ export class BattleUI {
     const phase = battleEngine.phase;
     if (phase === 'PLAYER_COMMAND') {
       this._renderCommandMenu(ctx, battleEngine, renderer);
+      this._renderCoach(ctx, battleEngine, time);
     } else if (phase === 'MOVE_SELECT' || phase === 'TARGET_SELECT') {
       this._renderSubModeBar(ctx, battleEngine);
     }

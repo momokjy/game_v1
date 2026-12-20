@@ -888,7 +888,7 @@ const SCENES = {
 
   /** 몽글이 — 커다랗게 부풀어 왕처럼 떨어진다. */
   sc_royal_bounce: {
-    sky: ['10, 40, 80', '60, 150, 210'],
+    sky: ['74, 18, 56', '236, 128, 168'],
     back(ctx, t, { c }) {
       const out = 1 - prog(t, 2.3, 2.8);
       additive(ctx);
@@ -896,7 +896,7 @@ const SCENES = {
       normal(ctx);
       for (let i = 0; i < 24; i += 1) {
         const u = (rand(i) + t * 0.45) % 1;
-        ring(ctx, rand(i * 3) * W, H - u * H, 4 + rand(i * 2) * 8, 1.4, rgba('220, 246, 255', 0.6 * (1 - u) * out));
+        ring(ctx, rand(i * 3) * W, H - u * H, 4 + rand(i * 2) * 8, 1.4, rgba('255, 226, 238', 0.6 * (1 - u) * out));
       }
     },
     front(ctx, t, { c }) {
@@ -910,13 +910,13 @@ const SCENES = {
         const rx = r / Math.sqrt(squash);
         const ry = r * 0.84 * squash;
         ctx.globalAlpha = 0.97;
-        oval(ctx, c.x, y - ry, rx + 2.5, ry + 2.5, '#12508e');
-        oval(ctx, c.x, y - ry, rx, ry, '#3aa4ec');
-        oval(ctx, c.x - rx * 0.16, y - ry * 1.16, rx * 0.74, ry * 0.7, '#86d6ff');
-        oval(ctx, c.x - rx * 0.42, y - ry * 1.5, rx * 0.2, ry * 0.13, '#effbff', -0.5);
+        oval(ctx, c.x, y - ry, rx + 2.5, ry + 2.5, '#8f2650');
+        oval(ctx, c.x, y - ry, rx, ry, '#f2789e');
+        oval(ctx, c.x - rx * 0.16, y - ry * 1.16, rx * 0.74, ry * 0.7, '#ffb4ca');
+        oval(ctx, c.x - rx * 0.42, y - ry * 1.5, rx * 0.2, ry * 0.13, '#fff5f8', -0.5);
         for (const side of [-1, 1]) {
           oval(ctx, c.x + side * rx * 0.28, y - ry * 0.98, rx * 0.13, ry * 0.2, '#ffffff');
-          oval(ctx, c.x + side * rx * 0.27, y - ry * 0.94, rx * 0.07, ry * 0.13, '#0c2c5c');
+          oval(ctx, c.x + side * rx * 0.27, y - ry * 0.94, rx * 0.07, ry * 0.13, '#4a1028');
         }
         const cy = y - ry * 1.98;
         ctx.fillStyle = '#b0781a';
@@ -931,12 +931,12 @@ const SCENES = {
       }
       additive(ctx);
       [1.15, 1.75].forEach((at, i) => {
-        shockwaves(ctx, c.x, c.y + 16, t - at, { count: 1, reach: 300 + i * 130, width: 14, life: 0.58, colors: ['190, 236, 255'], squash: 0.4 });
-        burst(ctx, c.x, c.y + 8, t - at, 70, ['150, 222, 255', '255, 255, 255', '255, 232, 130'], { seed: 40 + i * 20, speed: 300 + i * 60, life: 0.9, size: 6, up: 0.9 });
+        shockwaves(ctx, c.x, c.y + 16, t - at, { count: 1, reach: 300 + i * 130, width: 14, life: 0.58, colors: ['255, 206, 224'], squash: 0.4 });
+        burst(ctx, c.x, c.y + 8, t - at, 70, ['255, 150, 190', '255, 255, 255', '255, 232, 130'], { seed: 40 + i * 20, speed: 300 + i * 60, life: 0.9, size: 6, up: 0.9 });
       });
       normal(ctx);
     },
-    flash: [[1.15, 0.18, '226, 246, 255', 0.8], [1.75, 0.28, '255, 250, 224', 0.8]],
+    flash: [[1.15, 0.18, '255, 232, 242', 0.8], [1.75, 0.28, '255, 250, 224', 0.8]],
     shake: [[1.15, 17, 0.5], [1.75, 11, 0.45]],
     zoom: [[0, 1], [0.6, 1.04], [1.12, 1.2], [1.25, 1.08], [2.8, 1]],
   },

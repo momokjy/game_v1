@@ -208,7 +208,7 @@ export const WILD_SCRIPTS = Object.freeze({
     phases: [
       { name: '잔물결', rotation: ['strike', 'cast:sk_tidal_rows', 'strike', 'strike'] },
       { at: 0.66, name: '달빛 무도회', text: '호수 위로 달빛이 쏟아진다!', subtext: '빛나는 칸과 어두운 칸이 번갈아 온다', terrain: { type: 'water', count: 5, turns: 10 }, rotation: ['cast:sk_moonlit_court', 'strike', 'cast:sk_tidal_rows', 'summon:slime_azure:2', 'strike'] },
-      { at: 0.3, name: '만월', text: '여왕이 달을 삼켰다!', subtext: '물 위에 선 채로 번개를 부르면 크게 다친다 — 여왕도 마찬가지다', mult: { mag: 1.15, spd: 1.15 }, rotation: ['cast:sk_moonlit_court', 'cast:sk_tidal_rows', 'strike'] },
+      { at: 0.3, name: '만월', text: '여왕이 달을 삼켰다!', subtext: '물 위에 서 있으면 번개에 크게 다친다 — 여왕도 마찬가지다', mult: { mag: 1.15, spd: 1.15 }, rotation: ['cast:sk_moonlit_court', 'cast:sk_tidal_rows', 'strike'] },
     ],
   },
   skeleton_king: {

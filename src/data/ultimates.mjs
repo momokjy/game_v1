@@ -73,6 +73,7 @@ export const ULTIMATES = Object.freeze({
     sfx: [[0, 'ult_focus'], [0.55, 'ult_slash'], [0.85, 'ult_slash'], [1.15, 'ult_slash'], [2.0, 'ult_shatter']],
   },
   sc_royal_bounce: {
+    tone: 'rose', // 컷인 띠의 색. 없으면 기술 속성을 따른다
     cutIn: CUT_IN,
     length: 2.8,
     hitAt: [1.15],

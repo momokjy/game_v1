@@ -592,6 +592,23 @@ export function drawItemIconBox(ctx, iconImg, x, y, size, options = {}) {
   ctx.restore();
 }
 
+let touchUi = false;
+
+/** 손가락으로 하는 중이면 화면에서 키보드 안내를 모두 거둔다. */
+export function setTouchUi(on) {
+  touchUi = Boolean(on);
+}
+
+/** 키보드로 할 때와 손가락으로 할 때 다른 글을 고른다. */
+export function byInput(keyboard, touch) {
+  return touchUi ? touch : keyboard;
+}
+
+/** 단추 이름 뒤에 단축키를 붙인다. */
+export function withKey(label, key) {
+  return touchUi ? label : `${label} (${key})`;
+}
+
 export function drawBevelButton(ctx, x, y, w, h, label, options = {}) {
   if (!ctx || w <= 0 || h <= 0) return;
   const {
@@ -671,7 +688,7 @@ export function drawBevelButton(ctx, x, y, w, h, label, options = {}) {
   if (stackSub) {
     // 좁은 정사각 버튼: 글자를 위, 단축키를 아래에 나눠 겹치지 않게 한다
     ctx.textAlign = 'center';
-    drawTextShadow(ctx, label ?? '', x + w / 2, y + h * 0.36, textCol);
+    drawTextShadow(ctx, label ?? '', x + w / 2, y + h * (subLabel ? 0.36 : 0.5), textCol);
     ctx.font = `bold 11px ${FONT_FAMILY}`;
     drawTextShadow(ctx, subLabel ?? '', x + w / 2, y + h * 0.74, subColor);
     ctx.restore();

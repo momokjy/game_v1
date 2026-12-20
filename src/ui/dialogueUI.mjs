@@ -12,6 +12,7 @@ import {
   drawCrestRibbon,
   drawTextShadow,
   wrapKoreanText,
+  byInput,
 } from './uiTheme.mjs';
 
 const BOX_X = 64;
@@ -597,7 +598,7 @@ export class DialogueUI {
         ctx.textBaseline = 'bottom';
         drawTextShadow(
           ctx,
-          '계속 ▼ / 클릭',
+          byInput('계속 ▼ / 클릭', '계속 ▼'),
           BOX_X + BOX_W - 26,
           BOX_Y + BOX_H - 12 + bounce,
           THEME_COLORS.goldHighlight,

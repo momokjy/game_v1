@@ -231,9 +231,9 @@ export class BattleEngine {
     this.introTimer = this.options.instant ? 0 : 0.75;
 
     if (this.mode === 'preemptive') {
-      this.banner = { text: '선제공격! (PREEMPTIVE)', subtext: '아군 선제 행동 & CP +15', color: '#58d68d', timer: 1.4 };
+      this.banner = { text: '선제공격!', subtext: '아군 선제 행동 & CP +15', color: '#58d68d', timer: 1.4 };
     } else if (this.mode === 'ambush') {
-      this.banner = { text: '기습당했다! (AMBUSH)', subtext: '적 선제 행동 & 후방 노출', color: '#e74c3c', timer: 1.4 };
+      this.banner = { text: '기습당했다!', subtext: '적 선제 행동 & 후방 노출', color: '#e74c3c', timer: 1.4 };
     } else {
       this.banner = { text: this.group.name || '전투 개시!', subtext: '', color: '#f4d03f', timer: 1.1 };
     }
@@ -319,6 +319,7 @@ export class BattleEngine {
       applyGearOpening(heroUnit);
       this.units.push(heroUnit);
     }
+    this.coach = this._awakenStigma(this.group.awaken);
 
     // Spawn enemies from group definition
     const enemyEntries = this.group.members || this.group.enemies || [];
@@ -465,6 +466,15 @@ export class BattleEngine {
     }
 
     return this._findNearestFreeTile(1, 2, occupied);
+  }
+
+  /** 성흔이 처음 깨어나는 싸움. 투지를 채워 주고, 오의를 쓸 때까지 방법을 일러 준다. 악몽에서는 도와주지 않는다. */
+  _awakenStigma(awaken) {
+    if (!awaken || this.gameState.flags?.[awaken.flag] || this.difficulty.id === 'nightmare') return null;
+    const unit = this.units.find((u) => u.id === awaken.heroId && u.hp > 0);
+    if (!unit?.sCraftId) return null;
+    unit.cp = Math.max(unit.cp || 0, awaken.cp);
+    return { unitId: unit.id, flag: awaken.flag };
   }
 
   _findNearestFreeTile(targetCol, targetRow, occupiedSet = null) {
@@ -2776,6 +2786,10 @@ export class BattleEngine {
     if (isSCraft) {
       consumedCp = Math.max(100, unit.cp || 100);
       unit.cp = 0;
+      if (this.coach?.unitId === unit.id) {
+        this.gameState.flags = { ...this.gameState.flags, [this.coach.flag]: true };
+        this.coach = null;
+      }
       overchargeMult = 1 + Math.max(0, consumedCp - 100) / 200;
     } else {
       unit.cp = Math.max(0, (unit.cp || 0) - (skill.cpCost || 0));
@@ -3714,6 +3728,7 @@ export class BattleEngine {
     // Ensure Valen survives Phase 1 hit before applying 20% Phase 2 heal
     const healAmt = Math.max(1, Math.round(valen.maxHp * safeNum(p2.healRatio, 0.20)));
     valen.casting = null;
+    this._refreshDangerTiles(); // 끊긴 기술의 예고 칸을 바닥에 남기지 않는다
     valen.hp = Math.min(valen.maxHp, Math.max(1, valen.hp) + healAmt);
     valen.alive = true;
 

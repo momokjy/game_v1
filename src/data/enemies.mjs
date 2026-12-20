@@ -465,6 +465,8 @@ export const ENEMY_GROUPS = Object.freeze({
   grp_road_ambush: {
     id: 'grp_road_ambush',
     name: '가도 매복 도적단',
+    // 첫 10분 안에 성흔 오의를 한 번 써 보게 한다
+    awaken: { heroId: 'kaien', cp: 100, flag: 'stigmaAwakened' },
     bgm: 'battle',
     isBoss: false,
     canFlee: false,

@@ -361,6 +361,10 @@
       display: none !important;
     }
 
+    .topbar-toggle {
+      display: none;
+    }
+
     /* Mobile & Coarse-Pointer Responsive Rules */
     @media (pointer: coarse), (max-width: 920px) {
       .viewport-shell {
@@ -456,37 +460,35 @@
 
       .mobile-topbar {
         position: fixed;
-        top: max(2px, env(safe-area-inset-top));
-        left: 50%;
-        transform: translateX(-50%);
+        top: max(4px, env(safe-area-inset-top));
+        left: max(4px, env(safe-area-inset-left));
         width: auto;
-        background: rgba(18, 11, 9, 0.62);
-        border: 1px solid rgba(179, 136, 68, 0.52);
-        border-radius: 999px;
-        padding: 2px 6px;
+        background: none;
+        border: none;
+        padding: 0;
         opacity: 0.86;
       }
 
-      .mobile-topbar .mini-pill-btn {
-        font-size: 10px;
-        padding: 2px 7px;
-        border-radius: 999px;
-        background: rgba(42, 24, 18, 0.85);
-      }
-
-      /* 전투·메뉴 화면에서는 위쪽 줄을 가리지 않도록 왼쪽 여백에 세로로 세운다 */
-      body.scene-panel .mobile-topbar {
-        left: max(4px, env(safe-area-inset-left));
-        transform: none;
-        border-radius: 10px;
-        padding: 4px;
-        opacity: 0.8;
-      }
-
-      body.scene-panel .mobile-top-actions {
+      /* 그림을 가리지 않게 왼쪽 여백에 단추 하나로 접어 두고, 누르면 아래로 펼친다 */
+      .mobile-top-actions {
         flex-direction: column;
         align-items: stretch;
-        gap: 4px;
+        gap: 6px;
+      }
+
+      .mobile-topbar .mini-pill-btn {
+        display: none;
+        min-width: 66px;
+        min-height: 40px;
+        font-size: 11px;
+        padding: 4px 6px;
+        border-radius: 10px;
+        background: rgba(42, 24, 18, 0.92);
+      }
+
+      .mobile-topbar .topbar-toggle,
+      body.topbar-open .mobile-topbar .mini-pill-btn {
+        display: block;
       }
 
       .mobile-title {
@@ -625,10 +627,48 @@
       }
     }
 
+    /* 양옆에 여백이 있는 긴 전화기: 걷는 화면에서도 A·B를 여백에 세로로 세워 그림과 겹치지 않게 한다 */
+    @media ((pointer: coarse) or (max-height: 560px)) and (min-aspect-ratio: 39/20) {
+      .ab-cluster {
+        right: max(6px, env(safe-area-inset-right));
+        width: 62px;
+        height: 126px;
+      }
+
+      .ab-btn {
+        width: 58px;
+        height: 58px;
+      }
+
+      .ab-btn-a,
+      .ab-btn-b {
+        left: 2px;
+        right: auto;
+      }
+
+      .ab-btn-a { top: 0; }
+      .ab-btn-b { bottom: 0; }
+
+      .mobile-center-pills {
+        right: max(6px, env(safe-area-inset-right));
+      }
+
+      .util-btn {
+        min-width: 62px;
+        min-height: 40px;
+      }
+    }
+
     /* 양옆 여백이 거의 없는 16:9 전화기: 걷는 화면이 아니면 화면 설정 단추를 감추고 패드를 더 옅게 둔다 */
     @media ((pointer: coarse) or (max-height: 560px)) and (min-aspect-ratio: 11/10) and (max-aspect-ratio: 39/20) {
       body.scene-panel .mobile-topbar {
         display: none;
+      }
+
+      /* 여백이 없으면 왼쪽 위 안내창 바로 아래에 둔다 */
+      .mobile-topbar {
+        top: calc(16vh + 2px);
+        opacity: 0.7;
       }
 
       body.pad-compact .vpad-stick {
@@ -651,6 +691,14 @@
 
     /* 태블릿: 손이 닿기 좋은 크기로 키우고, 위아래 남는 띠에 패드를 앉힌다 */
     @media (pointer: coarse) and (min-aspect-ratio: 11/10) and (min-height: 640px) {
+      .mobile-topbar {
+        top: max(4px, env(safe-area-inset-top));
+      }
+
+      .mobile-top-actions {
+        flex-direction: row;
+      }
+
       .mobile-topbar .mini-pill-btn {
         font-size: 13px;
         padding: 5px 12px;
@@ -844,9 +892,10 @@
     <header class="mobile-topbar">
       <span class="mobile-title">《홍연의 성흔: 에스텔리아 연대기》</span>
       <div class="mobile-top-actions">
+        <button id="btn-topbar-toggle" class="mini-pill-btn topbar-toggle" type="button" aria-expanded="false">화면 설정</button>
         <button id="btn-install-app" class="mini-pill-btn install-pill" type="button" hidden>앱 설치</button>
         <button id="btn-screen-mode" class="mini-pill-btn" type="button">화면: 채움</button>
-        <button id="btn-pad-toggle" class="mini-pill-btn" type="button">패드 OFF</button>
+        <button id="btn-pad-toggle" class="mini-pill-btn" type="button">패드 숨김</button>
         <button id="btn-fullscreen" class="mini-pill-btn" type="button">전체화면</button>
       </div>
     </header>

@@ -4,7 +4,7 @@ import { computeHeroTotalStats, nextLevelXp } from '../../core/contracts.mjs';
 import { EQUIPMENT_SLOTS } from '../../core/constants.mjs';
 import { ITEMS } from '../../data/items.mjs';
 import { describeSetBonus, getSetProgress, GEAR_SETS, GEAR_KINDS } from '../../data/equipment.mjs';
-import { THEME_COLORS, FONT_FAMILY, drawBar, drawBevelButton, drawItemIconBox, drawTextShadow, drawWindow, getRarity } from '../uiTheme.mjs';
+import { THEME_COLORS, FONT_FAMILY, drawBar, drawBevelButton, drawItemIconBox, drawTextShadow, drawWindow, getRarity, byInput, withKey } from '../uiTheme.mjs';
 import { SLOT_NAMES, drawGearCard, drawGearIcon, equipBest, getCandidates, previewTotals, scoreGear } from '../gearView.mjs';
 import { PANEL_H, PANEL_Y, drawCellCursor, drawGridScroll, drawHeroList, drawHint, gridMove, gridScroll, gridStart, registerGridScroll, registerHeroList } from './panelKit.mjs';
 
@@ -190,7 +190,7 @@ export const gearPanel = {
     drawTextShadow(ctx, hero.title || '', 34, 584, THEME_COLORS.textGold);
     ctx.font = `13px ${FONT_FAMILY}`;
     drawTextShadow(ctx, hero.role || '', 34, 606, THEME_COLORS.textMuted);
-    drawHint(ctx, 'R: 다음 동료', 34, 630);
+    drawHint(ctx, byInput('R: 다음 동료', '얼굴을 누르면 동료가 바뀝니다'), 34, 630);
 
     // 가운데: 다섯 칸
     drawWindow(ctx, 264, PANEL_Y, 432, PANEL_H, { alpha: 0.95, cornerOrnaments: false });
@@ -255,7 +255,7 @@ export const gearPanel = {
       const text = s.active.length ? describeSetBonus(s.active[s.active.length - 1]) : `${need}개: ${describeSetBonus(bonus[need])}`;
       drawTextShadow(ctx, `「${s.name}」 ${s.count}/${s.total}  ${text}`, 280, 554 + i * 20, s.active.length ? '#9ff2c4' : '#a79a82');
     });
-    drawBevelButton(ctx, BEST_BTN.x, BEST_BTN.y, BEST_BTN.w, BEST_BTN.h, '추천 장비 입기 (F)', { accent: '#235940', fontSize: 15 });
+    drawBevelButton(ctx, BEST_BTN.x, BEST_BTN.y, BEST_BTN.w, BEST_BTN.h, withKey('추천 장비 입기', 'F'), { accent: '#235940', fontSize: 15 });
     drawBevelButton(ctx, OFF_BTN.x, OFF_BTN.y, OFF_BTN.w, OFF_BTN.h, '모두 벗기', { fontSize: 15 });
 
     // 오른쪽: 카드와 격자
@@ -276,7 +276,7 @@ export const gearPanel = {
     ctx.textAlign = 'left';
     const count = pool.filter((c) => !c.isUnequip).length;
     drawTextShadow(ctx, `가방 속 ${SLOT_NAMES[slot]} ${count}종`, 714, 370, THEME_COLORS.textGold);
-    drawHint(ctx, ui.equipPickerOpen ? '누르면 살펴보고, 한 번 더 누르면 장착' : '확인 키나 칸을 눌러 고르기', 1250, 370, 'right');
+    drawHint(ctx, ui.equipPickerOpen ? '누르면 살펴보고, 한 번 더 누르면 장착' : byInput('확인 키나 칸을 눌러 고르기', '칸을 눌러 고르기'), 1250, 370, 'right');
     const start = gridStart(ui, 'equip', ui.equipPickIndex, pool.length, COLS, ROWS);
     for (let i = 0; i < COLS * ROWS; i += 1) {
       const p = cellPos(Math.floor(i / COLS), i % COLS);

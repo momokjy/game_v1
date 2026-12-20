@@ -170,6 +170,7 @@ export class MobileOverlayController {
       subB: document.getElementById('btn-cancel-sub'),
       btnSprint: document.getElementById('btn-sprint'),
       btnMap: document.getElementById('btn-map'),
+      btnTopbarToggle: document.getElementById('btn-topbar-toggle'),
       btnPadToggle: document.getElementById('btn-pad-toggle'),
       btnLegendPad: document.getElementById('btn-legend-pad'),
       btnScreenMode: document.getElementById('btn-screen-mode'),
@@ -337,6 +338,21 @@ export class MobileOverlayController {
       this._syncPadToggleLabel();
       this._scheduleViewportSync();
     };
+
+    // 가로 전화기에서는 화면 설정 단추들을 하나로 접어 둔다
+    const openTopbar = (open) => {
+      document.body.classList.toggle('topbar-open', open);
+      if (!this.els.btnTopbarToggle) return;
+      this.els.btnTopbarToggle.textContent = open ? '접기' : '화면 설정';
+      this.els.btnTopbarToggle.setAttribute('aria-expanded', String(open));
+    };
+    on(this.els.btnTopbarToggle, 'click', (e) => {
+      e?.preventDefault?.();
+      openTopbar(!document.body.classList.contains('topbar-open'));
+    });
+    on(this.els.canvas, 'pointerdown', () => {
+      if (document.body.classList.contains('topbar-open')) openTopbar(false);
+    });
 
     on(this.els.btnPadToggle, 'click', togglePad);
     on(this.els.btnLegendPad, 'click', togglePad);
@@ -542,7 +558,7 @@ export class MobileOverlayController {
     const deck = document.getElementById('mobile-deck');
     const visible = deck ? window.getComputedStyle(deck).display !== 'none' : false;
     if (this.els.btnPadToggle) {
-      this.els.btnPadToggle.textContent = visible ? '패드 OFF' : '패드 ON';
+      this.els.btnPadToggle.textContent = visible ? '패드 숨김' : '패드 켜기';
     }
     if (this.els.btnLegendPad) {
       this.els.btnLegendPad.textContent = visible ? '가상패드 숨김' : '가상패드 켜기';

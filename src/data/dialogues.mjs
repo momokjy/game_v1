@@ -19,7 +19,7 @@ export const DIALOGUES = Object.freeze({
       speaker: '카이엔',
       portraitId: 'kaien',
       emote: '...',
-      text: '성흔교단이 다시 움직이기 시작한 건가. 엘름하트 마을까지 그 여파가 닿기 전에 조사를 나서야 해.',
+      text: '성흔교단이 다시 움직이기 시작한 건가. 엘름하트 마을까지 여파가 닿기 전에 조사에 나서야 해.',
     },
     {
       speaker: '세리아',
@@ -50,12 +50,12 @@ export const DIALOGUES = Object.freeze({
     {
       speaker: '카이엔',
       portraitId: 'kaien',
-      text: '고맙다, 명궁! 녀석들이 진형을 짜기 전에 단숨에 제압한다!',
+      text: '고맙군! 녀석들이 진형을 갖추기 전에 단숨에 밀어붙이자!',
     },
     {
       speaker: '세리아',
       portraitId: 'seria',
-      text: '모두 다치지 않게 조심하세요! 성령의 가호가 함께할 거예요!',
+      text: '카이엔, 손등의 성흔이 빛나고 있어요! 그 힘이라면… 모두 다치지 않게 조심하세요!',
       action: { type: 'start_battle', groupId: 'grp_road_ambush' },
     },
   ],
@@ -123,7 +123,7 @@ export const DIALOGUES = Object.freeze({
     {
       speaker: '세리아',
       portraitId: 'seria',
-      text: '하지만 이 마기의 근원은 북쪽 《잿빛 고대 유적》에서 흘러나오고 있어요. 성흔교단의 의식이 시작된 게 틀림없어요.',
+      text: '하지만 이 마기는 북쪽 잿빛 고대 유적에서 흘러나오고 있어요. 성흔교단의 의식이 시작된 게 틀림없어요.',
     },
     {
       speaker: '레이븐',
@@ -133,7 +133,7 @@ export const DIALOGUES = Object.freeze({
     {
       speaker: '카이엔',
       portraitId: 'kaien',
-      text: '모두 고맙다. 북쪽 관문을 지나 잿빛 고대 유적으로 진입하자!',
+      text: '다들 고맙다. 북쪽 관문을 넘어 잿빛 고대 유적으로 가자!',
       action: { type: 'set_flag', flag: 'treantDefeated', value: true },
     },
   ],
@@ -350,7 +350,7 @@ export const DIALOGUES = Object.freeze({
     {
       speaker: '경비대원 마르코',
       portraitId: 'npc_guard',
-      text: '가도에 푸른 슬라임들이 부쩍 늘었습니다. 적의 등 뒤에서 먼저 접촉하면 선제공격(PREEMPTIVE) 유리함을 얻을 수 있으니 기억해 두세요!',
+      text: '가도에 푸른 슬라임이 부쩍 늘었습니다. 등 뒤로 살금살금 다가가면 이쪽이 먼저 칠 수 있으니 기억해 두세요!',
     },
   ],
 
@@ -358,7 +358,7 @@ export const DIALOGUES = Object.freeze({
     {
       speaker: '음유시인 엘렌',
       portraitId: 'npc_bard',
-      text: '♪ 붉은 성흔이 밤하늘을 가를 때~ 네 명의 별빛이 한곳에 모이리~ ♪ 참, Shift 키를 누르면 필드를 빠르게 달릴 수 있답니다!',
+      text: '♪ 붉은 성흔이 밤하늘을 가를 때~ 네 명의 별빛이 한곳에 모이리~ ♪ 뒷소절은 아직이에요. 무사히 돌아오시면 이어서 불러 드릴게요.',
     },
   ],
 

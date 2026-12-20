@@ -43,8 +43,8 @@ export function ensureBlessings(hero, flags = {}) {
     const have = Number(hero[key]) || 0;
     if (have >= want) continue;
     hero[key] = want;
-    if (key === 'maxHp' && hero.hp > 0) hero.hp = Math.min(want, hero.hp + (want - have));
-    if (key === 'maxMp') hero.mp = Math.min(want, (hero.mp || 0) + (want - have));
+    if (key === 'maxHp' && hero.hp > 0) hero.hp = Math.min(computeHeroTotalStats(hero, ITEMS).maxHp, hero.hp + (want - have));
+    if (key === 'maxMp') hero.mp = Math.min(computeHeroTotalStats(hero, ITEMS).maxMp, (hero.mp || 0) + (want - have));
     changed = true;
   }
   return changed;
@@ -65,8 +65,10 @@ export function applyHeroXp(hero, xp) {
       for (const key of GROWTH_KEYS) {
         hero[key] = (hero[key] || 0) + (next[key] - prev[key]);
       }
-      if (hero.hp > 0) hero.hp = Math.min(hero.maxHp, hero.hp + (next.maxHp - prev.maxHp));
-      hero.mp = Math.min(hero.maxMp, (hero.mp || 0) + (next.maxMp - prev.maxMp));
+      // 지금 체력에는 장비로 늘어난 몫이 들어 있다. 맨몸 최대치로 자르면 레벨이 올랐는데 체력이 준다
+      const cap = computeHeroTotalStats(hero, ITEMS);
+      if (hero.hp > 0) hero.hp = Math.min(cap.maxHp, hero.hp + (next.maxHp - prev.maxHp));
+      hero.mp = Math.min(cap.maxMp, (hero.mp || 0) + (next.maxMp - prev.maxMp));
       const known = new Set(hero.skills || []);
       for (const id of next.skills) known.add(id);
       hero.skills = [...known];
