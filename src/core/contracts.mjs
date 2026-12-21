@@ -1,12 +1,13 @@
 import {
   SCENES,
-  HERO_IDS,
+  ALL_HERO_IDS,
   MAP_IDS,
   ELEMENTS,
   AOE_SHAPES,
   STATUS_IDS,
   EQUIPMENT_SLOTS,
 } from './constants.mjs';
+import { getSetStats } from '../data/equipment.mjs';
 
 export function nextLevelXp(lv) {
   const level = Math.max(1, Math.floor(lv || 1));
@@ -53,11 +54,7 @@ export function createHeroInstance(def, level = 1) {
     portraitId: def.portraitId || def.id,
     sCraftId: def.sCraftId || null,
     skills: unlockedSkills.length > 0 ? unlockedSkills : [...(def.skills || [])],
-    equipment: {
-      weapon: def.startEquip?.weapon || null,
-      armor: def.startEquip?.armor || null,
-      accessory: def.startEquip?.accessory || null,
-    },
+    equipment: Object.fromEntries(EQUIPMENT_SLOTS.map((slot) => [slot, def.startEquip?.[slot] || null])),
   };
 }
 
@@ -87,6 +84,9 @@ export function computeHeroTotalStats(hero, itemsById = {}) {
           totals[key] += val;
         }
       }
+    }
+    for (const [key, val] of Object.entries(getSetStats(hero.equipment))) {
+      if (key in totals) totals[key] += val;
     }
   }
 
@@ -198,6 +198,10 @@ export function createInitialGameState(starterParty = null) {
       maxDamageDealt: 0,
     },
     party,
+    reserve: [], // 쉬는 동료
+    options: {}, // 난이도·연출·전투 속도·소리
+    bonds: {}, // 동료별 인연 점수
+    codex: { items: {}, enemies: {} },
     inventory: {
       it_herb_small: 5,
       it_ether_small: 2,
@@ -253,7 +257,7 @@ export function validateGameState(state) {
     errors.push('Party must contain at least one hero');
   } else {
     for (const hero of state.party) {
-      if (!HERO_IDS.includes(hero.id)) {
+      if (!ALL_HERO_IDS.includes(hero.id)) {
         errors.push(`Invalid hero id: ${hero.id}`);
       }
     }

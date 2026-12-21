@@ -97,6 +97,9 @@ export const KNOWN_DECOR_IDS = Object.freeze([
   'brazier',
   'stairs_up',
   'stairs_down',
+  // 갈래길의 소품과 가구(wildFx.mjs가 그린다)
+  'campfire', 'ore_vein', 'crystal', 'grave', 'stalagmite', 'mushroom', 'reeds', 'boat', 'bed', 'table', 'shelf', 'pots', 'hearth',
+  'stall', 'anchor', 'nets', 'cart', 'anvil', 'sparkle', 'ladder', 'cave_mouth', 'crypt_stairs', 'tower_gate', 'rune_door',
 ]);
 
 export const DECOR_IDS = KNOWN_DECOR_IDS;

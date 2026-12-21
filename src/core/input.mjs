@@ -27,6 +27,7 @@ export class InputManager {
       justClicked: false,
       justRightClicked: false,
       isTouch: false,
+      wheel: 0,
     };
     this.virtualPad = {
       dx: 0,
@@ -48,6 +49,11 @@ export class InputManager {
     this._boundTouchStart = (e) => this._onTouchStart(e);
     this._boundTouchMove = (e) => this._onTouchMove(e);
     this._boundTouchEnd = (e) => this._onTouchEnd(e);
+    this._boundWheel = (e) => {
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      const dy = Number.isFinite(e.deltaY) ? e.deltaY : 0;
+      if (dy !== 0) this.mouse.wheel += dy > 0 ? 1 : -1;
+    };
     this._boundContextMenu = (e) => {
       e.preventDefault();
       this.mouse.justRightClicked = true;
@@ -70,6 +76,7 @@ export class InputManager {
       this.canvas.addEventListener('touchend', this._boundTouchEnd, { passive: false });
       this.canvas.addEventListener('touchcancel', this._boundTouchEnd, { passive: false });
       this.canvas.addEventListener('contextmenu', this._boundContextMenu);
+      this.canvas.addEventListener('wheel', this._boundWheel, { passive: false });
       targetWindow.addEventListener('mouseup', this._boundMouseUp);
     }
   }
@@ -88,6 +95,7 @@ export class InputManager {
       this.canvas.removeEventListener('touchend', this._boundTouchEnd);
       this.canvas.removeEventListener('touchcancel', this._boundTouchEnd);
       this.canvas.removeEventListener('contextmenu', this._boundContextMenu);
+      this.canvas.removeEventListener('wheel', this._boundWheel);
       targetWindow.removeEventListener('mouseup', this._boundMouseUp);
     }
   }
@@ -354,6 +362,7 @@ export class InputManager {
     this.justPressedKeys.clear();
     this.mouse.justClicked = false;
     this.mouse.justRightClicked = false;
+    this.mouse.wheel = 0;
     this.virtualPad.dirQueued = null;
   }
 
@@ -363,6 +372,7 @@ export class InputManager {
     this.mouse.down = false;
     this.mouse.justClicked = false;
     this.mouse.justRightClicked = false;
+    this.mouse.wheel = 0;
     this.virtualPad.dx = 0;
     this.virtualPad.dy = 0;
     this.virtualPad.heldDir = null;

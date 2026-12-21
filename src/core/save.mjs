@@ -33,6 +33,7 @@ function getStorage() {
 export class SaveManager {
   constructor(storage = null) {
     this.storage = storage || getStorage();
+    this._summaryCache = new Map();
   }
 
   _key(slotId) {
@@ -78,9 +79,17 @@ export class SaveManager {
   }
 
   getSlotSummary(slotId) {
+    // 목록 화면은 매 프레임 묻는다. 저장 내용이 그대로면 큰 JSON을 다시 풀지 않는다
+    const raw = this.storage.getItem(this._key(slotId));
+    const hit = this._summaryCache.get(slotId);
+    if (hit && hit.raw === raw) return hit.meta;
     const parsed = this.load(slotId);
-    if (!parsed) return null;
-    const { state: _ignored, ...meta } = parsed;
+    let meta = null;
+    if (parsed) {
+      const { state: _ignored, ...rest } = parsed;
+      meta = rest;
+    }
+    this._summaryCache.set(slotId, { raw, meta });
     return meta;
   }
 

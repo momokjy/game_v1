@@ -12,6 +12,7 @@ import {
   DISPLAY_HEIGHT,
 } from '../src/core/constants.mjs';
 import { GameApp } from '../src/main.mjs';
+import { MAPS } from '../src/data/maps.mjs';
 import { createMockCanvas, installMockSurfaces, uninstallMockSurfaces } from './helpers/mockCanvas.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -53,7 +54,8 @@ test('Render smoke test across all scenes, all 5 maps, all 5 menu tabs, battle A
       const vBefore = vCtx.drawCalls;
       assertRendered(`FIELD(${mapId})`);
       assert.ok(
-        vCtx.drawCalls - vBefore > 200,
+        // 실내는 화면보다 작으므로 칸 수만큼만 그려도 충분하다
+        vCtx.drawCalls - vBefore > Math.min(200, MAPS[mapId].width * MAPS[mapId].height),
         `FIELD(${mapId}) virtual layer should draw tiles and entities (got ${vCtx.drawCalls - vBefore})`,
       );
     }
@@ -198,7 +200,9 @@ test('dist/assets.bundle.js + dist/game.bundle.js boot cleanly inside vm.runInNe
   sandbox.window.__GAME__.step(1 / 60);
   assert.ok(displayCanvas.drawCalls > 0);
 
-  // Start New Game via keyboard Enter on Title Screen
+  // Start New Game via keyboard Enter on Title Screen, then confirm the difficulty (v9)
+  sandbox.window.__GAME__.dispatchKey('Enter');
+  assert.equal(sandbox.window.__GAME__.getState().scene, SCENES.TITLE);
   sandbox.window.__GAME__.dispatchKey('Enter');
   assert.equal(sandbox.window.__GAME__.getState().scene, SCENES.DIALOGUE);
 

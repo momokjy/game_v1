@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   HERO_IDS,
+  ALL_HERO_IDS,
   MAP_IDS,
   QUEST_IDS,
   ELEMENTS,
@@ -21,6 +22,7 @@ import { DIALOGUES } from '../src/data/dialogues.mjs';
 import { MAPS } from '../src/data/maps.mjs';
 import { KNOWN_GROUND_IDS, KNOWN_DECOR_IDS } from '../src/gfx/tileGenerator.mjs';
 import { SPRITE_IDS } from '../src/gfx/spriteGenerator.mjs';
+import { getVariantBase } from '../src/gfx/spriteVariants.mjs';
 
 const ORTHO_DIRS = [
   [1, 0],
@@ -113,12 +115,12 @@ test('SKILLS and ITEMS integrity', () => {
   assert.ok(itemEntries.length >= 25);
   for (const item of itemEntries) {
     assert.ok(item.id && item.name);
-    assert.ok(['consumable', 'equipment', 'key'].includes(item.type), `Invalid item type on ${item.id}`);
+    assert.ok(['consumable', 'equipment', 'key', 'material'].includes(item.type), `Invalid item type on ${item.id}`);
     if (item.type === 'equipment') {
       assert.ok(EQUIPMENT_SLOTS.includes(item.slot), `Invalid equip slot on ${item.id}`);
       assert.ok(Array.isArray(item.allowedHeroes) && item.allowedHeroes.length > 0);
       for (const hid of item.allowedHeroes) {
-        assert.ok(HERO_IDS.includes(hid), `Invalid allowedHero ${hid} on ${item.id}`);
+        assert.ok(ALL_HERO_IDS.includes(hid), `Invalid allowedHero ${hid} on ${item.id}`);
       }
     }
     if (item.shape) {
@@ -165,7 +167,8 @@ test('ENEMIES and ENEMY_GROUPS integrity', () => {
 
 test('QUEST_IDS, QUESTS, and DIALOGUES integrity', () => {
   assert.deepEqual(QUEST_IDS, ['q_slime_hunt', 'q_herb_gather', 'q_lost_lockbox', 'q_ancient_tablets']);
-  for (const qid of QUEST_IDS) {
+  assert.deepEqual(Object.keys(QUESTS).slice(0, 4), [...QUEST_IDS], 'the classic quests stay on top of the board');
+  for (const qid of Object.keys(QUESTS)) {
     const q = QUESTS[qid];
     assert.ok(q, `Missing quest ${qid}`);
     assert.equal(q.id, qid);
@@ -194,8 +197,9 @@ test('QUEST_IDS, QUESTS, and DIALOGUES integrity', () => {
   }
 });
 
-test('MAPS dimensions, portals, spawns, and BFS reachability across all 5 maps', () => {
-  assert.equal(MAP_IDS.length, 5);
+test('MAPS dimensions, portals, spawns, and BFS reachability across every map', () => {
+  assert.deepEqual([...MAP_IDS].sort(), Object.keys(MAPS).sort(), 'every map is registered');
+  assert.ok(MAP_IDS.length >= 25, 'the world has branching areas, towns and interiors');
   for (const mapId of MAP_IDS) {
     const map = MAPS[mapId];
     assert.ok(map, `Missing map ${mapId}`);
@@ -242,6 +246,9 @@ test('MAPS dimensions, portals, spawns, and BFS reachability across all 5 maps',
     // 4. Initial BFS without switches must reach all switches
     const initialVisited = bfsReachable(map, defSpawn.x, defSpawn.y);
     const openedTiles = new Set();
+    for (const entry of map.flagTiles || []) {
+      for (const tile of entry.tiles) if (!tile.solid) openedTiles.add(`${tile.x},${tile.y}`);
+    }
     for (const sw of map.switches || []) {
       assert.ok(
         isTileOrNeighborVisited(initialVisited, sw.x, sw.y),
@@ -315,7 +322,7 @@ test('MAPS dimensions, portals, spawns, and BFS reachability across all 5 maps',
   }
 });
 
-test('Zero-fallback asset ID coverage across all 5 MAPS and ENEMIES', () => {
+test('Zero-fallback asset ID coverage across all MAPS and ENEMIES', () => {
   const groundSet = new Set(KNOWN_GROUND_IDS);
   const decorSet = new Set(KNOWN_DECOR_IDS);
   const spriteSet = new Set(SPRITE_IDS);
@@ -332,17 +339,17 @@ test('Zero-fallback asset ID coverage across all 5 MAPS and ENEMIES', () => {
       }
     }
     for (const npc of map.npcs || []) {
-      const sid = npc.spriteId || npc.id;
+      const sid = getVariantBase(npc.spriteId || npc.id);
       assert.ok(spriteSet.has(sid), `${mapId} npc ${npc.id} unmapped spriteId '${sid}'`);
     }
     for (const sym of map.symbols || []) {
-      const sid = sym.spriteId || sym.enemySpriteId;
+      const sid = getVariantBase(sym.spriteId || sym.enemySpriteId);
       assert.ok(spriteSet.has(sid), `${mapId} symbol ${sym.id} unmapped sprite '${sid}'`);
     }
   }
 
   for (const [enemyId, enemy] of Object.entries(ENEMIES)) {
-    const sid = enemy.spriteId || enemyId;
+    const sid = getVariantBase(enemy.spriteId || enemyId);
     assert.ok(spriteSet.has(sid), `Enemy ${enemyId} unmapped spriteId '${sid}'`);
   }
 });
@@ -378,7 +385,9 @@ test('Every dialogue portrait, hero portrait, enemy sprite portrait, and item ha
   }
   for (const enemy of Object.values(ENEMIES)) portraitIds.add(enemy.spriteId || enemy.id);
   for (const pid of portraitIds) {
-    const key = aliases[pid] || pid;
+    const base = getVariantBase(pid); // 변형 몬스터는 바탕 원화를 실행 중에 다시 칠한다
+    if (base === 'chest_closed') continue; // 미믹은 상자 그림을 얼굴로 쓴다
+    const key = aliases[base] || base;
     assert.ok(isPng(assets.portraits?.[key]), `Missing baked portrait for '${pid}' (key '${key}')`);
   }
 

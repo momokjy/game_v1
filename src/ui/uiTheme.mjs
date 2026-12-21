@@ -1,5 +1,7 @@
 // Classic 32-bit JRPG (Legend of Heroes IV / A Tear of Vermillion) UI Theme & Primitives
 
+import { RARITIES } from '../data/equipment.mjs';
+
 export const FONT_FAMILY = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 
 export const THEME_COLORS = Object.freeze({
@@ -477,8 +479,13 @@ export function drawBadgePill(ctx, x, y, w, h, text, options = {}) {
   ctx.restore();
 }
 
+export function getRarity(item) {
+  return item?.rarity ? RARITIES[item.rarity] || null : null;
+}
+
 export function getItemAccentColor(item) {
   if (!item) return THEME_COLORS.bronzeLip;
+  if (item.rarity) return getRarity(item).color;
   if (item.type === 'key') return '#ffe380';
   if (item.type === 'consumable') return '#74f0a2';
   if (item.slot === 'weapon') return '#ff9470';
@@ -492,10 +499,21 @@ export function getItemAccentColor(item) {
  */
 export function drawItemIconBox(ctx, iconImg, x, y, size, options = {}) {
   if (!ctx || size <= 0) return;
-  const { borderColor = null, dim = false } = options;
+  const { borderColor = null, dim = false, def = null, pulse = 0 } = options;
+  const rarity = getRarity(def);
   ctx.save();
-  ctx.fillStyle = makeVerticalGradient(ctx, x, y, size, '#241713', '#0f0806');
+  ctx.fillStyle = makeVerticalGradient(ctx, x, y, size, rarity?.rank > 0 ? rarity.dark : '#241713', '#0f0806');
   ctx.fillRect(x, y, size, size);
+  if (rarity && rarity.rank >= 2 && typeof ctx.createRadialGradient === 'function') {
+    // 귀한 물건은 뒤에서 은은하게 빛난다
+    const halo = ctx.createRadialGradient(x + size / 2, y + size * 0.52, size * 0.08, x + size / 2, y + size * 0.52, size * 0.62);
+    halo.addColorStop(0, `${rarity.color}${rarity.rank >= 4 ? 'b0' : '78'}`);
+    halo.addColorStop(1, `${rarity.color}00`);
+    ctx.globalAlpha = 0.75 + 0.25 * pulse;
+    ctx.fillStyle = halo;
+    ctx.fillRect(x, y, size, size);
+    ctx.globalAlpha = 1;
+  }
 
   const pad = Math.max(2, Math.round(size * 0.1));
   const inner = Math.max(4, size - pad * 2);
@@ -546,7 +564,49 @@ export function drawItemIconBox(ctx, iconImg, x, y, size, options = {}) {
   ctx.strokeRect(x + 2.5, y + 2.5, Math.max(0, size - 5), Math.max(0, size - 5));
   ctx.fillStyle = 'rgba(255, 227, 148, 0.14)';
   ctx.fillRect(x + 3, y + 3, Math.max(0, size - 6), 1);
+  if (rarity && rarity.rank > 0) {
+    const t = size >= 56 ? 3 : 2;
+    ctx.strokeStyle = rarity.color;
+    ctx.lineWidth = t;
+    ctx.strokeRect(x + 1 + t / 2, y + 1 + t / 2, size - 2 - t, size - 2 - t);
+    if (rarity.rank >= 3) {
+      const c = Math.max(4, Math.round(size * 0.14));
+      ctx.fillStyle = rarity.color;
+      for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + size, y, -1, 1], [x, y + size, 1, -1], [x + size, y + size, -1, -1]]) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + c * sx, cy);
+        ctx.lineTo(cx, cy + c * sy);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+  if (def?.plus > 0) {
+    const fs = Math.max(11, Math.round(size * 0.24));
+    ctx.font = `bold ${fs}px ${FONT_FAMILY}`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    drawTextShadow(ctx, `+${def.plus}`, x + size - 4, y + size - 5, '#fff3a8', '#000000');
+  }
   ctx.restore();
+}
+
+let touchUi = false;
+
+/** 손가락으로 하는 중이면 화면에서 키보드 안내를 모두 거둔다. */
+export function setTouchUi(on) {
+  touchUi = Boolean(on);
+}
+
+/** 키보드로 할 때와 손가락으로 할 때 다른 글을 고른다. */
+export function byInput(keyboard, touch) {
+  return touchUi ? touch : keyboard;
+}
+
+/** 단추 이름 뒤에 단축키를 붙인다. */
+export function withKey(label, key) {
+  return touchUi ? label : `${label} (${key})`;
 }
 
 export function drawBevelButton(ctx, x, y, w, h, label, options = {}) {
@@ -563,6 +623,9 @@ export function drawBevelButton(ctx, x, y, w, h, label, options = {}) {
     iconImg = null,
     showIconSlot = false,
     iconBorderColor = null,
+    iconDef = null,
+    labelColor = null,
+    stackSub = false,
   } = options;
 
   ctx.save();
@@ -622,12 +685,23 @@ export function drawBevelButton(ctx, x, y, w, h, label, options = {}) {
   ctx.font = `${selected ? 'bold ' : ''}${fontSize}px ${FONT_FAMILY}`;
   ctx.textBaseline = 'middle';
 
+  if (stackSub) {
+    // 좁은 정사각 버튼: 글자를 위, 단축키를 아래에 나눠 겹치지 않게 한다
+    ctx.textAlign = 'center';
+    drawTextShadow(ctx, label ?? '', x + w / 2, y + h * (subLabel ? 0.36 : 0.5), textCol);
+    ctx.font = `bold 11px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, subLabel ?? '', x + w / 2, y + h * 0.74, subColor);
+    ctx.restore();
+    return;
+  }
+
   const centerY = y + h / 2;
   const hasIcon = align === 'left' && (iconImg || showIconSlot);
   const iconSize = Math.min(36, Math.max(24, h - 8));
   if (hasIcon) {
     drawItemIconBox(ctx, iconImg, x + 8, Math.round(y + (h - iconSize) / 2), iconSize, {
       borderColor: iconBorderColor,
+      def: iconDef,
       dim: disabled,
     });
   }
@@ -635,7 +709,7 @@ export function drawBevelButton(ctx, x, y, w, h, label, options = {}) {
     ctx.textAlign = 'left';
     const prefix = selected && !disabled ? '▶ ' : '';
     const offset = hasIcon ? iconSize + 18 : (selected && !disabled ? 12 : 14);
-    drawTextShadow(ctx, `${prefix}${label ?? ''}`, x + offset, centerY, textCol);
+    drawTextShadow(ctx, `${prefix}${label ?? ''}`, x + offset, centerY, labelColor && !disabled ? labelColor : textCol);
   } else {
     ctx.textAlign = 'center';
     const prefix = selected && !disabled ? '▶ ' : '';

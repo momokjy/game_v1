@@ -12,6 +12,7 @@ import {
   drawCrestRibbon,
   drawTextShadow,
   wrapKoreanText,
+  byInput,
 } from './uiTheme.mjs';
 
 const BOX_X = 64;
@@ -170,7 +171,8 @@ export class DialogueUI {
 
   _getChoiceModalLayout(choices) {
     const count = choices.length;
-    const btnW = 360;
+    const textW = Math.max(...choices.map((c) => [...String(c.label || c.text || '')].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2000 ? 18 : 9.5), 0)));
+    const btnW = Math.round(Math.min(640, Math.max(360, textW + 46)));
     const btnH = 44;
     const gap = 8;
     const padX = 18;
@@ -491,7 +493,7 @@ export class DialogueUI {
     drawGothicFiligree(ctx, BOX_X, BOX_Y, BOX_W, BOX_H);
 
     // Sculpted bronze-and-crimson crest ribbon resting along top border
-    drawCrestRibbon(ctx, 640, 488, 360, '홍연의 성흔 · ESTELLIA IV');
+    drawCrestRibbon(ctx, 640, 488, 360, '홍연의 성흔 · ESTELLIA');
 
     // Antique-bronze gold-trimmed bust frame on left (152x152)
     const portraitId = step.portraitId || step.portrait || step.speakerId || null;
@@ -499,15 +501,21 @@ export class DialogueUI {
     const accentColor = SPEAKER_ACCENTS[portraitId] || THEME_COLORS.goldBright;
     const portraitImg = resolvePortrait(renderer, portraitId);
 
-    drawPortraitBox(
-      ctx,
-      portraitImg,
-      PORTRAIT_X,
-      PORTRAIT_Y,
-      PORTRAIT_SIZE,
-      speakerName || portraitId || '?',
-      accentColor,
-    );
+    // 풍경이나 물건의 설명에는 얼굴이 없다. 글을 왼쪽부터 넓게 쓴다
+    const narration = !portraitId;
+    const textX = narration ? PORTRAIT_X : TEXT_X;
+    const textMaxW = TEXT_MAX_W + (TEXT_X - textX);
+    if (!narration) {
+      drawPortraitBox(
+        ctx,
+        portraitImg,
+        PORTRAIT_X,
+        PORTRAIT_Y,
+        PORTRAIT_SIZE,
+        speakerName || portraitId || '?',
+        accentColor,
+      );
+    }
 
     // Speaker nameplate pill in warm antique gold
     if (speakerName) {
@@ -517,7 +525,7 @@ export class DialogueUI {
         ? (ctx.measureText(nameText)?.width ?? nameText.length * 16)
         : nameText.length * 16;
       const pillW = Math.min(440, Math.max(148, measuredW + 34));
-      drawBadgePill(ctx, TEXT_X, BOX_Y + 14, pillW, 28, nameText, {
+      drawBadgePill(ctx, textX, BOX_Y + 14, pillW, 28, nameText, {
         bgTop: '#561b22',
         bgBot: '#290b10',
         borderColor: accentColor,
@@ -532,7 +540,7 @@ export class DialogueUI {
     ctx.font = `21px ${FONT_FAMILY}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    const wrappedLines = wrapKoreanText(ctx, fullText, TEXT_MAX_W);
+    const wrappedLines = wrapKoreanText(ctx, fullText, textMaxW);
 
     let remaining = Math.floor(this.revealedChars);
     const lineHeight = 29;
@@ -544,7 +552,7 @@ export class DialogueUI {
       const slice = line.slice(0, remaining);
       remaining -= line.length;
       if (slice) {
-        drawTextShadow(ctx, slice, TEXT_X, TEXT_Y + i * lineHeight, THEME_COLORS.textPrimary);
+        drawTextShadow(ctx, slice, textX, TEXT_Y + i * lineHeight, narration ? '#e6dcf4' : THEME_COLORS.textPrimary);
       }
     }
 
@@ -590,7 +598,7 @@ export class DialogueUI {
         ctx.textBaseline = 'bottom';
         drawTextShadow(
           ctx,
-          '계속 ▼ / 클릭',
+          byInput('계속 ▼ / 클릭', '계속 ▼'),
           BOX_X + BOX_W - 26,
           BOX_Y + BOX_H - 12 + bounce,
           THEME_COLORS.goldHighlight,

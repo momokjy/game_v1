@@ -1,0 +1,209 @@
+/** 장비를 보여 주는 공용 부품: 장비 카드, 점수, 추천, 획득 알림. */
+import { computeHeroTotalStats } from '../core/contracts.mjs';
+import { EQUIPMENT_SLOTS } from '../core/constants.mjs';
+import { ITEMS } from '../data/items.mjs';
+import { GEAR_KINDS, GEAR_SETS, describeFx, describeSetBonus, describeStats, getBaseItemId, getSetProgress } from '../data/equipment.mjs';
+import { THEME_COLORS, FONT_FAMILY, drawItemIconBox, drawTextShadow, drawWindow, getItemAccentColor, getRarity, wrapKoreanText } from './uiTheme.mjs';
+
+export const SLOT_NAMES = Object.freeze({ weapon: '무기', head: '머리', armor: '갑옷', accessory: '장신구', relic: '성흔석' });
+
+export function itemIcon(renderer, id) {
+  return id && typeof renderer?.getItemIconImage === 'function' ? renderer.getItemIconImage(id) : null;
+}
+
+export function drawGearIcon(ctx, renderer, def, x, y, size, opts = {}) {
+  drawItemIconBox(ctx, itemIcon(renderer, def?.id), x, y, size, { def, borderColor: getItemAccentColor(def), ...opts });
+  if (opts.count > 1) {
+    ctx.save();
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `bold 12px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, `×${opts.count}`, x + size - 2, y + size - 3, '#ffffff');
+    ctx.restore();
+  }
+}
+
+export function canEquip(hero, def) {
+  return Boolean(hero && def && def.type === 'equipment' && def.allowedHeroes?.includes(hero.id));
+}
+
+const MAGES = new Set(['seria', 'aira', 'ellen', 'mongle']);
+const FX_WORTH = {
+  lifesteal: 120, double: 70, critDmg: 22, backDmg: 45, execute: 38, bossDmg: 60, allDmg: 130, magicDmg: 110, lowHpPower: 22, comboDmg: 20, pincer: 8,
+  pierce: 60, poise: 12, delayHit: 1.2, startCp: 0.16, cpGain: 36, killCp: 0.2, firstTurn: 0.14, mpCost: 34, regenMp: 2, regenHp: 170, heal: 24,
+  guard: 150, counter: 20, thorns: 22, shieldStart: 40, lastStand: 14, safeStep: 3, itemPower: 8, gold: 8, xp: 10, luck: 10,
+};
+
+/** 장비의 쓸모를 한 숫자로 어림한다. 추천 장비와 ▲▼ 표시에만 쓴다. */
+export function scoreGear(hero, def) {
+  if (!def) return 0;
+  const mage = MAGES.has(hero?.id);
+  const w = { atk: mage ? 0.15 : 1.2, mag: mage ? 1.2 : 0.2, def: 0.9, maxHp: 0.13, maxMp: mage ? 0.2 : 0.06, spd: 1.7, crit: mage ? 40 : 75, eva: 60, mov: 10, rng: 12 };
+  let s = 0;
+  for (const [k, v] of Object.entries(def.stats || {})) s += (w[k] || 0) * v;
+  for (const [k, v] of Object.entries(def.fx || {})) {
+    if (k === 'elem') for (const [el, x] of Object.entries(v)) s += x * (el === hero?.element || mage ? 34 : 8);
+    else if (k === 'elemGuard') s += 4;
+    else if (k === 'immune') s += 4 * v.length;
+    else if (k === 'onHit') for (const h of Array.isArray(v) ? v : [v]) s += h.chance * 14;
+    else if (k === 'atkElement') s += mage ? 1 : 4;
+    else if (k === 'magicDmg' && !mage) s += 0;
+    else if (k === 'heal' && hero?.id !== 'seria' && hero?.id !== 'ellen') s += 1;
+    else s += (FX_WORTH[k] || 0) * v;
+  }
+  return s;
+}
+
+export function getCandidates(state, hero, slot) {
+  const list = [];
+  for (const [id, qty] of Object.entries(state?.inventory || {})) {
+    const def = qty > 0 ? ITEMS[id] : null;
+    if (def?.slot === slot && canEquip(hero, def)) list.push({ id, qty, def, score: scoreGear(hero, def) });
+  }
+  return list.sort((a, b) => b.score - a.score);
+}
+
+/** 모든 칸에서 점수가 더 높은 장비로 갈아입는다. 바뀐 칸 수를 돌려준다. */
+export function equipBest(state, hero, swap) {
+  let changed = 0;
+  for (const slot of EQUIPMENT_SLOTS) {
+    const best = getCandidates(state, hero, slot)[0];
+    const cur = ITEMS[hero.equipment?.[slot]];
+    if (best && best.score > scoreGear(hero, cur) + 0.01) {
+      swap(slot, best);
+      changed += 1;
+    }
+  }
+  return changed;
+}
+
+export function previewTotals(hero, slot, id) {
+  return computeHeroTotalStats({ ...hero, equipment: { ...(hero.equipment || {}), [slot]: id } }, ITEMS);
+}
+
+/**
+ * 장비 카드. 그림, 등급, 능력치, 효과, 세트, 이야기를 한 장에 보여 준다.
+ * @returns {number} 글이 끝난 높이
+ */
+export function drawGearCard(ctx, renderer, def, x, y, w, h, { hero = null, time = 0, icon = 92, frame = true, note = '' } = {}) {
+  if (!def) return y;
+  const rarity = getRarity(def);
+  if (frame) drawWindow(ctx, x, y, w, h, { alpha: 0.94, cornerOrnaments: false, borderInner: rarity?.color || '#8c6636' });
+  const pad = 14;
+  drawGearIcon(ctx, renderer, def, x + pad, y + pad, icon, { pulse: 0.5 + 0.5 * Math.sin(time * 3) });
+  const tx = x + pad + icon + 14;
+  const tw = w - icon - pad * 2 - 14;
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = `bold 21px ${FONT_FAMILY}`;
+  drawTextShadow(ctx, def.name, tx, y + pad + 13, rarity?.color || THEME_COLORS.goldHighlight);
+  ctx.font = `13px ${FONT_FAMILY}`;
+  const kind = def.kind ? `${rarity.name} ${GEAR_KINDS[def.kind].name}${def.slot === 'weapon' || def.slot === 'relic' ? '' : ` · ${SLOT_NAMES[def.slot]}`}` : rarity?.name || '';
+  drawTextShadow(ctx, [kind, note].filter(Boolean).join('  ·  '), tx, y + pad + 36, THEME_COLORS.textMuted);
+  let ly = y + pad + 60;
+  const stats = describeStats(def.stats);
+  if (stats.length) {
+    ctx.font = `bold 16px ${FONT_FAMILY}`;
+    for (const line of wrapKoreanText(ctx, stats.join('   '), tw).slice(0, 2)) {
+      drawTextShadow(ctx, line, tx, ly, '#f4ecd8');
+      ly += 22;
+    }
+  }
+  ctx.font = `bold 14px ${FONT_FAMILY}`;
+  for (const line of describeFx(def.fx)) {
+    if (ly > y + h - 14) break;
+    ctx.fillStyle = rarity?.color || '#ffe394';
+    ctx.beginPath();
+    ctx.moveTo(tx + 5, ly - 4);
+    ctx.lineTo(tx + 9, ly);
+    ctx.lineTo(tx + 5, ly + 4);
+    ctx.lineTo(tx + 1, ly);
+    ctx.closePath();
+    ctx.fill();
+    drawTextShadow(ctx, line, tx + 16, ly, '#ffe9a8');
+    ly += 20;
+  }
+  ly = Math.max(ly, y + pad + icon + 16);
+  if (def.set && ly < y + h - 20) {
+    const set = GEAR_SETS[def.set];
+    const worn = getSetProgress(hero?.equipment).find((s) => s.setId === def.set)?.count || 0;
+    ctx.font = `bold 13px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, `세트 「${set.name}」 ${worn}/${set.pieces.length}`, x + pad, ly, '#9ff2c4');
+    ly += 19;
+    ctx.font = `13px ${FONT_FAMILY}`;
+    for (const [need, bonus] of Object.entries(set.bonus)) {
+      if (ly > y + h - 12) break;
+      drawTextShadow(ctx, `${need}개  ${describeSetBonus(bonus)}`, x + pad + 8, ly, worn >= Number(need) ? '#c8ffd8' : '#8f8674');
+      ly += 18;
+    }
+  }
+  if (def.desc && ly < y + h - 14) {
+    ctx.font = `italic 13px ${FONT_FAMILY}`;
+    for (const line of wrapKoreanText(ctx, def.desc, w - pad * 2).slice(0, 2)) {
+      if (ly > y + h - 8) break;
+      drawTextShadow(ctx, line, x + pad, ly, '#b9a98c');
+      ly += 18;
+    }
+  }
+  ctx.restore();
+  return ly;
+}
+
+/** 귀한 물건을 얻었을 때 화면 위에 떠오르는 알림. age는 0에서 시작한다. */
+export function drawLootToast(ctx, renderer, entry, age, duration) {
+  const def = entry.def;
+  const rarity = getRarity(def);
+  const ease = (v) => 1 - (1 - Math.max(0, Math.min(1, v))) ** 3;
+  const a = ease(age / 0.28) * (1 - ease((age - duration + 0.35) / 0.35));
+  if (a <= 0.01) return;
+  const lines = def.type === 'equipment' ? [...describeStats(def.stats).slice(0, 4).join('  ').split('\n'), ...describeFx(def.fx).slice(0, 2)] : [def.desc];
+  const w = 520;
+  const h = 128;
+  const x = (1280 - w) / 2;
+  const y = 92 - (1 - a) * 30;
+  const color = rarity?.color || getItemAccentColor(def);
+  ctx.save();
+  ctx.globalAlpha = a;
+  if (rarity?.rank >= 2) {
+    // 등급이 높을수록 뒤에서 빛살이 뻗는다
+    const cx = x + 66;
+    const cy = y + h / 2;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 12; i += 1) {
+      const an = (i / 12) * Math.PI * 2 + age * 0.5;
+      const r = 70 + rarity.rank * 22 + Math.sin(age * 4 + i * 2) * 12;
+      ctx.fillStyle = `${color}38`;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(an - 0.07) * r, cy + Math.sin(an - 0.07) * r);
+      ctx.lineTo(cx + Math.cos(an + 0.07) * r, cy + Math.sin(an + 0.07) * r);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  drawWindow(ctx, x, y, w, h, { alpha: 0.95, cornerOrnaments: false, borderInner: color });
+  const pop = 1 + 0.35 * Math.max(0, 1 - age / 0.3);
+  const size = 92 * pop;
+  drawGearIcon(ctx, renderer, def, x + 66 - size / 2, y + h / 2 - size / 2, size, { pulse: 0.5 + 0.5 * Math.sin(age * 6) });
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = `bold 13px ${FONT_FAMILY}`;
+  drawTextShadow(ctx, `${entry.title || '획득'}${rarity ? ` · ${rarity.name}` : ''}${entry.isNew ? ' · 도감에 새로 기록' : ''}`, x + 128, y + 22, THEME_COLORS.textMuted);
+  ctx.font = `bold 22px ${FONT_FAMILY}`;
+  drawTextShadow(ctx, `${def.name}${entry.qty > 1 ? ` ×${entry.qty}` : ''}`, x + 128, y + 48, color);
+  ctx.font = `bold 14px ${FONT_FAMILY}`;
+  let ly = y + 74;
+  for (const line of lines.flatMap((l) => wrapKoreanText(ctx, l || '', w - 150)).slice(0, 3)) {
+    drawTextShadow(ctx, line, x + 128, ly, '#f4ecd8');
+    ly += 19;
+  }
+  ctx.restore();
+}
+
+/** 도감에 적힌 물건인지. */
+export function isDiscovered(state, id) {
+  return Boolean(state?.codex?.items?.[getBaseItemId(id)]);
+}

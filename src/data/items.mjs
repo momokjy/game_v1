@@ -1,6 +1,7 @@
 // Item, Equipment, and Shop definitions for 《홍연의 성흔: 에스텔리아 연대기》
+import { NEW_EQUIPMENT, buildGearVariant, parseGearId, upgradeClassicGear } from './equipment.mjs';
 
-export const ITEMS = Object.freeze({
+const CLASSIC_ITEMS = {
   // =========================================================================
   // Consumables
   // =========================================================================
@@ -434,6 +435,69 @@ export const ITEMS = Object.freeze({
     sellPrice: 0,
     desc: '숲의 정령이 인정한 자에게 내리는 고대의 증표.',
   },
+};
+
+// =========================================================================
+// v9: 새 소모품 · 재료 · 중요한 물건
+// =========================================================================
+const ally = (id, name, price, effect, desc, extra = {}) => ({
+  id, name, type: 'consumable', targetType: 'ally', shape: 'single', range: 2, price, sellPrice: Math.round(price / 2), effect, sfx: 'heal', desc, ...extra,
+});
+const bomb = (id, name, price, effect, sfx, desc) => ({
+  id, name, type: 'consumable', targetType: 'enemy', shape: 'cross', range: 3, price, sellPrice: Math.round(price / 2), effect, sfx, desc,
+});
+const material = (id, name, rarity, price, desc) => ({ id, name, type: 'material', rarity, price, sellPrice: Math.round(price / 2), desc });
+
+const V9_ITEMS = {
+  it_ice_bomb: bomb('it_ice_bomb', '서리 폭탄', 120, { damage: 90, element: 'ice', statusEffect: { id: 'slow', chance: 0.6, duration: 2 } }, 'ice', '십자 범위의 적에게 90의 빙결 피해를 입히고 둔화를 건다.'),
+  it_thunder_bomb: bomb('it_thunder_bomb', '번개 폭탄', 150, { damage: 105, element: 'lightning', statusEffect: { id: 'stun', chance: 0.25, duration: 1 } }, 'lightning', '십자 범위의 적에게 105의 뇌전 피해를 입힌다. 가끔 기절시킨다.'),
+  it_tonic_power: ally('it_tonic_power', '투사의 비약', 140, { buffs: [{ id: 'atk_up', duration: 3, value: 0.25 }, { id: 'mag_up', duration: 3, value: 0.25 }] }, '아군 1명의 공격력과 마력을 3턴 동안 25% 올린다.', { battleOnly: true, sfx: 'buff' }),
+  it_tonic_guard: ally('it_tonic_guard', '철벽의 비약', 120, { buffs: [{ id: 'def_up', duration: 3, value: 0.4 }] }, '아군 1명의 방어력을 3턴 동안 40% 올린다.', { battleOnly: true, sfx: 'buff' }),
+  it_spirit_tonic: ally('it_spirit_tonic', '투지의 비약', 200, { grantCp: 60 }, '아군 1명의 투지(CP)를 60 채운다.', { battleOnly: true, sfx: 'buff' }),
+  it_feast: ally('it_feast', '모닥불 도시락', 260, { healHp: 120, healMp: 15 }, '나눠 먹는 도시락. 아군 전원의 HP를 120, MP를 15 회복한다.', { shape: 'all_allies', range: 9 }),
+  it_grilled_fish: ally('it_grilled_fish', '구운 물고기', 80, { healHp: 110, healMp: 10 }, '직접 낚아 모닥불에 구웠다. 아군 1명의 HP를 110, MP를 10 회복한다.'),
+  it_elixir: ally('it_elixir', '엘릭서', 900, { healHp: 9999, healMp: 999, cleanse: true }, '아군 1명의 HP와 MP를 모두 회복하고 상태이상을 없앤다.'),
+  it_return_feather: ally('it_return_feather', '귀환의 깃털', 90, { warp: 'town' }, '필드에서 사용하면 마지막으로 들른 마을로 돌아간다.', { fieldOnly: true, range: 0 }),
+
+  mat_beast_hide: material('mat_beast_hide', '질긴 가죽', 'common', 40, '늑대와 멧돼지에게서 얻는 두꺼운 가죽. 갑옷의 안감이 된다.'),
+  mat_beast_fang: material('mat_beast_fang', '짐승의 송곳니', 'common', 46, '아직 날이 서 있다. 무기를 날카롭게 벼릴 때 쓴다.'),
+  mat_slime_jelly: material('mat_slime_jelly', '말랑 젤리', 'common', 34, '굳히면 단단하고 녹이면 달콤하다.'),
+  mat_iron_ore: material('mat_iron_ore', '철광석', 'common', 50, '폐광의 벽에서 캐낸 붉은 돌. 강화의 기본 재료.'),
+  mat_mana_shard: material('mat_mana_shard', '마력 조각', 'uncommon', 90, '부서진 주문의 파편. 강화에 쓰인다.'),
+  mat_star_ore: material('mat_star_ore', '별의 광석', 'rare', 260, '하늘에서 떨어진 쇠. 높은 강화에 반드시 필요하다.'),
+  mat_tree_heart: material('mat_tree_heart', '고목의 심재', 'epic', 600, '타락이 걷힌 수호목이 남긴 한 조각의 봄.'),
+  mat_moon_pearl: material('mat_moon_pearl', '은월 진주', 'epic', 600, '호수 여왕이 품고 있던 달빛 구슬.'),
+  mat_golem_heart: material('mat_golem_heart', '골렘의 심장석', 'epic', 600, '두드리면 안쪽에서 대답이 돌아온다.'),
+  mat_king_bone: material('mat_king_bone', '왕의 유골', 'epic', 600, '왕좌에서 일어난 적 없는 이의 손가락뼈.'),
+  mat_abyss_crystal: material('mat_abyss_crystal', '심연 결정', 'legendary', 1200, '오래 들여다보면 이쪽을 들여다본다.'),
+
+  key_mine_key: { id: 'key_mine_key', name: '폐광 열쇠', type: 'key', price: 0, sellPrice: 0, desc: '대장장이 브론이 간직하던 낡은 열쇠. 바람결 폐광의 안쪽 문을 연다.' },
+  key_pudding: { id: 'key_pudding', name: '특제 푸딩', type: 'key', price: 0, sellPrice: 0, desc: '여관 주인의 자랑. 슬라임도 이 냄새에는 걸음을 멈춘다.' },
+  key_old_locket: { id: 'key_old_locket', name: '낡은 로켓', type: 'key', price: 0, sellPrice: 0, desc: '뚜껑 안쪽에 어린 남매의 초상이 들어 있다.' },
+  key_song_sheet: { id: 'key_song_sheet', name: '찢어진 악보', type: 'key', price: 0, sellPrice: 0, desc: '마지막 줄이 사라진 노래. 누군가 애타게 찾고 있다.' },
+  key_star_map: { id: 'key_star_map', name: '별자리 지도', type: 'key', price: 0, sellPrice: 0, desc: '시련의 탑이 나타나는 밤하늘이 그려져 있다.' },
+};
+
+const BASE_ITEMS = {};
+for (const item of Object.values(CLASSIC_ITEMS)) BASE_ITEMS[item.id] = item.type === 'equipment' ? upgradeClassicGear(item) : Object.freeze(item);
+for (const item of [...Object.values(NEW_EQUIPMENT), ...Object.values(V9_ITEMS)]) BASE_ITEMS[item.id] = Object.freeze(item);
+Object.freeze(BASE_ITEMS);
+
+const variantCache = new Map();
+
+/**
+ * 모든 물건. `eq_steel_sword~vampiric+3`처럼 접두사와 강화가 붙은 번호로도 바로 찾을 수 있다.
+ * 목록(Object.keys/values)에는 바탕이 되는 물건만 나온다.
+ */
+export const ITEMS = new Proxy(BASE_ITEMS, {
+  get(target, key) {
+    if (typeof key !== 'string' || key in target) return target[key];
+    if (variantCache.has(key)) return variantCache.get(key);
+    const parsed = parseGearId(key);
+    const item = parsed && (parsed.affix || parsed.plus) ? buildGearVariant(target[parsed.baseId], parsed.affix, parsed.plus) || undefined : undefined;
+    if (parsed) variantCache.set(key, item);
+    return item;
+  },
 });
 
 export const SHOP_STOCK = Object.freeze({
@@ -455,6 +519,14 @@ export const SHOP_STOCK = Object.freeze({
     'eq_guard_talisman',
     'eq_spirit_ring',
     'eq_power_crest',
+    'eq_iron_cap',
+    'eq_leather_hood',
+    'eq_flower_crown',
+    'eq_traveler_cloak',
+    'eq_iron_bracer',
+    'eq_silver_earring',
+    'eq_relic_ember',
+    'eq_relic_frost',
   ],
   item: [
     'it_herb_small',
@@ -465,6 +537,10 @@ export const SHOP_STOCK = Object.freeze({
     'it_revive_leaf',
     'it_panacea',
     'it_fire_bomb',
+    'it_ice_bomb',
+    'it_tonic_power',
+    'it_tonic_guard',
+    'it_return_feather',
   ],
 });
 

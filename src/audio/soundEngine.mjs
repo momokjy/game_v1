@@ -1,4 +1,5 @@
 import { BGM_IDS, SFX_IDS } from '../core/constants.mjs';
+import { AREA_TRACKS } from './areaTracks.mjs';
 
 function midiToFreq(midi) {
   return 440 * Math.pow(2, (midi - 69) / 12);
@@ -246,7 +247,16 @@ const BGM_TRACKS = Object.freeze({
       'k', 'k', 's', null, 'k', null, 'c', null,
     ],
   },
+  ...AREA_TRACKS,
 });
+
+// 같은 32박을 그대로 되풀이하면 금방 물린다. 네 번 도는 동안 편곡을 바꿔 4배 긴 곡처럼 들리게 한다.
+const ARRANGEMENT = Object.freeze([
+  Object.freeze({ lead: 1, harmony: 0, arp: 0, drums: 1 }),
+  Object.freeze({ lead: 1, harmony: 0.55, arp: 0, drums: 1 }),
+  Object.freeze({ lead: 0.5, harmony: 0, arp: 0.8, drums: 0.6 }),
+  Object.freeze({ lead: 1, harmony: 0.5, arp: 0.5, drums: 1 }),
+]);
 
 export class SoundEngine {
   constructor() {
@@ -260,6 +270,9 @@ export class SoundEngine {
     this.volume = 0.45;
     this.currentBgmId = null;
     this.stepIndex = 0;
+    this.loopIndex = 0;
+    this.tempo = 1;
+    this._chord = null;
     this.nextStepTime = 0;
     this._timer = null;
     this._disposed = false;
@@ -288,6 +301,7 @@ export class SoundEngine {
 
         this.bgmGain.connect(this.masterGain);
         this.sfxGain.connect(this.masterGain);
+        this._connectEcho();
         this.masterGain.connect(this.ctx.destination);
 
         // Pre-bake 1s white noise buffer for percussion & elemental SFX
@@ -312,6 +326,26 @@ export class SoundEngine {
       this._startSequencer();
     }
     return true;
+  }
+
+  /** 배경음에 옅은 메아리를 얹어 건조한 칩 음색에 공간감을 준다. 지원하지 않으면 건너뛴다. */
+  _connectEcho() {
+    if (typeof this.ctx?.createDelay !== 'function') return;
+    try {
+      const delay = this.ctx.createDelay(1);
+      const feedback = this.ctx.createGain();
+      const wet = this.ctx.createGain();
+      delay.delayTime.value = 0.27;
+      feedback.gain.value = 0.26;
+      wet.gain.value = 0.22;
+      this.bgmGain.connect(delay);
+      delay.connect(feedback);
+      feedback.connect(delay);
+      delay.connect(wet);
+      wet.connect(this.masterGain);
+    } catch {
+      // 메아리가 없어도 연주는 된다
+    }
   }
 
   isMuted() {
@@ -352,12 +386,20 @@ export class SoundEngine {
     if (this.currentBgmId === bgmId && this._timer) return;
 
     this.currentBgmId = bgmId;
+    this.tempo = 1;
     this.stepIndex = 0;
+    this.loopIndex = 0;
+    this._chord = null;
 
     if (this.ctx) {
       this.nextStepTime = this.ctx.currentTime + 0.04;
       this._startSequencer();
     }
+  }
+
+  /** 보스의 국면이 바뀔 때 같은 곡을 조금씩 몰아친다. */
+  setTempo(mul) {
+    this.tempo = Math.max(0.5, Math.min(1.5, Number(mul) || 1));
   }
 
   setBgm(bgmId) {
@@ -385,24 +427,68 @@ export class SoundEngine {
     const track = BGM_TRACKS[this.currentBgmId];
     if (!track) return;
 
-    const stepSec = 60 / track.bpm / 2;
+    const stepSec = 60 / (track.bpm * this.tempo) / 2;
     const horizon = this.ctx.currentTime + 0.14;
     while (this.nextStepTime < horizon) {
       this._playTrackStep(track, this.stepIndex, this.nextStepTime, stepSec);
       this.nextStepTime += stepSec;
-      this.stepIndex = (this.stepIndex + 1) % 32;
+      this.stepIndex = (this.stepIndex + 1) % track.lead.length;
+      if (this.stepIndex === 0) this.loopIndex = (this.loopIndex + 1) % ARRANGEMENT.length;
     }
   }
 
   _playTrackStep(track, step, t, stepSec) {
+    const arr = ARRANGEMENT[this.loopIndex] || ARRANGEMENT[0];
     const leadNote = track.lead?.[step];
+    if (Array.isArray(track.pad?.[step])) this._chord = track.pad[step];
+
+    if (leadNote && arr.harmony > 0 && this._chord) {
+      // 지금 화음의 구성음 가운데 멜로디 바로 아래 음으로 받쳐 준다
+      let best = null;
+      for (const tone of this._chord) {
+        let m = tone;
+        while (m + 12 <= leadNote - 3) m += 12;
+        if (m <= leadNote - 3 && (best === null || m > best)) best = m;
+      }
+      if (best !== null) {
+        this._tone({
+          freq: midiToFreq(best),
+          type: 'triangle',
+          startTime: t,
+          duration: stepSec * 1.2,
+          gain: 0.075 * arr.harmony,
+          target: this.bgmGain,
+          attack: 0.02,
+          release: 0.1,
+        });
+      }
+    }
+
+    if (arr.arp > 0 && this._chord) {
+      const order = [0, 1, 2, 1];
+      const inBar = step % (track.barLen || 8);
+      const tone = this._chord[order[inBar % 4] % this._chord.length] + 12 + (inBar >= 4 ? 12 : 0);
+      this._tone({
+        freq: midiToFreq(tone),
+        type: 'sine',
+        startTime: t,
+        duration: stepSec * 0.8,
+        gain: 0.055 * arr.arp,
+        target: this.bgmGain,
+        fmRatio: 3,
+        fmDepth: 40,
+        attack: 0.004,
+        release: 0.12,
+      });
+    }
+
     if (leadNote) {
       this._tone({
         freq: midiToFreq(leadNote),
         type: track.leadWave || 'triangle',
         startTime: t,
         duration: stepSec * 1.35,
-        gain: 0.14,
+        gain: 0.14 * arr.lead,
         target: this.bgmGain,
         fmRatio: track.fmRatio || 2,
         fmDepth: track.fmDepth || 70,
@@ -444,7 +530,10 @@ export class SoundEngine {
     }
 
     const drum = track.drums?.[step];
-    if (drum) {
+    const fill = this.loopIndex === ARRANGEMENT.length - 1 && step >= track.lead.length - 4 && !track.calm && track.drums?.some(Boolean);
+    if (fill && !drum) {
+      this._playDrum('s', t);
+    } else if (drum && (arr.drums >= 1 || drum !== 's')) {
       this._playDrum(drum, t);
     }
   }
@@ -678,6 +767,113 @@ export class SoundEngine {
         [523.25, 659.25, 783.99, 1046.5].forEach((f) => {
           this._tone({ freq: f, type: 'sawtooth', startTime: t + 0.2, duration: 0.42, gain: 0.14, fmRatio: 1, fmDepth: 120, target: out });
         });
+        break;
+      case 'ult_charge':
+        // 낮은 울림 위로 세 겹의 소리가 끓어오른다
+        [55, 110.4, 165.8].forEach((f, i) => {
+          this._tone({ freq: f, slideToFreq: f * 4, type: 'sawtooth', startTime: t, duration: 0.6, gain: 0.1 - i * 0.02, fmRatio: 1.5, fmDepth: 60, attack: 0.3, target: out });
+        });
+        this._noise({ startTime: t, duration: 0.6, gain: 0.1, filterType: 'bandpass', filterFreq: 300, slideFilterTo: 5200, target: out });
+        break;
+      case 'ult_focus':
+        // 폭발 직전의 정적: 맑은 한 음과 거꾸로 빨려드는 바람
+        this._tone({ freq: 2093, type: 'sine', startTime: t, duration: 0.5, gain: 0.16, fmRatio: 3.01, fmDepth: 180, release: 0.4, target: out });
+        this._tone({ freq: 3136, type: 'sine', startTime: t + 0.04, duration: 0.42, gain: 0.07, release: 0.36, target: out });
+        this._noise({ startTime: t + 0.1, duration: 0.36, gain: 0.07, filterType: 'highpass', filterFreq: 900, slideFilterTo: 7000, target: out });
+        break;
+      case 'ult_slash':
+        this._noise({ startTime: t, duration: 0.2, gain: 0.42, filterType: 'bandpass', filterFreq: 6200, slideFilterTo: 700, target: out });
+        this._tone({ freq: 1900, slideToFreq: 240, type: 'sawtooth', startTime: t, duration: 0.14, gain: 0.14, fmRatio: 2.3, fmDepth: 500, target: out });
+        this._tone({ freq: 150, slideToFreq: 46, type: 'sine', startTime: t + 0.02, duration: 0.2, gain: 0.34, target: out });
+        break;
+      case 'ult_boom':
+        // 몸으로 느껴지는 저음 + 긴 잔향
+        this._tone({ freq: 120, slideToFreq: 26, type: 'sine', startTime: t, duration: 0.9, gain: 0.6, release: 0.5, target: out });
+        this._tone({ freq: 62, slideToFreq: 30, type: 'triangle', startTime: t, duration: 1.1, gain: 0.34, release: 0.7, target: out });
+        this._noise({ startTime: t, duration: 0.22, gain: 0.55, filterType: 'lowpass', filterFreq: 5200, slideFilterTo: 700, target: out });
+        this._noise({ startTime: t + 0.05, duration: 1.2, gain: 0.3, filterType: 'lowpass', filterFreq: 1500, slideFilterTo: 90, target: out });
+        [392, 523.25, 659.25].forEach((f) => this._tone({ freq: f, type: 'sawtooth', startTime: t + 0.03, duration: 0.7, gain: 0.06, release: 0.6, target: out }));
+        break;
+      case 'ult_choir':
+        [261.63, 329.63, 392, 523.25].forEach((f, i) => {
+          this._tone({ freq: f, type: 'triangle', startTime: t + i * 0.05, duration: 0.85, gain: 0.1, fmRatio: 2, fmDepth: 14, attack: 0.16, release: 0.5, target: out });
+          this._tone({ freq: f * 1.004, type: 'sine', startTime: t + i * 0.05, duration: 0.85, gain: 0.07, attack: 0.16, release: 0.5, target: out });
+        });
+        break;
+      case 'ult_bless':
+        [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => {
+          this._tone({ freq: f, type: 'sine', startTime: t + i * 0.055, duration: 0.8, gain: 0.13, fmRatio: 2, fmDepth: 40, release: 0.6, target: out });
+        });
+        this._tone({ freq: 130.8, type: 'triangle', startTime: t, duration: 1.1, gain: 0.2, attack: 0.05, release: 0.8, target: out });
+        break;
+      case 'ult_arrow':
+        this._tone({ freq: 196, slideToFreq: 92, type: 'triangle', startTime: t, duration: 0.12, gain: 0.26, target: out });
+        this._noise({ startTime: t + 0.02, duration: 0.42, gain: 0.26, filterType: 'bandpass', filterFreq: 900, slideFilterTo: 6800, target: out });
+        break;
+      case 'ult_rain':
+        for (let i = 0; i < 9; i += 1) {
+          this._noise({ startTime: t + i * 0.042, duration: 0.09, gain: 0.17, filterType: 'bandpass', filterFreq: 5200 - (i % 4) * 700, slideFilterTo: 900, target: out });
+          if (i % 2 === 0) this._tone({ freq: 190 - i * 6, slideToFreq: 70, type: 'square', startTime: t + 0.03 + i * 0.042, duration: 0.05, gain: 0.08, target: out });
+        }
+        break;
+      case 'ult_ice':
+        [1568, 2093, 2637, 3136].forEach((f, i) => this._tone({ freq: f, slideToFreq: f * 1.06, type: 'triangle', startTime: t + i * 0.03, duration: 0.34, gain: 0.1, fmRatio: 4.1, fmDepth: 260, release: 0.26, target: out }));
+        this._noise({ startTime: t, duration: 0.3, gain: 0.24, filterType: 'highpass', filterFreq: 3400, slideFilterTo: 8000, target: out });
+        break;
+      case 'ult_thunder':
+        for (let i = 0; i < 3; i += 1) {
+          this._noise({ startTime: t + i * 0.06, duration: 0.1, gain: 0.5, filterType: 'highpass', filterFreq: 2600, slideFilterTo: 700, target: out });
+          this._tone({ freq: 900 - i * 180, slideToFreq: 60, type: 'sawtooth', startTime: t + i * 0.06, duration: 0.12, gain: 0.18, fmRatio: 5.3, fmDepth: 900, target: out });
+        }
+        this._noise({ startTime: t + 0.16, duration: 0.8, gain: 0.32, filterType: 'lowpass', filterFreq: 900, slideFilterTo: 70, target: out });
+        break;
+      case 'ult_meteor':
+        this._tone({ freq: 1500, slideToFreq: 110, type: 'sawtooth', startTime: t, duration: 0.95, gain: 0.12, fmRatio: 0.5, fmDepth: 90, attack: 0.25, target: out });
+        this._noise({ startTime: t, duration: 0.95, gain: 0.2, filterType: 'bandpass', filterFreq: 3800, slideFilterTo: 260, target: out });
+        break;
+      case 'ult_stone':
+        this._tone({ freq: 96, slideToFreq: 32, type: 'sine', startTime: t, duration: 0.42, gain: 0.5, target: out });
+        this._noise({ startTime: t, duration: 0.4, gain: 0.42, filterType: 'lowpass', filterFreq: 1300, slideFilterTo: 120, target: out });
+        [0.05, 0.11, 0.18].forEach((d) => this._noise({ startTime: t + d, duration: 0.07, gain: 0.2, filterType: 'bandpass', filterFreq: 1900, slideFilterTo: 500, target: out }));
+        break;
+      case 'ult_lute':
+        [293.66, 440, 587.33, 698.46, 880, 1174.7].forEach((f, i) => {
+          this._tone({ freq: f, type: 'triangle', startTime: t + i * 0.07, duration: 0.5, gain: 0.17, fmRatio: 1, fmDepth: 130, attack: 0.004, release: 0.4, target: out });
+        });
+        break;
+      case 'ult_shatter':
+        this._noise({ startTime: t, duration: 0.5, gain: 0.46, filterType: 'highpass', filterFreq: 2200, slideFilterTo: 5200, target: out });
+        for (let i = 0; i < 8; i += 1) {
+          const f = 1300 + ((i * 677) % 2400);
+          this._tone({ freq: f, slideToFreq: f * 0.7, type: 'square', startTime: t + i * 0.035, duration: 0.14, gain: 0.07, fmRatio: 2.7, fmDepth: 400, target: out });
+        }
+        this._tone({ freq: 110, slideToFreq: 28, type: 'sine', startTime: t, duration: 0.6, gain: 0.5, target: out });
+        break;
+      case 'ult_bounce':
+        this._tone({ freq: 150, slideToFreq: 620, type: 'sine', startTime: t, duration: 0.16, gain: 0.34, target: out });
+        this._tone({ freq: 560, slideToFreq: 190, type: 'sine', startTime: t + 0.16, duration: 0.22, gain: 0.28, target: out });
+        this._tone({ freq: 220, slideToFreq: 520, type: 'triangle', startTime: t + 0.4, duration: 0.12, gain: 0.16, target: out });
+        break;
+      case 'break':
+        // 유리가 깨지는 고음 + 낮은 충격
+        this._noise({ startTime: t, duration: 0.26, gain: 0.34, filterType: 'highpass', filterFreq: 2600, slideFilterTo: 900, target: out });
+        [2489, 1865, 1397, 1047].forEach((f, i) => {
+          this._tone({ freq: f, slideToFreq: f * 0.6, type: 'square', startTime: t + i * 0.028, duration: 0.14, gain: 0.11, fmRatio: 2.7, fmDepth: 240, target: out });
+        });
+        this._tone({ freq: 130, slideToFreq: 38, type: 'sine', startTime: t, duration: 0.3, gain: 0.34, target: out });
+        break;
+      case 'guard':
+        this._tone({ freq: 1480, slideToFreq: 1180, type: 'triangle', startTime: t, duration: 0.16, gain: 0.2, fmRatio: 3.4, fmDepth: 320, target: out });
+        this._noise({ startTime: t, duration: 0.05, gain: 0.18, filterType: 'highpass', filterFreq: 3200, target: out });
+        break;
+      case 'charge':
+        // 힘을 모으는 상승음
+        this._tone({ freq: 70, slideToFreq: 260, type: 'sawtooth', startTime: t, duration: 0.7, gain: 0.2, fmRatio: 1.5, fmDepth: 120, attack: 0.2, target: out });
+        this._tone({ freq: 440, slideToFreq: 1320, type: 'sine', startTime: t + 0.15, duration: 0.6, gain: 0.1, attack: 0.25, target: out });
+        break;
+      case 'defeat':
+        this._tone({ freq: 420, slideToFreq: 60, type: 'triangle', startTime: t, duration: 0.32, gain: 0.22, fmRatio: 1.5, fmDepth: 90, target: out });
+        this._noise({ startTime: t + 0.04, duration: 0.26, gain: 0.16, filterType: 'lowpass', filterFreq: 1400, slideFilterTo: 200, target: out });
         break;
       default:
         break;
