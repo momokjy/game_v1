@@ -105,6 +105,40 @@ test('v9 review: the first ambush hands Kaien one ultimate and explains it until
   assert.equal(startBattle('grp_road_slimes').engine.coach, null);
 });
 
+test('v9 review: Raven fights in the first ambush, joins for good only after the win, and a retry keeps him', () => {
+  installMockSurfaces();
+  try {
+    const app = new GameApp(createMockCanvas(DISPLAY_WIDTH, DISPLAY_HEIGHT), { seed: 11 });
+    app.startNewGame({ skipIntro: true });
+    app.startBattle('grp_road_ambush');
+    const state = app.gameState;
+    const raven = () => app.battleEngine.units.filter((u) => u.sourceId === 'raven');
+    assert.equal(raven().length, 1);
+    assert.equal(raven()[0].hp, raven()[0].maxHp);
+    assert.equal(state.flags.ravenJoined, false);
+
+    app.battleEngine.retryBattle();
+    assert.equal(raven().length, 1);
+    assert.deepEqual(state.party.map((h) => h.id), ['kaien', 'seria', 'raven']);
+
+    app._handleDialogueAction({ type: 'recruit', heroId: 'raven', level: 3 });
+    assert.equal(state.flags.ravenJoined, true);
+    const joined = state.party.filter((h) => h.id === 'raven');
+    assert.equal(joined.length, 1);
+    assert.equal('guest' in joined[0], false);
+    assert.match(app.noticeText, /레이븐/);
+
+    // 다른 싸움에는 손님이 오지 않고, 이미 일행이면 두 번 들어오지 않는다
+    app.startBattle('grp_road_ambush');
+    assert.equal(state.party.length, 3);
+    app.startNewGame({ skipIntro: true });
+    app.startBattle('grp_road_slimes');
+    assert.equal(app.gameState.party.length, 2);
+  } finally {
+    uninstallMockSurfaces();
+  }
+});
+
 test('v9 review: keyboard hints disappear while playing by touch, and come back after', () => {
   installMockSurfaces();
   try {

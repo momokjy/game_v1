@@ -328,19 +328,27 @@ export class GameApp {
 
   /** 동료 합류. 먼저 만났든 늦게 만났든 일행과 어깨를 나란히 한다. */
   _recruit(heroId, { level = 3, matchLevel = false } = {}) {
-    if (!heroId || findHero(this.gameState, heroId)) return;
-    const avg = Math.floor(this.gameState.party.reduce((s, h) => s + h.level, 0) / this.gameState.party.length);
-    const hero = createRecruitHero(heroId, matchLevel ? Math.max(level, avg) : level);
-    // 먼저 푼 퍼즐의 축복은 나중에 합류한 동료에게도 돌아간다
-    ensureBlessings(hero, this.gameState.flags);
-    fillHeroVitals(hero);
-    const active = this.gameState.party.length < 4;
-    joinRoster(this.gameState, hero);
+    if (!heroId) return;
+    let hero = findHero(this.gameState, heroId);
+    if (hero && !hero.guest) return;
+    if (hero) delete hero.guest; // 먼저 어깨를 나란히 한 손님이 정식으로 합류한다
+    else hero = this._addHero(heroId, { level, matchLevel });
+    const active = this.gameState.party.includes(hero);
     syncCodex(this.gameState);
     if (heroId === 'raven') this.gameState.flags.ravenJoined = true;
     if (heroId === 'aira') this.gameState.flags.airaJoined = true;
     this.soundEngine.playSfx('levelup');
     this.showNotice(active ? `${hero.name}이(가) 파티에 합류했습니다!` : `${hero.name} 합류! 메뉴의 [동료]에서 함께 싸울 사람을 고르세요`, 4.2);
+  }
+
+  _addHero(heroId, { level = 3, matchLevel = false } = {}) {
+    const avg = Math.floor(this.gameState.party.reduce((s, h) => s + h.level, 0) / this.gameState.party.length);
+    const hero = createRecruitHero(heroId, matchLevel ? Math.max(level, avg) : level);
+    // 먼저 푼 퍼즐의 축복은 나중에 합류한 동료에게도 돌아간다
+    ensureBlessings(hero, this.gameState.flags);
+    fillHeroVitals(hero);
+    joinRoster(this.gameState, hero);
+    return hero;
   }
 
   _handleDialogueAction(action) {
@@ -414,6 +422,10 @@ export class GameApp {
       afterEvent: context.afterEvent || null,
     };
     this.gameState.scene = SCENES.BATTLE;
+
+    // 이야기 속에서 함께 싸우는 손님. 지면 저장된 때로 돌아가므로 이겨야만 일행에 남는다
+    const { ally } = getEnemyGroup(groupId) || {};
+    if (ally && !findHero(this.gameState, ally.heroId)) this._addHero(ally.heroId, ally).guest = true;
 
     const particles = this.renderer.getParticleSystem();
     this.battleEngine = new BattleEngine(this.gameState, groupId, {

@@ -467,6 +467,9 @@ export const ENEMY_GROUPS = Object.freeze({
     name: '가도 매복 도적단',
     // 첫 10분 안에 성흔 오의를 한 번 써 보게 한다
     awaken: { heroId: 'kaien', cp: 100, flag: 'stigmaAwakened' },
+    // 아직 일행은 아니지만 이 싸움부터 함께 싸운다. 정식 합류는 이긴 뒤의 대화에서
+    ally: { heroId: 'raven', level: 3 },
+    openingText: '레이븐이 함께 싸운다!',
     bgm: 'battle',
     isBoss: false,
     canFlee: false,
@@ -486,6 +489,7 @@ export const ENEMY_GROUPS = Object.freeze({
       { enemyId: 'bandit_scout', col: 7, row: 1 },
       { enemyId: 'bandit_scout', col: 7, row: 4 },
       { enemyId: 'goblin_raider', col: 8, row: 2 },
+      { enemyId: 'bandit_archer', col: 8, row: 3 },
     ],
   },
 

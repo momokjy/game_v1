@@ -235,7 +235,7 @@ export class BattleEngine {
     } else if (this.mode === 'ambush') {
       this.banner = { text: '기습당했다!', subtext: '적 선제 행동 & 후방 노출', color: '#e74c3c', timer: 1.4 };
     } else {
-      this.banner = { text: this.group.name || '전투 개시!', subtext: '', color: '#f4d03f', timer: 1.1 };
+      this.banner = { text: this.group.name || '전투 개시!', subtext: this.group.openingText || '', color: '#f4d03f', timer: this.group.openingText ? 1.6 : 1.1 };
     }
     this.bossIntro = null;
 
