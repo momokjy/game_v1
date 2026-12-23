@@ -2763,7 +2763,7 @@ const ELM_ROOMS = {
   elm_chapel: make('elm_chapel', '엘름하트 성당', 'Elmheart Chapel', 'town', chapel.done(), {
     ...indoor(7, 13), theme: 'interior', portals: out('elmheart_town', 'from_chapel', 7, 13, '밖으로'),
     npcs: [
-      folk('npc_chapel_sister', '수녀 마르타', 'folk_sister', 5, 5, ['촛불은 이름을 잊힌 사람들을 위한 거예요. 이름을 아는 분은 마음속에 켜 두시면 되니까요.', S('마르타 자매님, 다녀올게요. 저녁 기도에는 꼭….', '...'), '저녁 기도는 빠져도 됩니다. 저녁밥은 빠지지 마세요.'], { later: { airaJoined: ['친구가 늘었군요. 초를 하나 더 켜겠습니다. 무사히 돌아오라는 초예요.'] } }),
+      folk('npc_chapel_sister', '수녀 마르타', 'folk_nun', 5, 5, ['촛불은 이름을 잊힌 사람들을 위한 거예요. 이름을 아는 분은 마음속에 켜 두시면 되니까요.', S('마르타 자매님, 다녀올게요. 저녁 기도에는 꼭….', '...'), '저녁 기도는 빠져도 됩니다. 저녁밥은 빠지지 마세요.'], { later: { airaJoined: ['친구가 늘었군요. 초를 하나 더 켜겠습니다. 무사히 돌아오라는 초예요.'] } }),
       folk('npc_chapel_old', '기도하는 노인', 'folk_grandpa', 9, 9, ['젊을 때 성흔이 나타난 친구가 있었지. 잘 웃는 녀석이었는데, 어느 날 교단이 데려갔어.', '그 친구 이름이… 발렌이었나, 그 딸이었나. 늙으면 이런 게 섞여.'], {}),
       { id: 'statue_chapel', name: '루미나 여신상', spriteId: 'statue_goddess', x: 7, y: 4, dir: 'down', isHealStatue: true, dialogueId: 'dlg_heal_statue' },
     ],
@@ -2785,7 +2785,7 @@ const ELM_ROOMS = {
   }),
   elm_east_house: make('elm_east_house', '마르코의 집', "Marco's House", 'hearth', east.done(), {
     ...indoor(5, 9), portals: out('elmheart_town', 'from_east_house', 5, 9, '밖으로'),
-    npcs: [folk('npc_marco_mother', '마르코의 어머니', 'folk_granny', 7, 5, ['그 애는 성문 앞에 서 있는 게 일인 줄 알아. 성문이 걸어서 도망갈 것도 아닌데.', '한 번쯤은 문 바깥을 지키러 가도 되지 않겠니. 네가 데려가 주렴.'], { later: { marcoJoined: ['밥은 잘 먹니? 창은 잘 닦니? …대답은 안 해도 된다. 얼굴 보니 알겠다.'] } })],
+    npcs: [folk('npc_marco_mother', '마르코의 어머니', 'folk_mother', 7, 5, ['그 애는 성문 앞에 서 있는 게 일인 줄 알아. 성문이 걸어서 도망갈 것도 아닌데.', '한 번쯤은 문 바깥을 지키러 가도 되지 않겠니. 네가 데려가 주렴.'], { later: { marcoJoined: ['밥은 잘 먹니? 창은 잘 닦니? …대답은 안 해도 된다. 얼굴 보니 알겠다.'] } })],
     nodes: [search('sr_east_crate', 9, 5, '연장 상자', { item: 'mat_iron_ore', qty: 2 }), search('sr_east_shelf', 8, 2, '책장', { text: '『성문 근무 요령 1~14권』. 마지막 권만 새것처럼 깨끗하다.' })],
   }),
   elm_lina: make('elm_lina', '리나의 집', "Lina's House", 'hearth', lina.done(), {
@@ -2805,7 +2805,7 @@ const ELM_ROOMS = {
   }),
   elm_study: make('elm_study', '떠돌이 학자의 서재', 'Scholar\'s Study', 'hearth', study.done(), {
     ...indoor(6, 9), portals: out('elmheart_town', 'from_study', 6, 9, '밖으로'),
-    npcs: [folk('npc_study_scholar', '학자 이졸데', 'folk_scholar', 6, 5, ['몬스터 도감을 채우고 있죠? 이름만 적지 말고 마지막에 무엇을 떨어뜨렸는지도 봐 두세요.', '같은 세트 장비를 두 개, 세 개 모으면 숨은 힘이 깨어납니다. 강적마다 품고 있는 세트가 달라요.', '늑대 우두머리는 호수 서쪽, 골렘은 폐광 바닥, 왕은 유적 아래. …제가 싸운다는 건 아니고요.'], {})],
+    npcs: [folk('npc_study_scholar', '학자 이졸데', 'folk_scholar_lady', 6, 5, ['몬스터 도감을 채우고 있죠? 이름만 적지 말고 마지막에 무엇을 떨어뜨렸는지도 봐 두세요.', '같은 세트 장비를 두 개, 세 개 모으면 숨은 힘이 깨어납니다. 강적마다 품고 있는 세트가 달라요.', '늑대 우두머리는 호수 서쪽, 골렘은 폐광 바닥, 왕은 유적 아래. …제가 싸운다는 건 아니고요.'], {})],
     nodes: [
       search('sr_study_1', 1, 2, '낡은 책', { text: '『협공의 기하학』 — "적을 가운데 두고 마주 서라. 우정은 직선 위에서 가장 세다."' }),
       search('sr_study_2', 5, 2, '두꺼운 책', { text: '『속성론』 — "얼음은 물 위에서, 번개도 물 위에서. 불은 풀숲에서 조심하라."' }),
@@ -2868,7 +2868,7 @@ const LIBERNE = make('liberne_harbor', '항구 마을 리베른', 'Liberne Harbo
     folk('npc_lib_worker', '하역 인부', 'folk_dockhand', 16, 23, ['밤마다 창고에서 물건이 사라져. 그런데 이상하지. 약이랑 담요만 없어진다니까.', '창고 문은 열려 있어. 우리가 안 잠가. …애들이 추울까 봐.'], { later: { garretJoined: ['외눈이 떠났다고? …섭섭하네. 창고가 너무 조용해.'] } }),
     folk('npc_lib_thief', '외눈의 사내', 'bandit_scout', 20, 14, null, { portrait: 'bandit_scout', eventId: 'garret_meet', hideFlag: 'garretMet' }),
     folk('npc_lib_old', '그물 깁는 노인', 'folk_grandpa', 12, 24, ['바다는 다 기억해. 왕이 죽던 겨울에는 이 앞바다까지 얼었다고 내 할아버지의 할아버지가 그랬지.', '얼음 왕의 무덤은 유적 아래야. 불을 들고 가게.'], {}),
-    folk('npc_lib_guard', '항만 경비 베르타', 'folk_guard_red', 26, 3, ['리베른에 어서 와. 배는 당분간 못 떠. 바다 건너에서도 붉은 하늘이 보인다나.', '북쪽이 은월 호수, 그 너머가 엘름하트야.'], { later: { valenDefeated: ['하늘이 맑아졌으니 곧 배가 뜰 거야. 바다 건너가 궁금하지 않아?'] } }),
+    folk('npc_lib_guard', '항만 경비 베르타', 'folk_guard_lady', 26, 3, ['리베른에 어서 와. 배는 당분간 못 떠. 바다 건너에서도 붉은 하늘이 보인다나.', '북쪽이 은월 호수, 그 너머가 엘름하트야.'], { later: { valenDefeated: ['하늘이 맑아졌으니 곧 배가 뜰 거야. 바다 건너가 궁금하지 않아?'] } }),
     folk('npc_lib_lovers', '떠나려는 청년', 'folk_traveler', 23, 34, ['이 부두 끝에 서면 결심이 설 줄 알았는데, 바람만 세네요.', K('어디로 가려고?'), '바다 건너로요. …내일요. 어제도 내일이라고 했지만.'], { later: { valenDefeated: ['내일 첫 배로 떠납니다. 이번엔 진짜예요. 짐도 쌌어요.'] } }),
     { id: 'statue_liberne', name: '물길의 여신상', spriteId: 'statue_goddess', x: 23, y: 18, dir: 'down', isHealStatue: true, dialogueId: 'dlg_heal_statue' },
   ],
@@ -2914,7 +2914,7 @@ const LIB_ROOMS = {
   }),
   lib_home: make('lib_home', '어부의 집', "Fisher's House", 'hearth', libHome.done(), {
     ...indoor(5, 8), portals: out('liberne_harbor', 'from_home', 5, 8, '밖으로'),
-    npcs: [folk('npc_lib_wife', '기다리는 아내', 'folk_sister', 6, 6, ['그이는 호수로 낚시를 갔어요. 사흘이면 온댔는데 나흘째네요.', '호수 서쪽에서 붉은 털 늑대를 봤다는 말도 있고….'], { later: { alphaDefeated: ['그이가 돌아왔어요! 나무 위에서 사흘을 버텼다네요. 고맙습니다, 정말로.'] } })],
+    npcs: [folk('npc_lib_wife', '기다리는 아내', 'folk_wife', 6, 6, ['그이는 호수로 낚시를 갔어요. 사흘이면 온댔는데 나흘째네요.', '호수 서쪽에서 붉은 털 늑대를 봤다는 말도 있고….'], { later: { alphaDefeated: ['그이가 돌아왔어요! 나무 위에서 사흘을 버텼다네요. 고맙습니다, 정말로.'] } })],
     nodes: [search('sr_home_pots', 8, 6, '젓갈 단지', { item: 'it_herb_high' }), search('sr_home_shelf', 7, 2, '찬장', { gold: 55 })],
   }),
 };
@@ -8188,6 +8188,7 @@ __exports.drawPixelGrid = drawPixelGrid;
  * hue    채도가 있는 부분의 색상을 이 각도로 바꾼다        shift  색상을 이만큼 돌린다
  * sat    채도 배율    light  밝기 배율    tint/amount  섞을 색과 정도    scale  크기 배율
  * detail 다시 칠한 뒤 덧그리는 무늬    keepSkin  살갗과 나무·가죽 색은 그대로 둔다(주민의 옷만 바꿀 때)
+ * robe   머리 아래의 크림색·흰 천을 이 색으로 물들인다(흰 옷은 색상을 돌려도 그대로라서)
  */
 const { createSurface } = __require('src/gfx/surface.mjs');
 
@@ -8207,7 +8208,7 @@ const SPRITE_VARIANTS = Object.freeze({
   crystal_shard: { base: 'abyssal_crystal', hue: 188, sat: 0.9, light: 1.16, scale: 0.78 },
   mimic: { base: 'chest_closed', detail: 'mimic', scale: 1.5 },
   // 숲과 늪
-  bandit_archer: { base: 'bandit_scout', shift: 95, sat: 0.8 },
+  bandit_archer: { base: 'bandit_scout', shift: 95, sat: 0.8, keepSkin: true },
   treant_bog: { base: 'treant_wild', shift: 70, sat: 0.7, light: 0.78 },
   cursed_sapling: { base: 'treant_wild', shift: 200, sat: 1.15, light: 1.18, scale: 0.74 },
   swamp_hag: { base: 'cult_mage', hue: 128, sat: 0.75, light: 0.9 },
@@ -8224,20 +8225,28 @@ const SPRITE_VARIANTS = Object.freeze({
   folk_baker: { base: 'npc_merchant', shift: 215, sat: 0.9, light: 1.06, keepSkin: true },
   folk_innkeeper: { base: 'npc_merchant', shift: 150, sat: 0.85, keepSkin: true },
   folk_lupo: { base: 'npc_merchant', shift: 95, sat: 1.1, light: 0.82, keepSkin: true },
+  // 사제·장로 원화는 남자라서, 젊은 여성 주민은 마리나 원화에 옷만 바꿔 입힌다
+  folk_wife: { base: 'npc_merchant', hue: 352, sat: 1.3, light: 1.02, keepSkin: true },
+  folk_mother: { base: 'npc_merchant', hue: 24, sat: 1.2, light: 1.0, keepSkin: true },
+  folk_nun: { base: 'npc_merchant', hue: 230, sat: 0.3, light: 0.6, keepSkin: true },
+  folk_scholar_lady: { base: 'npc_merchant', hue: 220, sat: 0.8, light: 0.72, keepSkin: true },
   folk_girl_green: { base: 'npc_girl', shift: 130, sat: 0.9, keepSkin: true },
   folk_girl_red: { base: 'npc_girl', shift: 250, sat: 1.05, keepSkin: true },
   folk_granny: { base: 'npc_elder', shift: 190, sat: 0.7, light: 1.05, keepSkin: true, scale: 0.94 },
   folk_grandpa: { base: 'npc_elder', shift: 300, sat: 0.75, keepSkin: true },
   folk_keeper: { base: 'npc_elder', shift: 120, sat: 1.1, light: 0.9, keepSkin: true },
-  folk_sister: { base: 'npc_priest', shift: 170, sat: 0.6, light: 0.94, keepSkin: true },
-  folk_scholar: { base: 'npc_priest', shift: 90, sat: 0.8, light: 0.86, keepSkin: true },
-  folk_pilgrim: { base: 'npc_priest', shift: 40, sat: 0.55, light: 0.78, keepSkin: true },
+  // 사제 옷은 크림색이라 살갗처럼 남는다. robe로 머리 아래의 연한 천만 물들인다
+  folk_sister: { base: 'npc_priest', robe: [128, 92, 136], shift: 170, sat: 0.6, light: 0.94, keepSkin: true },
+  folk_scholar: { base: 'npc_priest', robe: [96, 116, 178], shift: 90, sat: 0.8, light: 0.86, keepSkin: true },
+  folk_pilgrim: { base: 'npc_priest', robe: [168, 136, 96], shift: 40, sat: 0.55, light: 0.78, keepSkin: true },
   folk_captain: { base: 'npc_guild', shift: 200, sat: 0.85, light: 0.96, keepSkin: true },
   folk_barkeep: { base: 'npc_guild', shift: 110, sat: 0.75, keepSkin: true },
   folk_sailor: { base: 'npc_smith', shift: 200, sat: 0.95, keepSkin: true },
   folk_dockhand: { base: 'npc_smith', shift: 120, sat: 0.7, light: 0.95, keepSkin: true },
   folk_apprentice: { base: 'npc_smith', shift: 40, sat: 1.05, light: 1.1, keepSkin: true, scale: 0.86 },
   folk_guard_red: { base: 'npc_guard', shift: 150, sat: 0.95, keepSkin: true },
+  // 베르타 몫. 얼굴은 art_extra/portraits/folk_guard_lady.png가 생기면 그것으로 바뀐다
+  folk_guard_lady: { base: 'npc_guard', shift: -75, sat: 0.9, keepSkin: true },
   folk_minstrel: { base: 'npc_bard', shift: 160, sat: 0.85, keepSkin: true },
   folk_swordsman: { base: 'kaien', shift: 205, sat: 0.6, light: 0.92, keepSkin: true },
   folk_ranger: { base: 'aira', shift: 190, sat: 0.7, light: 0.95, keepSkin: true },
@@ -8269,12 +8278,35 @@ function hslToRgb(h, s, l) {
   return [r + m, g + m, b + m];
 }
 
-/** RGBA 배열을 제자리에서 다시 칠한다. 화면 없이도 시험할 수 있도록 따로 둔다. */
-function recolorPixels(data, v) {
+// robe가 물들이기 시작하는 높이(그림 높이에 대한 비율). 그 위는 머리라서 머리칼과 눈흰자를 건드리지 않는다
+const ROBE_FROM = { portrait: 0.6, sprite: 0.37 };
+
+/**
+ * 크림색이나 흰 천. 살갗(색상 30도 아래, 색 차이가 큼)과 가른다.
+ * 아주 밝은 픽셀은 HSL 채도가 부풀려지므로 채도 대신 가장 밝은 채널과 어두운 채널의 차이로 본다.
+ */
+function isPaleCloth(h, s, l) {
+  const chroma = s * (1 - Math.abs(2 * l - 1));
+  return l > 0.35 && (chroma < 0.16 || (h >= 28 && h <= 62 && chroma < 0.3));
+}
+
+/**
+ * RGBA 배열을 제자리에서 다시 칠한다. 화면 없이도 시험할 수 있도록 따로 둔다.
+ * robe를 쓰려면 그림 너비와 초상(portrait)인지 서 있는 그림(sprite)인지를 함께 넘긴다.
+ */
+function recolorPixels(data, v, width = 0, part = 'sprite') {
   const tint = v.tint ? v.tint.map((c) => c / 255) : null;
+  const robe = v.robe && width > 0 ? v.robe.map((c) => c / 255) : null;
+  const robeStart = robe ? Math.floor((data.length / 4 / width) * (ROBE_FROM[part] ?? ROBE_FROM.sprite)) * width * 4 : Infinity;
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] === 0) continue;
     let [h, s, l] = rgbToHsl(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255);
+    if (i >= robeStart && isPaleCloth(h, s, l)) {
+      // 밝기에 비례해 물들여 주름과 테두리의 명암을 남긴다
+      const k = 0.18 + l * 0.95;
+      for (let n = 0; n < 3; n += 1) data[i + n] = Math.max(0, Math.min(255, Math.round(robe[n] * k * 255)));
+      continue;
+    }
     if (v.keepSkin && h >= 8 && h <= 48 && l > 0.2) continue;
     if (s > 0.1) {
       if (v.hue !== undefined) h = v.hue;
@@ -8351,8 +8383,8 @@ const DETAILS = {
   },
 };
 
-/** 원본 그림을 다시 칠한 판. 아직 그릴 수 없으면 원본을 돌려준다. */
-function getVariantImage(src, variantId) {
+/** 원본 그림을 다시 칠한 판. 아직 그릴 수 없으면 원본을 돌려준다. part는 'portrait' 또는 'sprite'. */
+function getVariantImage(src, variantId, part = 'sprite') {
   const spec = SPRITE_VARIANTS[variantId];
   if (!spec || !src || typeof src !== 'object') return src;
   let byId = cache.get(src);
@@ -8360,7 +8392,8 @@ function getVariantImage(src, variantId) {
     byId = new Map();
     cache.set(src, byId);
   }
-  if (byId.has(variantId)) return byId.get(variantId);
+  const key = `${variantId}:${part}`;
+  if (byId.has(key)) return byId.get(key);
   const w = Math.max(1, Math.round(src.naturalWidth || src.width || 0));
   const h = Math.max(1, Math.round(src.naturalHeight || src.height || 0));
   const surface = createSurface(w, h);
@@ -8370,7 +8403,7 @@ function getVariantImage(src, variantId) {
     try {
       ctx.drawImage(src, 0, 0, w, h);
       const img = ctx.getImageData(0, 0, w, h);
-      recolorPixels(img.data, spec);
+      recolorPixels(img.data, spec, w, part);
       ctx.putImageData(img, 0, 0);
       DETAILS[spec.detail]?.(ctx, w, h, img.data);
       result = surface;
@@ -8378,7 +8411,7 @@ function getVariantImage(src, variantId) {
       result = src;
     }
   }
-  byId.set(variantId, result);
+  byId.set(key, result);
   return result;
 }
 
@@ -17751,7 +17784,7 @@ class Renderer {
       const base = this.getPortraitImage(getVariantBase(portraitId));
       // 초상이 없는 물건(미믹의 상자)은 서 있는 그림을 얼굴로 쓴다
       if (!base) return this._resolveSpriteBattleDrawable(portraitId, 'idle').drawSrc;
-      return base?.complete && base.naturalWidth > 0 ? getVariantImage(base, portraitId) : base;
+      return base?.complete && base.naturalWidth > 0 ? getVariantImage(base, portraitId, 'portrait') : base;
     }
     const normalizedId = PORTRAIT_ALIASES[portraitId] || portraitId;
     const store = this._getAssetStore();
@@ -19841,7 +19874,32 @@ class Renderer {
 
   // ---------- 2x Nearest-Neighbor Display Blit ----------
 
-  drawWidescreenBackdrop(bgDrawable = null) {
+  /**
+   * 그림을 아주 작게 줄였다가 한 번 키워 둔다. 화면 크기로 늘려 그리면
+   * 인물이 겹쳐 보이지 않는 흐린 색 배경이 된다. 한 번에 크게 키우면 네모 무늬가 남아 두 번에 나눈다.
+   */
+  _getSoftBackdrop(src) {
+    if (this._softBackdrop?.src === src) return this._softBackdrop.surface;
+    const mid = createSurface(192, 108);
+    const small = createSurface(48, 27);
+    const out = createSurface(192, 108);
+    const mctx = mid?.getContext?.('2d');
+    const sctx = small?.getContext?.('2d');
+    const octx = out?.getContext?.('2d');
+    if (!mctx || !sctx || !octx) return null;
+    try {
+      for (const c of [mctx, sctx, octx]) c.imageSmoothingEnabled = true;
+      mctx.drawImage(src, 0, 0, 192, 108);
+      sctx.drawImage(mid, 0, 0, 48, 27);
+      octx.drawImage(small, 0, 0, 192, 108);
+    } catch {
+      return null;
+    }
+    this._softBackdrop = { src, surface: out };
+    return out;
+  }
+
+  drawWidescreenBackdrop(bgDrawable = null, { soft = false } = {}) {
     if (!this.displayCtx || this.uiOffsetX <= 0) return;
     const ctx = this.displayCtx;
     const dw = this.displayWidth;
@@ -19853,7 +19911,17 @@ class Renderer {
 
     if (bgDrawable && typeof ctx.drawImage === 'function') {
       try {
-        ctx.drawImage(bgDrawable, 0, 0, dw, dh);
+        const blurred = soft ? this._getSoftBackdrop(bgDrawable) : null;
+        if (blurred) {
+          // 비율을 지킨 채 화면 너비에 맞추고 위아래를 잘라 낸다
+          const h = (dw * 108) / 192;
+          const smoothing = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(blurred, 0, (dh - h) / 2, dw, h);
+          ctx.imageSmoothingEnabled = smoothing;
+        } else {
+          ctx.drawImage(bgDrawable, 0, 0, dw, dh);
+        }
       } catch {
         // Ignore incomplete drawable
       }
@@ -37438,13 +37506,13 @@ class MenuUI {
     ctx.fillStyle = 'rgba(10, 4, 3, 0.80)';
     ctx.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
     drawWindow(ctx, 18, 18, 1244, 72, { alpha: 0.96, cornerOrnaments: false });
-    drawPortraitBox(ctx, resolvePortrait(renderer, 'npc_guild'), 34, 26, 56, '그렉', THEME_COLORS.goldBright);
+    drawPortraitBox(ctx, resolvePortrait(renderer, 'npc_guild'), 34, 26, 56, '그레그', THEME_COLORS.goldBright);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.font = `bold 20px ${FONT_FAMILY}`;
     drawTextShadow(ctx, '모험가 길드 의뢰 게시판', 106, 44, THEME_COLORS.textGold);
     ctx.font = `14px ${FONT_FAMILY}`;
-    drawTextShadow(ctx, '길드장 그렉: "맡을 일이 있으면 골라 보게. 끝냈으면 보상을 받아 가고."', 106, 70, THEME_COLORS.textMuted);
+    drawTextShadow(ctx, '길드장 그레그: "맡을 일이 있으면 골라 보게. 끝냈으면 보상을 받아 가고."', 106, 70, THEME_COLORS.textMuted);
     ctx.textAlign = 'right';
     ctx.font = `bold 17px ${FONT_FAMILY}`;
     drawTextShadow(ctx, `보유 골드 ${gameState.gold ?? 0} G`, 1072, 54, THEME_COLORS.goldHighlight);
@@ -39113,9 +39181,8 @@ class GameApp {
 
     if (scene === SCENES.TITLE) {
       if (uiOffsetX > 0) {
-        const titleUri = this.renderer._getAssetStore()?.portraits?.title_bg;
-        const titleImg = titleUri ? this.renderer._loadCachedImage('portrait:title_bg', titleUri) : null;
-        this.renderer.drawWidescreenBackdrop(titleImg && titleImg.complete ? titleImg : null);
+        const titleImg = this.renderer.getTitleBgImage();
+        this.renderer.drawWidescreenBackdrop(titleImg?.complete && titleImg.naturalWidth > 0 ? titleImg : null, { soft: true });
       }
       withUiOffset(() => {
         this.menuUI.renderTitle(displayCtx, this.gameState, this.renderer, this.saveManager, this.elapsedTime);

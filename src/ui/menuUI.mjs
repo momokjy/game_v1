@@ -2254,13 +2254,13 @@ export class MenuUI {
     ctx.fillStyle = 'rgba(10, 4, 3, 0.80)';
     ctx.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
     drawWindow(ctx, 18, 18, 1244, 72, { alpha: 0.96, cornerOrnaments: false });
-    drawPortraitBox(ctx, resolvePortrait(renderer, 'npc_guild'), 34, 26, 56, '그렉', THEME_COLORS.goldBright);
+    drawPortraitBox(ctx, resolvePortrait(renderer, 'npc_guild'), 34, 26, 56, '그레그', THEME_COLORS.goldBright);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.font = `bold 20px ${FONT_FAMILY}`;
     drawTextShadow(ctx, '모험가 길드 의뢰 게시판', 106, 44, THEME_COLORS.textGold);
     ctx.font = `14px ${FONT_FAMILY}`;
-    drawTextShadow(ctx, '길드장 그렉: "맡을 일이 있으면 골라 보게. 끝냈으면 보상을 받아 가고."', 106, 70, THEME_COLORS.textMuted);
+    drawTextShadow(ctx, '길드장 그레그: "맡을 일이 있으면 골라 보게. 끝냈으면 보상을 받아 가고."', 106, 70, THEME_COLORS.textMuted);
     ctx.textAlign = 'right';
     ctx.font = `bold 17px ${FONT_FAMILY}`;
     drawTextShadow(ctx, `보유 골드 ${gameState.gold ?? 0} G`, 1072, 54, THEME_COLORS.goldHighlight);

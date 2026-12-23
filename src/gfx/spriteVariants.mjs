@@ -5,6 +5,7 @@
  * hue    채도가 있는 부분의 색상을 이 각도로 바꾼다        shift  색상을 이만큼 돌린다
  * sat    채도 배율    light  밝기 배율    tint/amount  섞을 색과 정도    scale  크기 배율
  * detail 다시 칠한 뒤 덧그리는 무늬    keepSkin  살갗과 나무·가죽 색은 그대로 둔다(주민의 옷만 바꿀 때)
+ * robe   머리 아래의 크림색·흰 천을 이 색으로 물들인다(흰 옷은 색상을 돌려도 그대로라서)
  */
 import { createSurface } from './surface.mjs';
 
@@ -24,7 +25,7 @@ export const SPRITE_VARIANTS = Object.freeze({
   crystal_shard: { base: 'abyssal_crystal', hue: 188, sat: 0.9, light: 1.16, scale: 0.78 },
   mimic: { base: 'chest_closed', detail: 'mimic', scale: 1.5 },
   // 숲과 늪
-  bandit_archer: { base: 'bandit_scout', shift: 95, sat: 0.8 },
+  bandit_archer: { base: 'bandit_scout', shift: 95, sat: 0.8, keepSkin: true },
   treant_bog: { base: 'treant_wild', shift: 70, sat: 0.7, light: 0.78 },
   cursed_sapling: { base: 'treant_wild', shift: 200, sat: 1.15, light: 1.18, scale: 0.74 },
   swamp_hag: { base: 'cult_mage', hue: 128, sat: 0.75, light: 0.9 },
@@ -41,20 +42,28 @@ export const SPRITE_VARIANTS = Object.freeze({
   folk_baker: { base: 'npc_merchant', shift: 215, sat: 0.9, light: 1.06, keepSkin: true },
   folk_innkeeper: { base: 'npc_merchant', shift: 150, sat: 0.85, keepSkin: true },
   folk_lupo: { base: 'npc_merchant', shift: 95, sat: 1.1, light: 0.82, keepSkin: true },
+  // 사제·장로 원화는 남자라서, 젊은 여성 주민은 마리나 원화에 옷만 바꿔 입힌다
+  folk_wife: { base: 'npc_merchant', hue: 352, sat: 1.3, light: 1.02, keepSkin: true },
+  folk_mother: { base: 'npc_merchant', hue: 24, sat: 1.2, light: 1.0, keepSkin: true },
+  folk_nun: { base: 'npc_merchant', hue: 230, sat: 0.3, light: 0.6, keepSkin: true },
+  folk_scholar_lady: { base: 'npc_merchant', hue: 220, sat: 0.8, light: 0.72, keepSkin: true },
   folk_girl_green: { base: 'npc_girl', shift: 130, sat: 0.9, keepSkin: true },
   folk_girl_red: { base: 'npc_girl', shift: 250, sat: 1.05, keepSkin: true },
   folk_granny: { base: 'npc_elder', shift: 190, sat: 0.7, light: 1.05, keepSkin: true, scale: 0.94 },
   folk_grandpa: { base: 'npc_elder', shift: 300, sat: 0.75, keepSkin: true },
   folk_keeper: { base: 'npc_elder', shift: 120, sat: 1.1, light: 0.9, keepSkin: true },
-  folk_sister: { base: 'npc_priest', shift: 170, sat: 0.6, light: 0.94, keepSkin: true },
-  folk_scholar: { base: 'npc_priest', shift: 90, sat: 0.8, light: 0.86, keepSkin: true },
-  folk_pilgrim: { base: 'npc_priest', shift: 40, sat: 0.55, light: 0.78, keepSkin: true },
+  // 사제 옷은 크림색이라 살갗처럼 남는다. robe로 머리 아래의 연한 천만 물들인다
+  folk_sister: { base: 'npc_priest', robe: [128, 92, 136], shift: 170, sat: 0.6, light: 0.94, keepSkin: true },
+  folk_scholar: { base: 'npc_priest', robe: [96, 116, 178], shift: 90, sat: 0.8, light: 0.86, keepSkin: true },
+  folk_pilgrim: { base: 'npc_priest', robe: [168, 136, 96], shift: 40, sat: 0.55, light: 0.78, keepSkin: true },
   folk_captain: { base: 'npc_guild', shift: 200, sat: 0.85, light: 0.96, keepSkin: true },
   folk_barkeep: { base: 'npc_guild', shift: 110, sat: 0.75, keepSkin: true },
   folk_sailor: { base: 'npc_smith', shift: 200, sat: 0.95, keepSkin: true },
   folk_dockhand: { base: 'npc_smith', shift: 120, sat: 0.7, light: 0.95, keepSkin: true },
   folk_apprentice: { base: 'npc_smith', shift: 40, sat: 1.05, light: 1.1, keepSkin: true, scale: 0.86 },
   folk_guard_red: { base: 'npc_guard', shift: 150, sat: 0.95, keepSkin: true },
+  // 베르타 몫. 얼굴은 art_extra/portraits/folk_guard_lady.png가 생기면 그것으로 바뀐다
+  folk_guard_lady: { base: 'npc_guard', shift: -75, sat: 0.9, keepSkin: true },
   folk_minstrel: { base: 'npc_bard', shift: 160, sat: 0.85, keepSkin: true },
   folk_swordsman: { base: 'kaien', shift: 205, sat: 0.6, light: 0.92, keepSkin: true },
   folk_ranger: { base: 'aira', shift: 190, sat: 0.7, light: 0.95, keepSkin: true },
@@ -86,12 +95,35 @@ function hslToRgb(h, s, l) {
   return [r + m, g + m, b + m];
 }
 
-/** RGBA 배열을 제자리에서 다시 칠한다. 화면 없이도 시험할 수 있도록 따로 둔다. */
-export function recolorPixels(data, v) {
+// robe가 물들이기 시작하는 높이(그림 높이에 대한 비율). 그 위는 머리라서 머리칼과 눈흰자를 건드리지 않는다
+const ROBE_FROM = { portrait: 0.6, sprite: 0.37 };
+
+/**
+ * 크림색이나 흰 천. 살갗(색상 30도 아래, 색 차이가 큼)과 가른다.
+ * 아주 밝은 픽셀은 HSL 채도가 부풀려지므로 채도 대신 가장 밝은 채널과 어두운 채널의 차이로 본다.
+ */
+function isPaleCloth(h, s, l) {
+  const chroma = s * (1 - Math.abs(2 * l - 1));
+  return l > 0.35 && (chroma < 0.16 || (h >= 28 && h <= 62 && chroma < 0.3));
+}
+
+/**
+ * RGBA 배열을 제자리에서 다시 칠한다. 화면 없이도 시험할 수 있도록 따로 둔다.
+ * robe를 쓰려면 그림 너비와 초상(portrait)인지 서 있는 그림(sprite)인지를 함께 넘긴다.
+ */
+export function recolorPixels(data, v, width = 0, part = 'sprite') {
   const tint = v.tint ? v.tint.map((c) => c / 255) : null;
+  const robe = v.robe && width > 0 ? v.robe.map((c) => c / 255) : null;
+  const robeStart = robe ? Math.floor((data.length / 4 / width) * (ROBE_FROM[part] ?? ROBE_FROM.sprite)) * width * 4 : Infinity;
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] === 0) continue;
     let [h, s, l] = rgbToHsl(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255);
+    if (i >= robeStart && isPaleCloth(h, s, l)) {
+      // 밝기에 비례해 물들여 주름과 테두리의 명암을 남긴다
+      const k = 0.18 + l * 0.95;
+      for (let n = 0; n < 3; n += 1) data[i + n] = Math.max(0, Math.min(255, Math.round(robe[n] * k * 255)));
+      continue;
+    }
     if (v.keepSkin && h >= 8 && h <= 48 && l > 0.2) continue;
     if (s > 0.1) {
       if (v.hue !== undefined) h = v.hue;
@@ -168,8 +200,8 @@ const DETAILS = {
   },
 };
 
-/** 원본 그림을 다시 칠한 판. 아직 그릴 수 없으면 원본을 돌려준다. */
-export function getVariantImage(src, variantId) {
+/** 원본 그림을 다시 칠한 판. 아직 그릴 수 없으면 원본을 돌려준다. part는 'portrait' 또는 'sprite'. */
+export function getVariantImage(src, variantId, part = 'sprite') {
   const spec = SPRITE_VARIANTS[variantId];
   if (!spec || !src || typeof src !== 'object') return src;
   let byId = cache.get(src);
@@ -177,7 +209,8 @@ export function getVariantImage(src, variantId) {
     byId = new Map();
     cache.set(src, byId);
   }
-  if (byId.has(variantId)) return byId.get(variantId);
+  const key = `${variantId}:${part}`;
+  if (byId.has(key)) return byId.get(key);
   const w = Math.max(1, Math.round(src.naturalWidth || src.width || 0));
   const h = Math.max(1, Math.round(src.naturalHeight || src.height || 0));
   const surface = createSurface(w, h);
@@ -187,7 +220,7 @@ export function getVariantImage(src, variantId) {
     try {
       ctx.drawImage(src, 0, 0, w, h);
       const img = ctx.getImageData(0, 0, w, h);
-      recolorPixels(img.data, spec);
+      recolorPixels(img.data, spec, w, part);
       ctx.putImageData(img, 0, 0);
       DETAILS[spec.detail]?.(ctx, w, h, img.data);
       result = surface;
@@ -195,7 +228,7 @@ export function getVariantImage(src, variantId) {
       result = src;
     }
   }
-  byId.set(variantId, result);
+  byId.set(key, result);
   return result;
 }
 

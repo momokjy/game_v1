@@ -164,7 +164,7 @@ const ELM_ROOMS = {
   elm_chapel: make('elm_chapel', '엘름하트 성당', 'Elmheart Chapel', 'town', chapel.done(), {
     ...indoor(7, 13), theme: 'interior', portals: out('elmheart_town', 'from_chapel', 7, 13, '밖으로'),
     npcs: [
-      folk('npc_chapel_sister', '수녀 마르타', 'folk_sister', 5, 5, ['촛불은 이름을 잊힌 사람들을 위한 거예요. 이름을 아는 분은 마음속에 켜 두시면 되니까요.', S('마르타 자매님, 다녀올게요. 저녁 기도에는 꼭….', '...'), '저녁 기도는 빠져도 됩니다. 저녁밥은 빠지지 마세요.'], { later: { airaJoined: ['친구가 늘었군요. 초를 하나 더 켜겠습니다. 무사히 돌아오라는 초예요.'] } }),
+      folk('npc_chapel_sister', '수녀 마르타', 'folk_nun', 5, 5, ['촛불은 이름을 잊힌 사람들을 위한 거예요. 이름을 아는 분은 마음속에 켜 두시면 되니까요.', S('마르타 자매님, 다녀올게요. 저녁 기도에는 꼭….', '...'), '저녁 기도는 빠져도 됩니다. 저녁밥은 빠지지 마세요.'], { later: { airaJoined: ['친구가 늘었군요. 초를 하나 더 켜겠습니다. 무사히 돌아오라는 초예요.'] } }),
       folk('npc_chapel_old', '기도하는 노인', 'folk_grandpa', 9, 9, ['젊을 때 성흔이 나타난 친구가 있었지. 잘 웃는 녀석이었는데, 어느 날 교단이 데려갔어.', '그 친구 이름이… 발렌이었나, 그 딸이었나. 늙으면 이런 게 섞여.'], {}),
       { id: 'statue_chapel', name: '루미나 여신상', spriteId: 'statue_goddess', x: 7, y: 4, dir: 'down', isHealStatue: true, dialogueId: 'dlg_heal_statue' },
     ],
@@ -186,7 +186,7 @@ const ELM_ROOMS = {
   }),
   elm_east_house: make('elm_east_house', '마르코의 집', "Marco's House", 'hearth', east.done(), {
     ...indoor(5, 9), portals: out('elmheart_town', 'from_east_house', 5, 9, '밖으로'),
-    npcs: [folk('npc_marco_mother', '마르코의 어머니', 'folk_granny', 7, 5, ['그 애는 성문 앞에 서 있는 게 일인 줄 알아. 성문이 걸어서 도망갈 것도 아닌데.', '한 번쯤은 문 바깥을 지키러 가도 되지 않겠니. 네가 데려가 주렴.'], { later: { marcoJoined: ['밥은 잘 먹니? 창은 잘 닦니? …대답은 안 해도 된다. 얼굴 보니 알겠다.'] } })],
+    npcs: [folk('npc_marco_mother', '마르코의 어머니', 'folk_mother', 7, 5, ['그 애는 성문 앞에 서 있는 게 일인 줄 알아. 성문이 걸어서 도망갈 것도 아닌데.', '한 번쯤은 문 바깥을 지키러 가도 되지 않겠니. 네가 데려가 주렴.'], { later: { marcoJoined: ['밥은 잘 먹니? 창은 잘 닦니? …대답은 안 해도 된다. 얼굴 보니 알겠다.'] } })],
     nodes: [search('sr_east_crate', 9, 5, '연장 상자', { item: 'mat_iron_ore', qty: 2 }), search('sr_east_shelf', 8, 2, '책장', { text: '『성문 근무 요령 1~14권』. 마지막 권만 새것처럼 깨끗하다.' })],
   }),
   elm_lina: make('elm_lina', '리나의 집', "Lina's House", 'hearth', lina.done(), {
@@ -206,7 +206,7 @@ const ELM_ROOMS = {
   }),
   elm_study: make('elm_study', '떠돌이 학자의 서재', 'Scholar\'s Study', 'hearth', study.done(), {
     ...indoor(6, 9), portals: out('elmheart_town', 'from_study', 6, 9, '밖으로'),
-    npcs: [folk('npc_study_scholar', '학자 이졸데', 'folk_scholar', 6, 5, ['몬스터 도감을 채우고 있죠? 이름만 적지 말고 마지막에 무엇을 떨어뜨렸는지도 봐 두세요.', '같은 세트 장비를 두 개, 세 개 모으면 숨은 힘이 깨어납니다. 강적마다 품고 있는 세트가 달라요.', '늑대 우두머리는 호수 서쪽, 골렘은 폐광 바닥, 왕은 유적 아래. …제가 싸운다는 건 아니고요.'], {})],
+    npcs: [folk('npc_study_scholar', '학자 이졸데', 'folk_scholar_lady', 6, 5, ['몬스터 도감을 채우고 있죠? 이름만 적지 말고 마지막에 무엇을 떨어뜨렸는지도 봐 두세요.', '같은 세트 장비를 두 개, 세 개 모으면 숨은 힘이 깨어납니다. 강적마다 품고 있는 세트가 달라요.', '늑대 우두머리는 호수 서쪽, 골렘은 폐광 바닥, 왕은 유적 아래. …제가 싸운다는 건 아니고요.'], {})],
     nodes: [
       search('sr_study_1', 1, 2, '낡은 책', { text: '『협공의 기하학』 — "적을 가운데 두고 마주 서라. 우정은 직선 위에서 가장 세다."' }),
       search('sr_study_2', 5, 2, '두꺼운 책', { text: '『속성론』 — "얼음은 물 위에서, 번개도 물 위에서. 불은 풀숲에서 조심하라."' }),
@@ -269,7 +269,7 @@ const LIBERNE = make('liberne_harbor', '항구 마을 리베른', 'Liberne Harbo
     folk('npc_lib_worker', '하역 인부', 'folk_dockhand', 16, 23, ['밤마다 창고에서 물건이 사라져. 그런데 이상하지. 약이랑 담요만 없어진다니까.', '창고 문은 열려 있어. 우리가 안 잠가. …애들이 추울까 봐.'], { later: { garretJoined: ['외눈이 떠났다고? …섭섭하네. 창고가 너무 조용해.'] } }),
     folk('npc_lib_thief', '외눈의 사내', 'bandit_scout', 20, 14, null, { portrait: 'bandit_scout', eventId: 'garret_meet', hideFlag: 'garretMet' }),
     folk('npc_lib_old', '그물 깁는 노인', 'folk_grandpa', 12, 24, ['바다는 다 기억해. 왕이 죽던 겨울에는 이 앞바다까지 얼었다고 내 할아버지의 할아버지가 그랬지.', '얼음 왕의 무덤은 유적 아래야. 불을 들고 가게.'], {}),
-    folk('npc_lib_guard', '항만 경비 베르타', 'folk_guard_red', 26, 3, ['리베른에 어서 와. 배는 당분간 못 떠. 바다 건너에서도 붉은 하늘이 보인다나.', '북쪽이 은월 호수, 그 너머가 엘름하트야.'], { later: { valenDefeated: ['하늘이 맑아졌으니 곧 배가 뜰 거야. 바다 건너가 궁금하지 않아?'] } }),
+    folk('npc_lib_guard', '항만 경비 베르타', 'folk_guard_lady', 26, 3, ['리베른에 어서 와. 배는 당분간 못 떠. 바다 건너에서도 붉은 하늘이 보인다나.', '북쪽이 은월 호수, 그 너머가 엘름하트야.'], { later: { valenDefeated: ['하늘이 맑아졌으니 곧 배가 뜰 거야. 바다 건너가 궁금하지 않아?'] } }),
     folk('npc_lib_lovers', '떠나려는 청년', 'folk_traveler', 23, 34, ['이 부두 끝에 서면 결심이 설 줄 알았는데, 바람만 세네요.', K('어디로 가려고?'), '바다 건너로요. …내일요. 어제도 내일이라고 했지만.'], { later: { valenDefeated: ['내일 첫 배로 떠납니다. 이번엔 진짜예요. 짐도 쌌어요.'] } }),
     { id: 'statue_liberne', name: '물길의 여신상', spriteId: 'statue_goddess', x: 23, y: 18, dir: 'down', isHealStatue: true, dialogueId: 'dlg_heal_statue' },
   ],
@@ -315,7 +315,7 @@ const LIB_ROOMS = {
   }),
   lib_home: make('lib_home', '어부의 집', "Fisher's House", 'hearth', libHome.done(), {
     ...indoor(5, 8), portals: out('liberne_harbor', 'from_home', 5, 8, '밖으로'),
-    npcs: [folk('npc_lib_wife', '기다리는 아내', 'folk_sister', 6, 6, ['그이는 호수로 낚시를 갔어요. 사흘이면 온댔는데 나흘째네요.', '호수 서쪽에서 붉은 털 늑대를 봤다는 말도 있고….'], { later: { alphaDefeated: ['그이가 돌아왔어요! 나무 위에서 사흘을 버텼다네요. 고맙습니다, 정말로.'] } })],
+    npcs: [folk('npc_lib_wife', '기다리는 아내', 'folk_wife', 6, 6, ['그이는 호수로 낚시를 갔어요. 사흘이면 온댔는데 나흘째네요.', '호수 서쪽에서 붉은 털 늑대를 봤다는 말도 있고….'], { later: { alphaDefeated: ['그이가 돌아왔어요! 나무 위에서 사흘을 버텼다네요. 고맙습니다, 정말로.'] } })],
     nodes: [search('sr_home_pots', 8, 6, '젓갈 단지', { item: 'it_herb_high' }), search('sr_home_shelf', 7, 2, '찬장', { gold: 55 })],
   }),
 };
