@@ -635,7 +635,7 @@ test('v8 defeat screen offers the auto save only when there is one', () => {
 
 test('v8 ships as one offline bundle with a fresh cache name and no new runtime dependency', () => {
   const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
-  assert.match(read('sw.js'), /CACHE_NAME = 'estellia-pwa-v9'/);
+  assert.match(read('sw.js'), /CACHE_NAME = 'estellia-pwa-v9-2'/);
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.dependencies, undefined);
   assert.equal(pkg.scripts.test, 'node --test');

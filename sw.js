@@ -1,4 +1,4 @@
-const CACHE_NAME = 'estellia-pwa-v9';
+const CACHE_NAME = 'estellia-pwa-v9-2';
 const PRECACHE_URLS = [
   './',
   './index.html',
