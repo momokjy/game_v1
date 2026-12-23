@@ -262,7 +262,7 @@ Background: a perfectly flat, solid pure green (#00FF00) background with no grad
 
 ### 10번 다시: 깨어난 수정 — `crystal_shard` (자홍 배경)
 
-처음 받은 그림은 팔다리가 달린 수정 골렘이었습니다. 이 적은 움직이지 않고 제자리에서 마법을 쏘는 적이므로, 팔다리 없이 공중에 뜬 수정 덩어리로 다시 만듭니다. 받은 그림은 `art_inbox\monsters\crystal_shard.jpg`로 덮어써서 저장합니다.
+**완료 (2026-12-23).** 아래 프롬프트로 다시 받은 그림으로 바꿨습니다. 처음 받은 그림은 팔다리가 달린 수정 골렘이었습니다. 이 적은 움직이지 않고 제자리에서 마법을 쏘는 적이므로, 팔다리 없이 공중에 뜬 수정 덩어리로 다시 만듭니다. 받은 그림은 `art_inbox\monsters\crystal_shard.jpg`로 덮어써서 저장합니다.
 
 ```
 Original artwork for a fantasy role-playing game. 1990s Japanese fantasy anime illustration style: crisp dark-brown line art, two to three steps of cel shading with a subtle painterly texture, muted but rich colors, light from the upper left. No text, letters, signature, logo, watermark, frame or border anywhere in the image.
