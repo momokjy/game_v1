@@ -50,7 +50,7 @@
 
 ## `assets/`에서 바꾼 원화
 
-2026-12-16에 만든 원화 가운데 아래 파일은 지시문에 기존 상용 게임 이름이 들어 있었거나(초상화) 그런 그림을 줄여 만든 것이라(아이콘), 게임 이름 없는 지시문으로 새로 만들어 바꿨습니다(주인공과 아이콘은 `docs/ART_ORDER_HEROES.md`, 조연은 `docs/ART_ORDER_SUPPORTING.md`). 바꾸기 전 파일은 git에서 제외한 `art_inbox/provenance/originals_replaced/`에 SHA-256 값과 함께 보관합니다.
+2026-12-16~17에 만든 원화 가운데 아래 파일은 지시문에 기존 상용 게임 이름이 들어 있었거나(초상화, 숲·유적·성소 전투 배경) 그런 그림을 줄여 만들었거나 참고 그림으로 쓰였기 때문에(아이콘, 가도 전투 배경. 가도 배경은 생성 기록을 찾지 못함), 게임 이름 없는 지시문으로 새로 만들어 바꿨습니다(주인공과 아이콘은 `docs/ART_ORDER_HEROES.md`, 조연은 `docs/ART_ORDER_SUPPORTING.md`, 전투 배경은 `docs/ART_ORDER_BATTLES.md`). 바꾸기 전 파일은 git에서 제외한 `art_inbox/provenance/originals_replaced/`에 SHA-256 값과 함께 보관합니다.
 
 | 파일 | 만든 도구 | 날짜 | 프롬프트 또는 만든 사람 |
 | :--- | :--- | :--- | :--- |
@@ -73,3 +73,7 @@
 | `assets/portraits/cult_captain.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 10번 프롬프트를 그대로 씀. 참고 그림 없음 |
 | `assets/portraits/boss_corrupted_treant.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 11번 프롬프트를 그대로 씀. 참고 그림 없음 |
 | `assets/portraits/statue_goddess.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 12번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/battle_road.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2720×1530 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 1280×720 축소(번들에는 굽는 도구가 256색으로 줄여 넣음) | 2026-12-23 | `docs/ART_ORDER_BATTLES.md`의 1번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/battle_woods.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2720×1530 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 1280×720 축소(번들에는 굽는 도구가 256색으로 줄여 넣음) | 2026-12-23 | `docs/ART_ORDER_BATTLES.md`의 2번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/battle_ruins.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2720×1530 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 1280×720 축소(번들에는 굽는 도구가 256색으로 줄여 넣음) | 2026-12-23 | `docs/ART_ORDER_BATTLES.md`의 3번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/battle_sanctum.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2720×1530 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 1280×720 축소(번들에는 굽는 도구가 256색으로 줄여 넣음) | 2026-12-23 | `docs/ART_ORDER_BATTLES.md`의 4번 프롬프트를 그대로 씀. 참고 그림 없음 |
