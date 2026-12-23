@@ -6,7 +6,7 @@
 const CUT_IN = 0.95;
 
 export const ULTIMATES = Object.freeze({
-  sc_crimson_dawn: {
+  ult_crimson_dawn: {
     cutIn: CUT_IN,
     length: 3.15,
     hitAt: [0.62, 0.92, 1.22],
@@ -14,7 +14,7 @@ export const ULTIMATES = Object.freeze({
     shout: '여명이여, 이 검에 깃들어라!',
     sfx: [[0, 'ult_charge'], [0.6, 'ult_slash'], [0.9, 'ult_slash'], [1.2, 'ult_slash'], [1.72, 'ult_focus'], [2.2, 'ult_boom']],
   },
-  sc_saint_miracle: {
+  ult_saint_miracle: {
     cutIn: CUT_IN,
     length: 2.8,
     hitAt: [],
@@ -22,7 +22,7 @@ export const ULTIMATES = Object.freeze({
     shout: '빛이시여, 쓰러진 이들의 손을 잡아 주세요.',
     sfx: [[0, 'ult_choir'], [0.7, 'ult_choir'], [1.45, 'ult_bless']],
   },
-  sc_tempest_barrage: {
+  ult_tempest_barrage: {
     cutIn: CUT_IN,
     length: 3.3,
     hitAt: [1.15, 1.45, 1.75],
@@ -31,7 +31,7 @@ export const ULTIMATES = Object.freeze({
     shout: '하늘을 봐. 이미 늦었지만.',
     sfx: [[0.05, 'ult_charge'], [0.45, 'ult_arrow'], [1.05, 'ult_rain'], [1.45, 'ult_rain'], [2.12, 'ult_focus'], [2.45, 'ult_boom']],
   },
-  sc_astral_cataclysm: {
+  ult_astral_cataclysm: {
     cutIn: CUT_IN,
     length: 3.6,
     hitAt: [0.72, 1.28],
@@ -39,7 +39,7 @@ export const ULTIMATES = Object.freeze({
     shout: '얼음, 번개, 그리고… 별!',
     sfx: [[0, 'ult_charge'], [0.7, 'ult_ice'], [1.26, 'ult_thunder'], [1.75, 'ult_meteor'], [2.7, 'ult_boom']],
   },
-  sc_unfallen_citadel: {
+  ult_unfallen_citadel: {
     cutIn: CUT_IN,
     length: 2.9,
     hitAt: [0.95, 1.2],
@@ -47,7 +47,7 @@ export const ULTIMATES = Object.freeze({
     shout: '내 뒤로 물러서! 여긴 아무도 못 지나간다!',
     sfx: [[0, 'ult_charge'], [0.4, 'ult_stone'], [0.95, 'ult_slash'], [1.2, 'ult_slash'], [1.75, 'ult_stone']],
   },
-  sc_starlight_finale: {
+  ult_starlight_finale: {
     cutIn: CUT_IN,
     length: 3.0,
     hitAt: [],
@@ -55,7 +55,7 @@ export const ULTIMATES = Object.freeze({
     shout: '자, 마지막 곡이에요. 다 같이 불러요!',
     sfx: [[0, 'ult_lute'], [0.6, 'ult_lute'], [1.2, 'ult_choir'], [1.8, 'ult_bless']],
   },
-  sc_earthsplitter: {
+  ult_earthsplitter: {
     cutIn: CUT_IN,
     length: 2.9,
     hitAt: [1.0],
@@ -63,7 +63,7 @@ export const ULTIMATES = Object.freeze({
     shout: '달군 쇠는… 제때 두드려야지!',
     sfx: [[0, 'ult_charge'], [0.35, 'ult_focus'], [1.0, 'ult_stone'], [1.7, 'ult_boom']],
   },
-  sc_moonless_heist: {
+  ult_moonless_heist: {
     cutIn: CUT_IN,
     length: 2.9,
     hitAt: [0.55, 0.7, 0.85, 1.0, 1.15],
@@ -72,7 +72,7 @@ export const ULTIMATES = Object.freeze({
     shout: '눈 감아. 금방 끝나.',
     sfx: [[0, 'ult_focus'], [0.55, 'ult_slash'], [0.85, 'ult_slash'], [1.15, 'ult_slash'], [2.0, 'ult_shatter']],
   },
-  sc_royal_bounce: {
+  ult_royal_bounce: {
     tone: 'rose', // 컷인 띠의 색. 없으면 기술 속성을 따른다
     cutIn: CUT_IN,
     length: 2.8,

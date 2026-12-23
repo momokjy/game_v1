@@ -110,11 +110,13 @@ export function normalizeLoadedState(state) {
     if (!hero.equipment) hero.equipment = {};
     for (const slot of EQUIPMENT_SLOTS) if (hero.equipment[slot] === undefined || (hero.equipment[slot] && !ITEMS[hero.equipment[slot]])) hero.equipment[slot] = null;
     if (!Array.isArray(hero.skills)) hero.skills = [];
-    // 2026-12-23 전 세이브는 오의 기술 id를 옛 필드 이름(sCraftId)에 담았다. 지금 이름(ultId)으로 옮긴다.
+    // 2026-12-23 전 세이브는 오의 기술 id를 옛 필드 이름(sCraftId)에, 옛 접두어(sc_)로 담았다. 지금 이름(ultId, ult_)으로 옮긴다.
     if (hero.sCraftId !== undefined) {
       if (hero.ultId == null) hero.ultId = hero.sCraftId;
       delete hero.sCraftId;
     }
+    if (typeof hero.ultId === 'string' && hero.ultId.startsWith('sc_')) hero.ultId = `ult_${hero.ultId.slice(3)}`;
+    hero.skills = hero.skills.map((id) => (typeof id === 'string' && id.startsWith('sc_') ? `ult_${id.slice(3)}` : id));
     ensureBlessings(hero, state.flags);
   }
   syncCodex(state);

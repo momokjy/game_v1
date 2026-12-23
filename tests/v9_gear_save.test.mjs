@@ -21,6 +21,7 @@ import { DIFFICULTIES } from '../src/data/difficulty.mjs';
 import { ENEMIES } from '../src/data/enemies.mjs';
 import { getEpilogue } from '../src/data/epilogues.mjs';
 import { createRecruitHero } from '../src/data/heroes.mjs';
+import { SKILLS } from '../src/data/skills.mjs';
 import { ITEMS } from '../src/data/items.mjs';
 import { MAPS } from '../src/data/maps.mjs';
 import { RECIPES, getEnhanceCost } from '../src/data/recipes.mjs';
@@ -285,7 +286,7 @@ test('v9 save: a v8 save opens with nothing lost', () => {
   assert.equal(engine.difficulty, DIFFICULTIES.normal);
 });
 
-test('v9 save: a save that still uses the old ultimate field name keeps every ultimate', () => {
+test('v9 save: a save that still uses the old ultimate field name and ids keeps every ultimate', () => {
   const store = new Map();
   const saves = new SaveManager({ getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) });
   const old = createInitialGameState(party(['kaien', 'seria', 'raven', 'aira'], 8));
@@ -293,19 +294,22 @@ test('v9 save: a save that still uses the old ultimate field name keeps every ul
   const want = {};
   for (const h of [...old.party, ...old.reserve]) {
     want[h.id] = h.ultId;
-    h.sCraftId = h.ultId; // 2026-12-23 전 세이브는 이 이름으로 저장했다
+    assert.ok(h.ultId?.startsWith('ult_'), `${h.id} has an ultimate to begin with`);
+    h.sCraftId = h.ultId.replace(/^ult_/, 'sc_'); // 2026-12-23 전 세이브는 이 필드 이름과 접두어로 저장했다
     delete h.ultId;
   }
+  old.party[0].skills.push('sc_crimson_dawn');
   saves.save(SAVE_SLOTS.SLOT_1, old);
 
   const s = normalizeLoadedState(saves.load(SAVE_SLOTS.SLOT_1).state);
   for (const h of [...s.party, ...s.reserve]) {
-    assert.ok(want[h.id], `${h.id} has an ultimate to begin with`);
     assert.equal(h.ultId, want[h.id]);
+    assert.ok(SKILLS[h.ultId], `${h.ultId} is a known skill`);
     assert.equal('sCraftId' in h, false, 'the old field is gone after loading');
+    assert.equal(h.skills.some((id) => id.startsWith('sc_')), false, 'no old ids are left in the skill list');
   }
   const engine = new BattleEngine(s, 'grp_sanctum_valen', { rng: createRNG(1), instant: true });
-  assert.equal(engine.units.find((u) => u.id === 'kaien')?.ultId, 'sc_crimson_dawn');
+  assert.equal(engine.units.find((u) => u.id === 'kaien')?.ultId, 'ult_crimson_dawn');
 });
 
 // ---------------------------------------------------------------------------

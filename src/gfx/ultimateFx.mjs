@@ -402,7 +402,7 @@ const normal = (ctx) => { ctx.globalCompositeOperation = 'source-over'; };
 
 const SCENES = {
   /** 카이엔 — 붉은 해가 떠오르고, 세 번의 검격 뒤 여명이 터진다. */
-  sc_crimson_dawn: {
+  ult_crimson_dawn: {
     sky: ['34, 4, 14', '120, 20, 20'],
     back(ctx, t, { c }) {
       const rise = easeOut(prog(t, 0, 0.6));
@@ -458,7 +458,7 @@ const SCENES = {
   },
 
   /** 세리아 — 하늘이 열리고 빛의 날개가 펼쳐진다. */
-  sc_saint_miracle: {
+  ult_saint_miracle: {
     sky: ['26, 30, 84', '176, 132, 72'],
     back(ctx, t, { caster }) {
       const a = easeOut(prog(t, 0, 0.5)) * (1 - prog(t, 2.2, 2.8));
@@ -501,7 +501,7 @@ const SCENES = {
   },
 
   /** 레이븐 — 화살 한 대가 하늘을 열고, 바람의 화살비가 쏟아진다. */
-  sc_tempest_barrage: {
+  ult_tempest_barrage: {
     sky: ['6, 18, 34', '28, 74, 84'],
     back(ctx, t) {
       const a = easeOut(prog(t, 0.5, 0.9)) * (1 - prog(t, 2.8, 3.3));
@@ -588,7 +588,7 @@ const SCENES = {
   },
 
   /** 아이라 — 얼음이 피고, 번개가 깨뜨리고, 별이 떨어진다. */
-  sc_astral_cataclysm: {
+  ult_astral_cataclysm: {
     sky: ['8, 6, 34', '46, 24, 84'],
     back(ctx, t, { c }) {
       const a = easeOut(prog(t, 0, 0.4)) * (1 - prog(t, 3.1, 3.6));
@@ -661,7 +661,7 @@ const SCENES = {
   },
 
   /** 마르코 — 빛의 성벽이 솟고 창의 숲이 적을 꿰뚫는다. */
-  sc_unfallen_citadel: {
+  ult_unfallen_citadel: {
     sky: ['10, 18, 44', '44, 74, 120'],
     back(ctx, t) {
       const rise = easeOut(prog(t, 0.15, 0.65));
@@ -730,7 +730,7 @@ const SCENES = {
   },
 
   /** 엘렌 — 오선이 밤하늘을 감고 별들이 노래한다. */
-  sc_starlight_finale: {
+  ult_starlight_finale: {
     sky: ['16, 8, 40', '70, 34, 96'],
     back(ctx, t) {
       const a = easeOut(prog(t, 0, 0.5)) * (1 - prog(t, 2.5, 3.0));
@@ -788,7 +788,7 @@ const SCENES = {
   },
 
   /** 브론 — 달궈진 거대한 망치가 하늘에서 떨어진다. */
-  sc_earthsplitter: {
+  ult_earthsplitter: {
     sky: ['26, 10, 6', '96, 40, 14'],
     back(ctx, t, { c }) {
       const a = prog(t, 0, 0.5) * (1 - prog(t, 2.4, 2.9));
@@ -841,7 +841,7 @@ const SCENES = {
   },
 
   /** 가렛 — 불이 꺼진 사이, 소리 없는 다섯 번의 칼자국. */
-  sc_moonless_heist: {
+  ult_moonless_heist: {
     sky: ['2, 2, 8', '8, 6, 22'],
     dim: 0.97,
     back(ctx, t) {
@@ -887,7 +887,7 @@ const SCENES = {
   },
 
   /** 몽글이 — 커다랗게 부풀어 왕처럼 떨어진다. */
-  sc_royal_bounce: {
+  ult_royal_bounce: {
     sky: ['74, 18, 56', '236, 128, 168'],
     back(ctx, t, { c }) {
       const out = 1 - prog(t, 2.3, 2.8);

@@ -56,8 +56,8 @@ function runTacticalHeroTurn(engine) {
 
   // 1. Emergency heal if any ally below 55% HP
   const injured = heroes.filter((h) => h.hp / h.maxHp < 0.55).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
-  if (injured.length > 0 && hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
-    engine.executeSkill('sc_saint_miracle', hero.col, hero.row);
+  if (injured.length > 0 && hero.ultId === 'ult_saint_miracle' && engine.canUseSkill(hero, 'ult_saint_miracle')) {
+    engine.executeSkill('ult_saint_miracle', hero.col, hero.row);
     return;
   }
   if (injured.length > 0) {
@@ -284,7 +284,7 @@ test('BattleEngine CTB turn queue, preemptive vs ambush, CP & ultimate, statuses
   assert.equal(ambEngine.activeUnit.team, 'enemy');
   assert.equal(ambEngine.getHeroes()[0].dir, 'left');
 
-  // CP gain & ultimate sc_crimson_dawn + sc_saint_miracle
+  // CP gain & ultimate ult_crimson_dawn + ult_saint_miracle
   const gs = createInitialGameState(getStarterParty());
   gs.party[0].cp = 100;
   gs.party[1].cp = 100;
@@ -292,24 +292,24 @@ test('BattleEngine CTB turn queue, preemptive vs ambush, CP & ultimate, statuses
   const eng = new BattleEngine(gs, 'grp_road_slimes', { instant: true, rng: createRNG(7) });
   const kaien = eng.getUnitById('kaien');
   const seria = eng.getUnitById('seria');
-  assert.ok(eng.canUseSkill(kaien, 'sc_crimson_dawn'));
-  assert.ok(eng.canUseSkill(seria, 'sc_saint_miracle'));
+  assert.ok(eng.canUseSkill(kaien, 'ult_crimson_dawn'));
+  assert.ok(eng.canUseSkill(seria, 'ult_saint_miracle'));
 
-  // Put a slime in range of kaien for sc_crimson_dawn
+  // Put a slime in range of kaien for ult_crimson_dawn
   const slime = eng.getEnemies()[0];
   slime.col = kaien.col + 1;
   slime.row = kaien.row;
-  assert.equal(eng.executeSkill('sc_crimson_dawn', slime.col, slime.row), true);
+  assert.equal(eng.executeSkill('ult_crimson_dawn', slime.col, slime.row), true);
   assert.equal(kaien.cp, 0);
   assert.ok(eng.ultCutIn !== null);
 
-  // Advance to seria's turn and test sc_saint_miracle + shield/status
+  // Advance to seria's turn and test ult_saint_miracle + shield/status
   while (eng.activeUnit?.id !== 'seria') {
     if (eng.phase === 'ENEMY_TURN') eng.stepEnemyTurn();
     else if (eng.phase === 'PLAYER_COMMAND') eng.waitTurn();
     else eng.advanceTurn();
   }
-  assert.equal(eng.executeSkill('sc_saint_miracle', seria.col, seria.row), true);
+  assert.equal(eng.executeSkill('ult_saint_miracle', seria.col, seria.row), true);
   assert.equal(seria.cp, 0);
   assert.ok(seria.hp > 40);
   assert.ok(eng.hasStatus(seria, 'def_up'));

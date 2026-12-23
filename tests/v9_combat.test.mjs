@@ -90,7 +90,7 @@ test('v9 ultimates: damage lands on the beat, the total adds up, and skipping ch
     const boss = bossOf(engine);
     stage(engine, [{ unit: kaien, col: 5, row: 2 }, { unit: boss, col: 6, row: 2, dir: 'left' }], kaien);
     const before = boss.hp;
-    assert.equal(engine.executeSkill('sc_crimson_dawn', 6, 2, { animate: true }), true);
+    assert.equal(engine.executeSkill('ult_crimson_dawn', 6, 2, { animate: true }), true);
     const dealt = before - boss.hp;
     assert.ok(dealt > 0 && engine.ultimate, 'the scene should be running');
     assert.equal(boss.displayHp, before, 'the bar must not fall before the first cut');
@@ -102,7 +102,7 @@ test('v9 ultimates: damage lands on the beat, the total adds up, and skipping ch
       ticks += 1;
     }
     assert.equal(ultimate.total, dealt, 'the running total ends at the real damage');
-    assert.equal(ultimate.hits, ULTIMATES.sc_crimson_dawn.hitAt.length + 1);
+    assert.equal(ultimate.hits, ULTIMATES.ult_crimson_dawn.hitAt.length + 1);
     return { ticks, hp: boss.hp };
   };
   const full = run(false);
@@ -323,7 +323,7 @@ test('v9 companions: Garret strikes from behind and steals once per enemy', () =
   assert.deepEqual([garret.col, garret.row], [7, 2], 'behind a foe that looks left');
   for (let i = 0; i < 2; i += 1) {
     ready(engine, garret);
-    engine.executeSkill('sc_moonless_heist', foe.col, foe.row);
+    engine.executeSkill('ult_moonless_heist', foe.col, foe.row);
     assert.equal(engine.stolenItems.length, 1, 'one theft per enemy');
   }
   const loot = engine.stolenItems[0];

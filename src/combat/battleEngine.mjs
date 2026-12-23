@@ -130,7 +130,7 @@ export function getActionCtbWeight(actionType, id = null) {
   if (actionType === 'wait') return 65;
   if (actionType === 'item') return 85;
   if (actionType === 'attack') return 100;
-  if (actionType === 'skill' || actionType === 'craft' || actionType === 'magic') {
+  if (actionType === 'skill' || actionType === 'magic') {
     const sk = SKILLS[id];
     return sk?.ctbWeight ?? (sk?.category === 'ultimate' ? 70 : sk?.isMagic ? 120 : 108);
   }
@@ -2381,7 +2381,7 @@ export class BattleEngine {
     if (actionType === 'ultimate') {
       resolvedId = id || unit.ultId;
       if (!this.canUseSkill(unit, resolvedId)) return false;
-    } else if (actionType === 'craft' || actionType === 'magic' || actionType === 'skill') {
+    } else if (actionType === 'magic' || actionType === 'skill') {
       if (!this.canUseSkill(unit, resolvedId)) return false;
     } else if (actionType === 'item') {
       if (!this.canUseItem(resolvedId)) return false;

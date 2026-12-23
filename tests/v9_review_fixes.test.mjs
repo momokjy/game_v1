@@ -193,5 +193,5 @@ test('v9 review: townsfolk talk like people, and Mongle keeps his own color', ()
       assert.doesNotMatch(step.text || '', /Shift|Esc|Enter|PREEMPTIVE|AMBUSH/, `${id} should not explain the keyboard`);
     }
   }
-  assert.equal(getUltimate('sc_royal_bounce').tone, 'rose');
+  assert.equal(getUltimate('ult_royal_bounce').tone, 'rose');
 });

@@ -13,7 +13,7 @@ export const SKILLS = Object.freeze({
   sk_gale_slash: {
     id: 'sk_gale_slash',
     name: '질풍참',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 20,
@@ -36,7 +36,7 @@ export const SKILLS = Object.freeze({
   sk_whirlwind_slash: {
     id: 'sk_whirlwind_slash',
     name: '선풍회전참',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 25,
@@ -61,7 +61,7 @@ export const SKILLS = Object.freeze({
   sk_guard_shout: {
     id: 'sk_guard_shout',
     name: '수호의 포효',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 20,
@@ -83,7 +83,7 @@ export const SKILLS = Object.freeze({
   sk_flame_edge: {
     id: 'sk_flame_edge',
     name: '홍련검',
-    category: 'craft',
+    category: 'skill',
     element: 'fire',
     mpCost: 0,
     cpCost: 30,
@@ -106,7 +106,7 @@ export const SKILLS = Object.freeze({
   sk_crimson_cleave: {
     id: 'sk_crimson_cleave',
     name: '열화 횡베기',
-    category: 'craft',
+    category: 'skill',
     element: 'fire',
     mpCost: 0,
     cpCost: 35,
@@ -130,7 +130,7 @@ export const SKILLS = Object.freeze({
   sk_lion_heart: {
     id: 'sk_lion_heart',
     name: '사자왕의 패기',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 35,
@@ -151,8 +151,8 @@ export const SKILLS = Object.freeze({
     sfx: 'buff',
     desc: '투지를 끌어올려 HP와 CP 15를 회복하고 공격력을 3턴간 강화한다. (빠른 행동 회복)',
   },
-  sc_crimson_dawn: {
-    id: 'sc_crimson_dawn',
+  ult_crimson_dawn: {
+    id: 'ult_crimson_dawn',
     name: '홍연의 여명',
     category: 'ultimate',
     element: 'fire',
@@ -314,8 +314,8 @@ export const SKILLS = Object.freeze({
     sfx: 'thunder',
     desc: '십자 범위 적들에게 성속성 심판 광선을 내린다. 상태이상 적에게 1.25배 연계 피해.',
   },
-  sc_saint_miracle: {
-    id: 'sc_saint_miracle',
+  ult_saint_miracle: {
+    id: 'ult_saint_miracle',
     name: '성녀의 기적',
     category: 'ultimate',
     element: 'holy',
@@ -345,7 +345,7 @@ export const SKILLS = Object.freeze({
   sk_piercing_arrow: {
     id: 'sk_piercing_arrow',
     name: '관통 사격',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 20,
@@ -368,7 +368,7 @@ export const SKILLS = Object.freeze({
   sk_venom_shot: {
     id: 'sk_venom_shot',
     name: '독침 화살',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 20,
@@ -392,7 +392,7 @@ export const SKILLS = Object.freeze({
   sk_pinning_bolt: {
     id: 'sk_pinning_bolt',
     name: '제압 사격',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 25,
@@ -415,7 +415,7 @@ export const SKILLS = Object.freeze({
   sk_arrow_rain: {
     id: 'sk_arrow_rain',
     name: '유성 화살비',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 35,
@@ -437,7 +437,7 @@ export const SKILLS = Object.freeze({
   sk_hawk_eye: {
     id: 'sk_hawk_eye',
     name: '매의 눈',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 25,
@@ -458,8 +458,8 @@ export const SKILLS = Object.freeze({
     sfx: 'buff',
     desc: '집중력을 극한까지 끌어올려 3턴간 공격력을 강화하고 CP 20을 즉시 회복한다.',
   },
-  sc_tempest_barrage: {
-    id: 'sc_tempest_barrage',
+  ult_tempest_barrage: {
+    id: 'ult_tempest_barrage',
     name: '질풍노도 천공시',
     category: 'ultimate',
     element: 'physical',
@@ -598,8 +598,8 @@ export const SKILLS = Object.freeze({
     sfx: 'fire',
     desc: '하늘에서 작열하는 유성우를 내려 3x3 범위의 적을 잿더미로 만든다.',
   },
-  sc_astral_cataclysm: {
-    id: 'sc_astral_cataclysm',
+  ult_astral_cataclysm: {
+    id: 'ult_astral_cataclysm',
     name: '아스트랄 카타클리즘',
     category: 'ultimate',
     element: 'lightning',
@@ -627,7 +627,7 @@ export const SKILLS = Object.freeze({
   sk_enemy_bite: {
     id: 'sk_enemy_bite',
     name: '맹수의 송곳니',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -649,7 +649,7 @@ export const SKILLS = Object.freeze({
   sk_slime_splash: {
     id: 'sk_slime_splash',
     name: '점액 산성탄',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -671,7 +671,7 @@ export const SKILLS = Object.freeze({
   sk_goblin_ambush: {
     id: 'sk_goblin_ambush',
     name: '기습 단검',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -693,7 +693,7 @@ export const SKILLS = Object.freeze({
   sk_treant_roots: {
     id: 'sk_treant_roots',
     name: '대지의 뿌리 속박',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -759,7 +759,7 @@ export const SKILLS = Object.freeze({
   sk_stone_slam: {
     id: 'sk_stone_slam',
     name: '석화 강타',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -851,7 +851,7 @@ export const SKILLS = Object.freeze({
   sk_king_crash: {
     id: 'sk_king_crash',
     name: '왕의 낙하',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -874,7 +874,7 @@ export const SKILLS = Object.freeze({
   sk_worldroot_burst: {
     id: 'sk_worldroot_burst',
     name: '세계수 뿌리 폭발',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -899,7 +899,7 @@ export const SKILLS = Object.freeze({
   sk_root_wave: {
     id: 'sk_root_wave',
     name: '뿌리 파도',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
