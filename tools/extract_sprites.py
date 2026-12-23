@@ -125,7 +125,8 @@ def extract_quadrant(sheet_rgba: np.ndarray, qx: int, qy: int, margin: int = 4) 
 def flood_fill_alpha_extract(quad_rgba: np.ndarray) -> np.ndarray:
     """
     Border-seeded BFS flood fill removing exterior white/near-white background while
-    preserving 100% of interior whites (eyes, ivory robes, silver hair, marble).
+    preserving interior whites (eyes, ivory robes, silver hair, marble). Background
+    pockets closed in by the figure are removed too (see below).
     Also removes 1px anti-aliased white halo fringe along the outer silhouette.
     """
     out = quad_rgba.copy()
@@ -161,6 +162,53 @@ def flood_fill_alpha_extract(quad_rgba: np.ndarray) -> np.ndarray:
             if 0 <= ny < h and 0 <= nx < w and not bg_mask[ny, nx] and is_bg_candidate[ny, nx]:
                 bg_mask[ny, nx] = True
                 q.append((ny, nx))
+
+    # Background pockets closed in by the figure (inside a drawn bow, between an arm and the
+    # body, inside a ring-shaped staff head) are not reached from the border. Remove pockets
+    # that are near-pure white, not small and partly bounded by the dark outline. Eye whites,
+    # small highlights and white areas shaded with light grey (marble, robes) stay.
+    strict = (luma >= 248) & (chroma <= 8) & ~bg_mask
+    if strict.any():
+        min_hole = max(24, int(h * w * 0.0007))  # 40 px in a 240x240 cell: bigger than eye whites
+        seen = np.zeros((h, w), dtype=bool)
+        holes = np.zeros((h, w), dtype=bool)
+        for sy, sx in zip(*np.nonzero(strict)):
+            if seen[sy, sx]:
+                continue
+            seen[sy, sx] = True
+            comp = [(sy, sx)]
+            pq = deque(comp)
+            ring_total = 0
+            ring_dark = 0
+            while pq:
+                cy, cx = pq.popleft()
+                for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                    if not (0 <= ny < h and 0 <= nx < w):
+                        continue
+                    if strict[ny, nx]:
+                        if not seen[ny, nx]:
+                            seen[ny, nx] = True
+                            comp.append((ny, nx))
+                            pq.append((ny, nx))
+                    else:
+                        ring_total += 1
+                        if luma[ny, nx] < 120:
+                            ring_dark += 1
+            if len(comp) < min_hole:
+                continue
+            ys = np.array([p[0] for p in comp])
+            xs = np.array([p[1] for p in comp])
+            if luma[ys, xs].mean() >= 250 and ring_dark >= 0.05 * max(1, ring_total):
+                holes[ys, xs] = True
+        # Take in the pocket's soft anti-aliased edge (two steps, background colors only)
+        for _ in range(2):
+            grow = np.zeros_like(holes)
+            grow[1:, :] |= holes[:-1, :]
+            grow[:-1, :] |= holes[1:, :]
+            grow[:, 1:] |= holes[:, :-1]
+            grow[:, :-1] |= holes[:, 1:]
+            holes |= grow & is_bg_candidate & ~bg_mask
+        bg_mask |= holes
 
     out[bg_mask, 3] = 0
 

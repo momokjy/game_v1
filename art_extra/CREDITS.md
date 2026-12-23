@@ -50,7 +50,7 @@
 
 ## `assets/`에서 바꾼 원화
 
-2026-12-16~17에 만든 원화 가운데 아래 파일은 지시문에 기존 상용 게임 이름이 들어 있었거나(초상화, 숲·유적·성소 전투 배경, 타이틀 배경) 그런 그림을 줄여 만들었거나 참고 그림으로 쓰였기 때문에(아이콘, 가도 전투 배경. 가도 배경은 생성 기록을 찾지 못함), 게임 이름 없는 지시문으로 새로 만들어 바꿨습니다(주인공과 아이콘은 `docs/ART_ORDER_HEROES.md`, 조연은 `docs/ART_ORDER_SUPPORTING.md`, 전투 배경은 `docs/ART_ORDER_BATTLES.md`, 타이틀 배경은 이미 받은 `art_extra/title/title.png`의 원본을 줄여 씀). 바꾸기 전 파일은 git에서 제외한 `art_inbox/provenance/originals_replaced/`에 SHA-256 값과 함께 보관합니다.
+2026-12-16~17에 만든 원화 가운데 아래 파일은 지시문에 기존 상용 게임 이름이 들어 있었거나(초상화, 캐릭터·몬스터·소품 시트, 숲·유적·성소 전투 배경, 타이틀 배경) 그런 그림을 줄여 만들었거나 참고 그림으로 쓰였기 때문에(아이콘, 가도 전투 배경. 가도 배경은 생성 기록을 찾지 못함), 게임 이름 없는 지시문으로 새로 만들어 바꿨습니다(주인공과 아이콘은 `docs/ART_ORDER_HEROES.md`, 조연은 `docs/ART_ORDER_SUPPORTING.md`, 시트는 `docs/ART_ORDER_SHEETS.md`, 전투 배경은 `docs/ART_ORDER_BATTLES.md`, 타이틀 배경은 이미 받은 `art_extra/title/title.png`의 원본을 줄여 씀). 바꾸기 전 파일은 git에서 제외한 `art_inbox/provenance/originals_replaced/`에 SHA-256 값과 함께 보관합니다.
 
 | 파일 | 만든 도구 | 날짜 | 프롬프트 또는 만든 사람 |
 | :--- | :--- | :--- | :--- |
@@ -78,3 +78,14 @@
 | `assets/battle_ruins.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2720×1530 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 1280×720 축소(번들에는 굽는 도구가 256색으로 줄여 넣음) | 2026-12-23 | `docs/ART_ORDER_BATTLES.md`의 3번 프롬프트를 그대로 씀. 참고 그림 없음 |
 | `assets/battle_sanctum.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2720×1530 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 1280×720 축소(번들에는 굽는 도구가 256색으로 줄여 넣음) | 2026-12-23 | `docs/ART_ORDER_BATTLES.md`의 4번 프롬프트를 그대로 씀. 참고 그림 없음 |
 | `assets/portraits/title_bg.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2720×1530 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 960×540 축소 | 2026-12-23 | `art_extra/title/title.png`와 같은 그림이다. `docs/ART_REORDER.md`의 10번 프롬프트를 그대로 씀. 참고 그림 없음. 새 그림을 못 읽을 때만 보이는 예비 그림 |
+| `assets/sheets/kaien.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_SHEETS.md`의 1번 프롬프트를 그대로 씀. 참고 그림은 `art_extra/cutins/kaien.png` 하나 |
+| `assets/sheets/seria.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_SHEETS.md`의 2번 프롬프트를 그대로 씀. 참고 그림은 `art_extra/cutins/seria.png` 하나 |
+| `assets/sheets/raven.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_SHEETS.md`의 3번 프롬프트를 그대로 씀. 참고 그림은 `art_extra/cutins/raven.png` 하나 |
+| `assets/sheets/aira.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_SHEETS.md`의 4번 프롬프트를 그대로 씀. 참고 그림은 `art_extra/cutins/aira.png` 하나 |
+| `assets/sheets/npcs_1.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_SHEETS.md`의 5번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/sheets/npcs_2.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_SHEETS.md`의 6번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/sheets/monsters_1.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_SHEETS.md`의 7번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/sheets/monsters_2.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_SHEETS.md`의 8번 프롬프트를 그대로 씀. 참고 그림 없음. 왼쪽 아래 칸(암흑술사)은 오른쪽을 보고 있어서, 굽는 도구가 좌우를 뒤집어 씀 |
+| `assets/sheets/bosses.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_SHEETS.md`의 9번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/sheets/props.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_SHEETS.md`의 10번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/sheets/courtyard_props.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_SHEETS.md`의 11번 프롬프트를 그대로 씀. 참고 그림 없음 |
