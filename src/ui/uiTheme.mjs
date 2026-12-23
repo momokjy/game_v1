@@ -1,4 +1,4 @@
-// Classic 32-bit JRPG (Legend of Heroes IV / A Tear of Vermillion) UI Theme & Primitives
+// Classic 32-bit JRPG UI Theme & Primitives
 
 import { RARITIES } from '../data/equipment.mjs';
 
@@ -167,7 +167,7 @@ export function drawTextShadow(
 
 /**
  * Draws subtle translucent gothic pointed arches & rose-tracery linework inside
- * large LoH4 windows and dialogue consoles.
+ * large windows and dialogue consoles.
  */
 export function drawGothicFiligree(ctx, x, y, w, h) {
   if (!ctx || w < 64 || h < 48) return;
