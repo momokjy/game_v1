@@ -848,12 +848,12 @@ export function chooseHeroAutoAction(engine) {
   // 1. Revive fallen allies
   const fallen = allHeroes.filter((h) => h.hp <= 0);
   if (fallen.length > 0) {
-    if (hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+    if (hero.ultId === 'ult_saint_miracle' && engine.canUseSkill(hero, 'ult_saint_miracle')) {
       const safeTile = pickSafestTile(moveCandidates);
       return {
         moveTo: moveOrNull(hero, safeTile),
         actionType: 'ultimate',
-        skillId: 'sc_saint_miracle',
+        skillId: 'ult_saint_miracle',
         targetCol: safeTile.col,
         targetRow: safeTile.row,
       };
@@ -881,12 +881,12 @@ export function chooseHeroAutoAction(engine) {
 
   if (injured.length > 0) {
     const worstRatio = injured[0].hp / Math.max(1, injured[0].maxHp);
-    if ((injured.length >= 2 || worstRatio < 0.35) && hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+    if ((injured.length >= 2 || worstRatio < 0.35) && hero.ultId === 'ult_saint_miracle' && engine.canUseSkill(hero, 'ult_saint_miracle')) {
       const safeTile = pickSafestTile(moveCandidates);
       return {
         moveTo: moveOrNull(hero, safeTile),
         actionType: 'ultimate',
-        skillId: 'sc_saint_miracle',
+        skillId: 'ult_saint_miracle',
         targetCol: safeTile.col,
         targetRow: safeTile.row,
       };

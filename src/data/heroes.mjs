@@ -30,7 +30,7 @@ export const HERO_DEFS = Object.freeze({
       spd: 1.8,
     },
     trait: { id: 'charge_instinct', name: '돌격 본능', desc: '이동한 칸마다 물리 피해 +4% (최대 +16%)' },
-    ultId: 'sc_crimson_dawn',
+    ultId: 'ult_crimson_dawn',
     skills: ['sk_gale_slash', 'sk_guard_shout'],
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_gale_slash' },
@@ -75,7 +75,7 @@ export const HERO_DEFS = Object.freeze({
       spd: 1.7,
     },
     trait: { id: 'saint_grace', name: '성녀의 가호', desc: '차례를 시작할 때 자신과 인접 아군의 HP를 5% 회복' },
-    ultId: 'sc_saint_miracle',
+    ultId: 'ult_saint_miracle',
     skills: ['sk_heal_prayer', 'sk_holy_judgment'],
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_heal_prayer' },
@@ -120,7 +120,7 @@ export const HERO_DEFS = Object.freeze({
       spd: 2.4,
     },
     trait: { id: 'marksman', name: '저격 본능', desc: '3칸 이상 떨어진 적에게 물리 피해 +12%' },
-    ultId: 'sc_tempest_barrage',
+    ultId: 'ult_tempest_barrage',
     skills: ['sk_piercing_arrow', 'sk_venom_shot'],
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_piercing_arrow' },
@@ -165,7 +165,7 @@ export const HERO_DEFS = Object.freeze({
       spd: 2.0,
     },
     trait: { id: 'elemental_echo', name: '원소 잔향', desc: '약점을 찌르면 대상의 행동을 12만큼 추가로 늦춤' },
-    ultId: 'sc_astral_cataclysm',
+    ultId: 'ult_astral_cataclysm',
     skills: ['sk_fire_bolt', 'sk_ice_lance'],
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_fire_bolt' },

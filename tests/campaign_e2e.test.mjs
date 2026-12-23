@@ -183,8 +183,8 @@ function runHeroTurn(engine) {
   // Heal injured allies (< 70% HP) or revive fallen allies
   const allHeroes = engine.getHeroes(false);
   const fallen = allHeroes.filter((h) => h.hp <= 0);
-  if (fallen.length > 0 && hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
-    engine.executeSkill('sc_saint_miracle', hero.col, hero.row);
+  if (fallen.length > 0 && hero.ultId === 'ult_saint_miracle' && engine.canUseSkill(hero, 'ult_saint_miracle')) {
+    engine.executeSkill('ult_saint_miracle', hero.col, hero.row);
     return;
   }
   if (fallen.length > 0 && engine.canUseItem('it_revive_leaf')) {
@@ -198,8 +198,8 @@ function runHeroTurn(engine) {
     }
   }
   const injured = heroes.filter((h) => h.hp / h.maxHp < 0.70).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
-  if (injured.length > 0 && hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
-    engine.executeSkill('sc_saint_miracle', hero.col, hero.row);
+  if (injured.length > 0 && hero.ultId === 'ult_saint_miracle' && engine.canUseSkill(hero, 'ult_saint_miracle')) {
+    engine.executeSkill('ult_saint_miracle', hero.col, hero.row);
     return;
   }
   if (injured.length > 0) {

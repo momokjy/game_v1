@@ -961,7 +961,7 @@ function defaultStarterParty() {
       mov: 4,
       rng: 1,
       minRng: 1,
-      ultId: 'sc_crimson_dawn',
+      ultId: 'ult_crimson_dawn',
       skills: ['sk_gale_slash', 'sk_guard_shout'],
       startEquip: { weapon: 'eq_bronze_sword', armor: 'eq_leather_mail', accessory: null },
     }, 1),
@@ -981,7 +981,7 @@ function defaultStarterParty() {
       mov: 3,
       rng: 2,
       minRng: 1,
-      ultId: 'sc_saint_miracle',
+      ultId: 'ult_saint_miracle',
       skills: ['sk_heal_prayer', 'sk_holy_judgment'],
       startEquip: { weapon: 'eq_oak_staff', armor: 'eq_acolyte_robe', accessory: null },
     }, 1),
@@ -1156,7 +1156,7 @@ const COMPANION_DEFS = Object.freeze({
     mov: 3, rng: 2, minRng: 1, startCp: 30,
     growth: { hp: 28, mp: 3, atk: 3.5, def: 3.5, mag: 1.2, spd: 1.4 },
     trait: { id: 'bulwark', name: '철벽', desc: '바로 곁에 선 아군이 받는 피해를 18% 줄인다' },
-    ultId: 'sc_unfallen_citadel',
+    ultId: 'ult_unfallen_citadel',
     skills: ['sk_spear_thrust', 'sk_provoke'],
     skillProgression: prog([1, 'sk_spear_thrust'], [1, 'sk_provoke'], [3, 'sk_shield_bash'], [5, 'sk_phalanx'], [7, 'sk_long_reach']),
     startEquip: { weapon: 'eq_guard_spear', armor: 'eq_chainmail', head: 'eq_iron_cap' },
@@ -1174,7 +1174,7 @@ const COMPANION_DEFS = Object.freeze({
     mov: 4, rng: 3, minRng: 1, startCp: 40,
     growth: { hp: 17, mp: 9, atk: 1.8, def: 1.9, mag: 3.5, spd: 2.2 },
     trait: { id: 'resonance', name: '여운', desc: '기술을 쓸 때마다 다른 아군 모두의 투지가 6 오른다' },
-    ultId: 'sc_starlight_finale',
+    ultId: 'ult_starlight_finale',
     skills: ['sk_battle_hymn', 'sk_lullaby'],
     skillProgression: prog([1, 'sk_battle_hymn'], [2, 'sk_lullaby'], [4, 'sk_encore'], [5, 'sk_spring_song'], [7, 'sk_mana_ballad']),
     startEquip: { weapon: 'eq_pine_lute', armor: 'eq_traveler_cloak', head: 'eq_flower_crown' },
@@ -1192,7 +1192,7 @@ const COMPANION_DEFS = Object.freeze({
     mov: 3, rng: 1, minRng: 1, startCp: 25,
     growth: { hp: 26, mp: 3, atk: 4.7, def: 2.9, mag: 1.1, spd: 1.3 },
     trait: { id: 'breaker', name: '파쇄', desc: '영창을 흔드는 힘이 50% 세고, 무방비가 된 적에게 피해 +15%' },
-    ultId: 'sc_earthsplitter',
+    ultId: 'ult_earthsplitter',
     skills: ['sk_armor_crush', 'sk_hot_iron'],
     skillProgression: prog([1, 'sk_armor_crush'], [2, 'sk_hot_iron'], [3, 'sk_whetstone'], [5, 'sk_ground_slam'], [7, 'sk_forge_will']),
     startEquip: { weapon: 'eq_forge_hammer', armor: 'eq_leather_mail', head: null },
@@ -1211,7 +1211,7 @@ const COMPANION_DEFS = Object.freeze({
     mov: 5, rng: 1, minRng: 1, startCp: 30,
     growth: { hp: 18, mp: 4, atk: 3.9, def: 1.9, mag: 1.6, spd: 2.6 },
     trait: { id: 'ambusher', name: '기습의 명수', desc: '측면과 배후를 찌를 때 피해 +15%, 전투에서 얻는 골드 +10%' },
-    ultId: 'sc_moonless_heist',
+    ultId: 'ult_moonless_heist',
     skills: ['sk_snatch', 'sk_shadow_step'],
     skillProgression: prog([1, 'sk_snatch'], [2, 'sk_shadow_step'], [3, 'sk_venom_edge'], [5, 'sk_smoke_bomb'], [7, 'sk_death_mark']),
     startEquip: { weapon: 'eq_rusty_dirk', armor: 'eq_ranger_vest', head: 'eq_leather_hood' },
@@ -1229,7 +1229,7 @@ const COMPANION_DEFS = Object.freeze({
     mov: 3, rng: 2, minRng: 1, startCp: 30,
     growth: { hp: 24, mp: 7, atk: 2.7, def: 2.2, mag: 3.3, spd: 1.7 },
     trait: { id: 'squishy', name: '말랑한 몸', desc: '물리 피해를 22% 덜 받고, 충돌 피해를 입지 않는다' },
-    ultId: 'sc_royal_bounce',
+    ultId: 'ult_royal_bounce',
     skills: ['sk_jelly_heal', 'sk_sticky_goo'],
     skillProgression: prog([1, 'sk_jelly_heal'], [2, 'sk_sticky_goo'], [3, 'sk_body_slam'], [5, 'sk_bubble_shield'], [7, 'sk_copycat']),
     startEquip: { weapon: 'eq_jelly_bell', armor: null, head: 'eq_flower_crown' },
@@ -1243,7 +1243,7 @@ const RECRUIT_LEVELS = Object.freeze({ marco: 2, ellen: 4, bron: 4, garret: 5, m
 // ---------------------------------------------------------------------------
 
 const base = {
-  category: 'craft', element: 'physical', mpCost: 0, cpCost: 0, targetType: 'enemy', shape: 'single', range: 1, minRange: 1,
+  category: 'skill', element: 'physical', mpCost: 0, cpCost: 0, targetType: 'enemy', shape: 'single', range: 1, minRange: 1,
   power: 1, healRatio: 0, isMagic: false, statusEffect: null, buffEffect: null, delayAction: 0, hits: 1, vfx: 'slash', sfx: 'slash',
 };
 const make = (id, name, over, desc) => Object.freeze({ ...base, id, name, ...over, desc });
@@ -1257,35 +1257,35 @@ const LIST = [
   make('sk_shield_bash', '방패 밀치기', { cpCost: 25, power: 1.25, knockback: 1, poiseBonus: 14, statusEffect: { id: 'stun', chance: 0.35, duration: 1 }, sfx: 'guard' }, '방패로 들이받아 1칸 밀어낸다. 가끔 기절시키고 영창을 크게 흔든다.'),
   make('sk_phalanx', '방진', { cpCost: 35, targetType: 'ally', shape: 'square3x3', range: 0, minRange: 0, centerOnSelf: true, power: 0, buffEffect: { id: 'shield', duration: 3, value: 0.22 }, vfx: 'buff_gold', sfx: 'guard' }, '자신과 둘레의 아군에게 최대 HP의 22%만큼 보호막을 씌운다.'),
   make('sk_long_reach', '성벽 너머로', { cpCost: 40, range: 3, power: 2.05, armorPierce: 0.3 }, '3칸 떨어진 적까지 창을 내지른다. 방어력의 30%를 무시한다.'),
-  make('sc_unfallen_citadel', '무너지지 않는 성채', { ...ult, shape: 'all_enemies', range: 9, power: 1.9, hits: 3, partyBuffs: [{ id: 'shield', duration: 3, value: 0.35 }, { id: 'def_up', duration: 3, value: 0.25 }], vfx: 'ult_holy' }, '빛의 성벽을 세워 적 모두를 들이받고, 아군 전원에게 튼튼한 보호막과 방어 상승을 준다.'),
+  make('ult_unfallen_citadel', '무너지지 않는 성채', { ...ult, shape: 'all_enemies', range: 9, power: 1.9, hits: 3, partyBuffs: [{ id: 'shield', duration: 3, value: 0.35 }, { id: 'def_up', duration: 3, value: 0.25 }], vfx: 'ult_holy' }, '빛의 성벽을 세워 적 모두를 들이받고, 아군 전원에게 튼튼한 보호막과 방어 상승을 준다.'),
   // 엘렌
   make('sk_battle_hymn', '개선 행진곡', { ...song, mpCost: 10, shape: 'all_allies', range: 9, buffEffect: { id: 'atk_up', duration: 3, value: 0.2 }, extraBuff: { id: 'mag_up', duration: 3, value: 0.2 } }, '아군 전원의 공격력과 마력을 3턴 동안 20% 올린다.'),
   make('sk_lullaby', '안개 자장가', { category: 'magic', element: 'holy', isMagic: true, mpCost: 8, shape: 'cross', range: 4, power: 0.95, statusEffect: { id: 'slow', chance: 0.85, duration: 3 }, vfx: 'holy_beam', sfx: 'heal' }, '나른한 선율로 십자 범위의 적을 둔하게 만든다.'),
   make('sk_encore', '앙코르', { ...song, mpCost: 14, range: 5, advance: 70, notSelf: true }, '아군 1명의 차례를 크게 앞당긴다. 큰 기술을 연달아 쓰게 할 수 있다.'),
   make('sk_spring_song', '봄의 노래', { ...song, mpCost: 16, shape: 'all_allies', range: 9, power: 0.5, healRatio: 0.12, buffEffect: { id: 'regen', duration: 3, value: 0.08 }, vfx: 'heal', sfx: 'heal' }, '아군 전원을 조금 회복하고, 3턴 동안 차례마다 HP를 8%씩 되찾게 한다.'),
   make('sk_mana_ballad', '별빛 발라드', { ...song, mpCost: 20, shape: 'all_allies', range: 9, grantCp: 22, cleanse: true }, '아군 전원의 투지를 22 올리고 나쁜 상태를 씻어 낸다.'),
-  make('sc_starlight_finale', '별빛 피날레', { ...ult, element: 'holy', isMagic: true, targetType: 'ally', shape: 'all_allies', range: 9, minRange: 0, power: 1.2, healRatio: 0.4, advance: 55, buffEffect: { id: 'atk_up', duration: 3, value: 0.35 }, extraBuff: { id: 'mag_up', duration: 3, value: 0.35 }, vfx: 'ult_holy' }, '아군 전원을 회복하고 공격력·마력을 35% 올리며 차례까지 앞당긴다.'),
+  make('ult_starlight_finale', '별빛 피날레', { ...ult, element: 'holy', isMagic: true, targetType: 'ally', shape: 'all_allies', range: 9, minRange: 0, power: 1.2, healRatio: 0.4, advance: 55, buffEffect: { id: 'atk_up', duration: 3, value: 0.35 }, extraBuff: { id: 'mag_up', duration: 3, value: 0.35 }, vfx: 'ult_holy' }, '아군 전원을 회복하고 공격력·마력을 35% 올리며 차례까지 앞당긴다.'),
   // 브론
   make('sk_armor_crush', '갑옷 부수기', { cpCost: 20, power: 1.35, poiseBonus: 16, statusEffect: { id: 'armor_break', chance: 0.9, duration: 3 }, sfx: 'hit' }, '3턴 동안 적의 방어력을 30% 깎는다. 영창을 크게 흔든다.'),
   make('sk_hot_iron', '달군 쇠', { cpCost: 25, element: 'fire', power: 1.6, statusEffect: { id: 'burn', chance: 0.7, duration: 3 }, vfx: 'fire_slash', sfx: 'fire' }, '벌겋게 달군 망치로 내리쳐 화염 피해와 화상을 입힌다.'),
   make('sk_whetstone', '날 세우기', { cpCost: 20, targetType: 'ally', range: 3, minRange: 0, power: 0, buffEffect: { id: 'atk_up', duration: 4, value: 0.35 }, vfx: 'buff_gold', sfx: 'guard' }, '아군 1명의 무기를 갈아 4턴 동안 공격력을 35% 올린다.'),
   make('sk_ground_slam', '대지 울리기', { cpCost: 35, shape: 'square3x3', minRange: 0, centerOnSelf: true, power: 1.45, poiseBonus: 10, statusEffect: { id: 'slow', chance: 0.7, duration: 2 }, vfx: 'earth', sfx: 'ult_stone' }, '둘레 3×3의 적을 뒤흔들어 둔하게 만든다.'),
   make('sk_forge_will', '꺼지지 않는 화로', { cpCost: 30, targetType: 'self', shape: 'self', range: 0, minRange: 0, power: 0, healRatio: 0.25, buffEffect: { id: 'atk_up', duration: 3, value: 0.45 }, extraBuff: { id: 'regen', duration: 3, value: 0.08 }, vfx: 'buff_gold', sfx: 'fire' }, '상처를 달구어 아물게 하고 공격력을 45% 올린다.'),
-  make('sc_earthsplitter', '대지를 가르는 망치', { ...ult, element: 'fire', shape: 'square3x3', range: 2, power: 3.5, hits: 2, poiseBonus: 60, delayAction: 25, statusEffect: { id: 'armor_break', chance: 1, duration: 3 }, vfx: 'ult_crimson' }, '3×3 범위를 산산이 부순다. 어떤 영창도 버티기 어렵고, 방어력까지 깎는다.'),
+  make('ult_earthsplitter', '대지를 가르는 망치', { ...ult, element: 'fire', shape: 'square3x3', range: 2, power: 3.5, hits: 2, poiseBonus: 60, delayAction: 25, statusEffect: { id: 'armor_break', chance: 1, duration: 3 }, vfx: 'ult_crimson' }, '3×3 범위를 산산이 부순다. 어떤 영창도 버티기 어렵고, 방어력까지 깎는다.'),
   // 가렛
   make('sk_snatch', '슬쩍하기', { cpCost: 10, power: 0.9, steal: 0.75 }, '적을 베며 물건을 훔친다. 적 하나에게서 한 번만 훔칠 수 있다.'),
   make('sk_shadow_step', '그림자 걸음', { cpCost: 25, range: 4, power: 1.35, dash: 'behind', vfx: 'dark_mist' }, '4칸 안의 적 등 뒤로 순식간에 파고들어 찌른다.'),
   make('sk_venom_edge', '독니 베기', { cpCost: 20, power: 1.25, statusEffect: { id: 'poison', chance: 0.9, duration: 3 }, bonusVsStatus: ['slow', 'stun', 'blind'], comboMult: 1.3 }, '칼날에 바른 독으로 중독시킨다. 둔화·기절·실명에 걸린 적에게 1.3배.'),
   make('sk_smoke_bomb', '연막탄', { cpCost: 30, shape: 'square3x3', range: 3, power: 0.6, statusEffect: { id: 'blind', chance: 0.85, duration: 2 }, vfx: 'dark_mist', sfx: 'hit' }, '3×3의 적을 눈멀게 한다. 눈먼 적의 물리 공격은 절반 가까이 빗나간다.'),
   make('sk_death_mark', '죽음의 표식', { cpCost: 30, range: 5, power: 0.8, statusEffect: { id: 'mark', chance: 1, duration: 3 }, vfx: 'dark_mist' }, '3턴 동안 그 적이 받는 모든 피해를 20% 늘린다.'),
-  make('sc_moonless_heist', '달 없는 밤의 도둑', { ...ult, element: 'dark', range: 5, power: 3.9, hits: 6, steal: 1, statusEffect: { id: 'mark', chance: 1, duration: 2 }, vfx: 'ult_abyss' }, '불이 꺼진 사이 여섯 번 베고 값진 물건을 반드시 하나 훔쳐 나온다.'),
+  make('ult_moonless_heist', '달 없는 밤의 도둑', { ...ult, element: 'dark', range: 5, power: 3.9, hits: 6, steal: 1, statusEffect: { id: 'mark', chance: 1, duration: 2 }, vfx: 'ult_abyss' }, '불이 꺼진 사이 여섯 번 베고 값진 물건을 반드시 하나 훔쳐 나온다.'),
   // 몽글이
   make('sk_jelly_heal', '젤리 나눠 주기', { ...song, element: 'ice', mpCost: 8, range: 3, power: 1.5, healRatio: 0.2, buffEffect: { id: 'regen', duration: 2, value: 0.06 }, vfx: 'heal', sfx: 'heal' }, '몸을 조금 떼어 아군 1명의 HP를 회복하고 2턴 동안 재생시킨다.'),
   make('sk_sticky_goo', '끈적끈적', { category: 'magic', isMagic: true, element: 'ice', mpCost: 8, shape: 'cross', range: 3, power: 1.1, statusEffect: { id: 'slow', chance: 0.9, duration: 2 }, vfx: 'ice', sfx: 'ice' }, '십자 범위의 적을 끈적한 젤리로 붙잡아 둔화시킨다.'),
   make('sk_body_slam', '온몸 박치기', { cpCost: 25, range: 2, power: 1.55, knockback: 1, sfx: 'ult_bounce' }, '튀어 올라 들이받고 1칸 밀쳐 낸다.'),
   make('sk_bubble_shield', '방울 껍질', { ...song, element: 'ice', mpCost: 14, range: 4, buffEffect: { id: 'shield', duration: 4, value: 0.4 }, cleanse: true }, '아군 1명을 커다란 방울로 감싼다. 최대 HP의 40%를 막고 나쁜 상태를 씻는다.'),
   make('sk_copycat', '따라쟁이 주문', { category: 'magic', isMagic: true, mpCost: 16, range: 4, power: 1.85, mimicWeakness: true, vfx: 'holy_beam', sfx: 'thunder' }, '상대가 가장 싫어하는 속성으로 몸을 바꿔 들이받는다.'),
-  make('sc_royal_bounce', '임금님 대점프', { ...ult, element: 'ice', shape: 'square3x3', range: 4, power: 3.0, hits: 2, knockback: 1, partyHeal: 0.3, vfx: 'ult_storm' }, '하늘 높이 튀어 올라 3×3을 짓누르고, 튀는 젤리로 아군 전원의 HP를 30% 회복한다.'),
+  make('ult_royal_bounce', '임금님 대점프', { ...ult, element: 'ice', shape: 'square3x3', range: 4, power: 3.0, hits: 2, knockback: 1, partyHeal: 0.3, vfx: 'ult_storm' }, '하늘 높이 튀어 올라 3×3을 짓누르고, 튀는 젤리로 아군 전원의 HP를 30% 회복한다.'),
 ];
 
 const COMPANION_SKILLS = Object.freeze(Object.fromEntries(LIST.map((s) => [s.id, s])));
@@ -1330,7 +1330,7 @@ const HERO_DEFS = Object.freeze({
       spd: 1.8,
     },
     trait: { id: 'charge_instinct', name: '돌격 본능', desc: '이동한 칸마다 물리 피해 +4% (최대 +16%)' },
-    ultId: 'sc_crimson_dawn',
+    ultId: 'ult_crimson_dawn',
     skills: ['sk_gale_slash', 'sk_guard_shout'],
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_gale_slash' },
@@ -1375,7 +1375,7 @@ const HERO_DEFS = Object.freeze({
       spd: 1.7,
     },
     trait: { id: 'saint_grace', name: '성녀의 가호', desc: '차례를 시작할 때 자신과 인접 아군의 HP를 5% 회복' },
-    ultId: 'sc_saint_miracle',
+    ultId: 'ult_saint_miracle',
     skills: ['sk_heal_prayer', 'sk_holy_judgment'],
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_heal_prayer' },
@@ -1420,7 +1420,7 @@ const HERO_DEFS = Object.freeze({
       spd: 2.4,
     },
     trait: { id: 'marksman', name: '저격 본능', desc: '3칸 이상 떨어진 적에게 물리 피해 +12%' },
-    ultId: 'sc_tempest_barrage',
+    ultId: 'ult_tempest_barrage',
     skills: ['sk_piercing_arrow', 'sk_venom_shot'],
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_piercing_arrow' },
@@ -1465,7 +1465,7 @@ const HERO_DEFS = Object.freeze({
       spd: 2.0,
     },
     trait: { id: 'elemental_echo', name: '원소 잔향', desc: '약점을 찌르면 대상의 행동을 12만큼 추가로 늦춤' },
-    ultId: 'sc_astral_cataclysm',
+    ultId: 'ult_astral_cataclysm',
     skills: ['sk_fire_bolt', 'sk_ice_lance'],
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_fire_bolt' },
@@ -2347,11 +2347,13 @@ function normalizeLoadedState(state) {
     if (!hero.equipment) hero.equipment = {};
     for (const slot of EQUIPMENT_SLOTS) if (hero.equipment[slot] === undefined || (hero.equipment[slot] && !ITEMS[hero.equipment[slot]])) hero.equipment[slot] = null;
     if (!Array.isArray(hero.skills)) hero.skills = [];
-    // 2026-12-23 전 세이브는 오의 기술 id를 옛 필드 이름(sCraftId)에 담았다. 지금 이름(ultId)으로 옮긴다.
+    // 2026-12-23 전 세이브는 오의 기술 id를 옛 필드 이름(sCraftId)에, 옛 접두어(sc_)로 담았다. 지금 이름(ultId, ult_)으로 옮긴다.
     if (hero.sCraftId !== undefined) {
       if (hero.ultId == null) hero.ultId = hero.sCraftId;
       delete hero.sCraftId;
     }
+    if (typeof hero.ultId === 'string' && hero.ultId.startsWith('sc_')) hero.ultId = `ult_${hero.ultId.slice(3)}`;
+    hero.skills = hero.skills.map((id) => (typeof id === 'string' && id.startsWith('sc_') ? `ult_${id.slice(3)}` : id));
     ensureBlessings(hero, state.flags);
   }
   syncCodex(state);
@@ -6398,7 +6400,7 @@ __exports.CAMP_IDLE = CAMP_IDLE;
 // 기술
 // ---------------------------------------------------------------------------
 const base = {
-  category: 'craft', element: 'physical', mpCost: 0, cpCost: 0, targetType: 'enemy', shape: 'single', range: 1, minRange: 1,
+  category: 'skill', element: 'physical', mpCost: 0, cpCost: 0, targetType: 'enemy', shape: 'single', range: 1, minRange: 1,
   power: 1.2, healRatio: 0, isMagic: false, statusEffect: null, buffEffect: null, delayAction: 0, hits: 1, vfx: 'slash_red', sfx: 'slash',
 };
 const skill = (id, name, over, desc) => Object.freeze({ ...base, id, name, ...over, desc });
@@ -10528,7 +10530,7 @@ const normal = (ctx) => { ctx.globalCompositeOperation = 'source-over'; };
 
 const SCENES = {
   /** 카이엔 — 붉은 해가 떠오르고, 세 번의 검격 뒤 여명이 터진다. */
-  sc_crimson_dawn: {
+  ult_crimson_dawn: {
     sky: ['34, 4, 14', '120, 20, 20'],
     back(ctx, t, { c }) {
       const rise = easeOut(prog(t, 0, 0.6));
@@ -10584,7 +10586,7 @@ const SCENES = {
   },
 
   /** 세리아 — 하늘이 열리고 빛의 날개가 펼쳐진다. */
-  sc_saint_miracle: {
+  ult_saint_miracle: {
     sky: ['26, 30, 84', '176, 132, 72'],
     back(ctx, t, { caster }) {
       const a = easeOut(prog(t, 0, 0.5)) * (1 - prog(t, 2.2, 2.8));
@@ -10627,7 +10629,7 @@ const SCENES = {
   },
 
   /** 레이븐 — 화살 한 대가 하늘을 열고, 바람의 화살비가 쏟아진다. */
-  sc_tempest_barrage: {
+  ult_tempest_barrage: {
     sky: ['6, 18, 34', '28, 74, 84'],
     back(ctx, t) {
       const a = easeOut(prog(t, 0.5, 0.9)) * (1 - prog(t, 2.8, 3.3));
@@ -10714,7 +10716,7 @@ const SCENES = {
   },
 
   /** 아이라 — 얼음이 피고, 번개가 깨뜨리고, 별이 떨어진다. */
-  sc_astral_cataclysm: {
+  ult_astral_cataclysm: {
     sky: ['8, 6, 34', '46, 24, 84'],
     back(ctx, t, { c }) {
       const a = easeOut(prog(t, 0, 0.4)) * (1 - prog(t, 3.1, 3.6));
@@ -10787,7 +10789,7 @@ const SCENES = {
   },
 
   /** 마르코 — 빛의 성벽이 솟고 창의 숲이 적을 꿰뚫는다. */
-  sc_unfallen_citadel: {
+  ult_unfallen_citadel: {
     sky: ['10, 18, 44', '44, 74, 120'],
     back(ctx, t) {
       const rise = easeOut(prog(t, 0.15, 0.65));
@@ -10856,7 +10858,7 @@ const SCENES = {
   },
 
   /** 엘렌 — 오선이 밤하늘을 감고 별들이 노래한다. */
-  sc_starlight_finale: {
+  ult_starlight_finale: {
     sky: ['16, 8, 40', '70, 34, 96'],
     back(ctx, t) {
       const a = easeOut(prog(t, 0, 0.5)) * (1 - prog(t, 2.5, 3.0));
@@ -10914,7 +10916,7 @@ const SCENES = {
   },
 
   /** 브론 — 달궈진 거대한 망치가 하늘에서 떨어진다. */
-  sc_earthsplitter: {
+  ult_earthsplitter: {
     sky: ['26, 10, 6', '96, 40, 14'],
     back(ctx, t, { c }) {
       const a = prog(t, 0, 0.5) * (1 - prog(t, 2.4, 2.9));
@@ -10967,7 +10969,7 @@ const SCENES = {
   },
 
   /** 가렛 — 불이 꺼진 사이, 소리 없는 다섯 번의 칼자국. */
-  sc_moonless_heist: {
+  ult_moonless_heist: {
     sky: ['2, 2, 8', '8, 6, 22'],
     dim: 0.97,
     back(ctx, t) {
@@ -11013,7 +11015,7 @@ const SCENES = {
   },
 
   /** 몽글이 — 커다랗게 부풀어 왕처럼 떨어진다. */
-  sc_royal_bounce: {
+  ult_royal_bounce: {
     sky: ['74, 18, 56', '236, 128, 168'],
     back(ctx, t, { c }) {
       const out = 1 - prog(t, 2.3, 2.8);
@@ -20956,7 +20958,7 @@ const SKILLS = Object.freeze({
   sk_gale_slash: {
     id: 'sk_gale_slash',
     name: '질풍참',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 20,
@@ -20979,7 +20981,7 @@ const SKILLS = Object.freeze({
   sk_whirlwind_slash: {
     id: 'sk_whirlwind_slash',
     name: '선풍회전참',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 25,
@@ -21004,7 +21006,7 @@ const SKILLS = Object.freeze({
   sk_guard_shout: {
     id: 'sk_guard_shout',
     name: '수호의 포효',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 20,
@@ -21026,7 +21028,7 @@ const SKILLS = Object.freeze({
   sk_flame_edge: {
     id: 'sk_flame_edge',
     name: '홍련검',
-    category: 'craft',
+    category: 'skill',
     element: 'fire',
     mpCost: 0,
     cpCost: 30,
@@ -21049,7 +21051,7 @@ const SKILLS = Object.freeze({
   sk_crimson_cleave: {
     id: 'sk_crimson_cleave',
     name: '열화 횡베기',
-    category: 'craft',
+    category: 'skill',
     element: 'fire',
     mpCost: 0,
     cpCost: 35,
@@ -21073,7 +21075,7 @@ const SKILLS = Object.freeze({
   sk_lion_heart: {
     id: 'sk_lion_heart',
     name: '사자왕의 패기',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 35,
@@ -21094,8 +21096,8 @@ const SKILLS = Object.freeze({
     sfx: 'buff',
     desc: '투지를 끌어올려 HP와 CP 15를 회복하고 공격력을 3턴간 강화한다. (빠른 행동 회복)',
   },
-  sc_crimson_dawn: {
-    id: 'sc_crimson_dawn',
+  ult_crimson_dawn: {
+    id: 'ult_crimson_dawn',
     name: '홍연의 여명',
     category: 'ultimate',
     element: 'fire',
@@ -21257,8 +21259,8 @@ const SKILLS = Object.freeze({
     sfx: 'thunder',
     desc: '십자 범위 적들에게 성속성 심판 광선을 내린다. 상태이상 적에게 1.25배 연계 피해.',
   },
-  sc_saint_miracle: {
-    id: 'sc_saint_miracle',
+  ult_saint_miracle: {
+    id: 'ult_saint_miracle',
     name: '성녀의 기적',
     category: 'ultimate',
     element: 'holy',
@@ -21288,7 +21290,7 @@ const SKILLS = Object.freeze({
   sk_piercing_arrow: {
     id: 'sk_piercing_arrow',
     name: '관통 사격',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 20,
@@ -21311,7 +21313,7 @@ const SKILLS = Object.freeze({
   sk_venom_shot: {
     id: 'sk_venom_shot',
     name: '독침 화살',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 20,
@@ -21335,7 +21337,7 @@ const SKILLS = Object.freeze({
   sk_pinning_bolt: {
     id: 'sk_pinning_bolt',
     name: '제압 사격',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 25,
@@ -21358,7 +21360,7 @@ const SKILLS = Object.freeze({
   sk_arrow_rain: {
     id: 'sk_arrow_rain',
     name: '유성 화살비',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 35,
@@ -21380,7 +21382,7 @@ const SKILLS = Object.freeze({
   sk_hawk_eye: {
     id: 'sk_hawk_eye',
     name: '매의 눈',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 25,
@@ -21401,8 +21403,8 @@ const SKILLS = Object.freeze({
     sfx: 'buff',
     desc: '집중력을 극한까지 끌어올려 3턴간 공격력을 강화하고 CP 20을 즉시 회복한다.',
   },
-  sc_tempest_barrage: {
-    id: 'sc_tempest_barrage',
+  ult_tempest_barrage: {
+    id: 'ult_tempest_barrage',
     name: '질풍노도 천공시',
     category: 'ultimate',
     element: 'physical',
@@ -21541,8 +21543,8 @@ const SKILLS = Object.freeze({
     sfx: 'fire',
     desc: '하늘에서 작열하는 유성우를 내려 3x3 범위의 적을 잿더미로 만든다.',
   },
-  sc_astral_cataclysm: {
-    id: 'sc_astral_cataclysm',
+  ult_astral_cataclysm: {
+    id: 'ult_astral_cataclysm',
     name: '아스트랄 카타클리즘',
     category: 'ultimate',
     element: 'lightning',
@@ -21570,7 +21572,7 @@ const SKILLS = Object.freeze({
   sk_enemy_bite: {
     id: 'sk_enemy_bite',
     name: '맹수의 송곳니',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -21592,7 +21594,7 @@ const SKILLS = Object.freeze({
   sk_slime_splash: {
     id: 'sk_slime_splash',
     name: '점액 산성탄',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -21614,7 +21616,7 @@ const SKILLS = Object.freeze({
   sk_goblin_ambush: {
     id: 'sk_goblin_ambush',
     name: '기습 단검',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -21636,7 +21638,7 @@ const SKILLS = Object.freeze({
   sk_treant_roots: {
     id: 'sk_treant_roots',
     name: '대지의 뿌리 속박',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -21702,7 +21704,7 @@ const SKILLS = Object.freeze({
   sk_stone_slam: {
     id: 'sk_stone_slam',
     name: '석화 강타',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -21794,7 +21796,7 @@ const SKILLS = Object.freeze({
   sk_king_crash: {
     id: 'sk_king_crash',
     name: '왕의 낙하',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -21817,7 +21819,7 @@ const SKILLS = Object.freeze({
   sk_worldroot_burst: {
     id: 'sk_worldroot_burst',
     name: '세계수 뿌리 폭발',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -21842,7 +21844,7 @@ const SKILLS = Object.freeze({
   sk_root_wave: {
     id: 'sk_root_wave',
     name: '뿌리 파도',
-    category: 'craft',
+    category: 'skill',
     element: 'physical',
     mpCost: 0,
     cpCost: 0,
@@ -23757,7 +23759,7 @@ __exports.getEnemyGroup = getEnemyGroup;
 const CUT_IN = 0.95;
 
 const ULTIMATES = Object.freeze({
-  sc_crimson_dawn: {
+  ult_crimson_dawn: {
     cutIn: CUT_IN,
     length: 3.15,
     hitAt: [0.62, 0.92, 1.22],
@@ -23765,7 +23767,7 @@ const ULTIMATES = Object.freeze({
     shout: '여명이여, 이 검에 깃들어라!',
     sfx: [[0, 'ult_charge'], [0.6, 'ult_slash'], [0.9, 'ult_slash'], [1.2, 'ult_slash'], [1.72, 'ult_focus'], [2.2, 'ult_boom']],
   },
-  sc_saint_miracle: {
+  ult_saint_miracle: {
     cutIn: CUT_IN,
     length: 2.8,
     hitAt: [],
@@ -23773,7 +23775,7 @@ const ULTIMATES = Object.freeze({
     shout: '빛이시여, 쓰러진 이들의 손을 잡아 주세요.',
     sfx: [[0, 'ult_choir'], [0.7, 'ult_choir'], [1.45, 'ult_bless']],
   },
-  sc_tempest_barrage: {
+  ult_tempest_barrage: {
     cutIn: CUT_IN,
     length: 3.3,
     hitAt: [1.15, 1.45, 1.75],
@@ -23782,7 +23784,7 @@ const ULTIMATES = Object.freeze({
     shout: '하늘을 봐. 이미 늦었지만.',
     sfx: [[0.05, 'ult_charge'], [0.45, 'ult_arrow'], [1.05, 'ult_rain'], [1.45, 'ult_rain'], [2.12, 'ult_focus'], [2.45, 'ult_boom']],
   },
-  sc_astral_cataclysm: {
+  ult_astral_cataclysm: {
     cutIn: CUT_IN,
     length: 3.6,
     hitAt: [0.72, 1.28],
@@ -23790,7 +23792,7 @@ const ULTIMATES = Object.freeze({
     shout: '얼음, 번개, 그리고… 별!',
     sfx: [[0, 'ult_charge'], [0.7, 'ult_ice'], [1.26, 'ult_thunder'], [1.75, 'ult_meteor'], [2.7, 'ult_boom']],
   },
-  sc_unfallen_citadel: {
+  ult_unfallen_citadel: {
     cutIn: CUT_IN,
     length: 2.9,
     hitAt: [0.95, 1.2],
@@ -23798,7 +23800,7 @@ const ULTIMATES = Object.freeze({
     shout: '내 뒤로 물러서! 여긴 아무도 못 지나간다!',
     sfx: [[0, 'ult_charge'], [0.4, 'ult_stone'], [0.95, 'ult_slash'], [1.2, 'ult_slash'], [1.75, 'ult_stone']],
   },
-  sc_starlight_finale: {
+  ult_starlight_finale: {
     cutIn: CUT_IN,
     length: 3.0,
     hitAt: [],
@@ -23806,7 +23808,7 @@ const ULTIMATES = Object.freeze({
     shout: '자, 마지막 곡이에요. 다 같이 불러요!',
     sfx: [[0, 'ult_lute'], [0.6, 'ult_lute'], [1.2, 'ult_choir'], [1.8, 'ult_bless']],
   },
-  sc_earthsplitter: {
+  ult_earthsplitter: {
     cutIn: CUT_IN,
     length: 2.9,
     hitAt: [1.0],
@@ -23814,7 +23816,7 @@ const ULTIMATES = Object.freeze({
     shout: '달군 쇠는… 제때 두드려야지!',
     sfx: [[0, 'ult_charge'], [0.35, 'ult_focus'], [1.0, 'ult_stone'], [1.7, 'ult_boom']],
   },
-  sc_moonless_heist: {
+  ult_moonless_heist: {
     cutIn: CUT_IN,
     length: 2.9,
     hitAt: [0.55, 0.7, 0.85, 1.0, 1.15],
@@ -23823,7 +23825,7 @@ const ULTIMATES = Object.freeze({
     shout: '눈 감아. 금방 끝나.',
     sfx: [[0, 'ult_focus'], [0.55, 'ult_slash'], [0.85, 'ult_slash'], [1.15, 'ult_slash'], [2.0, 'ult_shatter']],
   },
-  sc_royal_bounce: {
+  ult_royal_bounce: {
     tone: 'rose', // 컷인 띠의 색. 없으면 기술 속성을 따른다
     cutIn: CUT_IN,
     length: 2.8,
@@ -24952,12 +24954,12 @@ function chooseHeroAutoAction(engine) {
   // 1. Revive fallen allies
   const fallen = allHeroes.filter((h) => h.hp <= 0);
   if (fallen.length > 0) {
-    if (hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+    if (hero.ultId === 'ult_saint_miracle' && engine.canUseSkill(hero, 'ult_saint_miracle')) {
       const safeTile = pickSafestTile(moveCandidates);
       return {
         moveTo: moveOrNull(hero, safeTile),
         actionType: 'ultimate',
-        skillId: 'sc_saint_miracle',
+        skillId: 'ult_saint_miracle',
         targetCol: safeTile.col,
         targetRow: safeTile.row,
       };
@@ -24985,12 +24987,12 @@ function chooseHeroAutoAction(engine) {
 
   if (injured.length > 0) {
     const worstRatio = injured[0].hp / Math.max(1, injured[0].maxHp);
-    if ((injured.length >= 2 || worstRatio < 0.35) && hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+    if ((injured.length >= 2 || worstRatio < 0.35) && hero.ultId === 'ult_saint_miracle' && engine.canUseSkill(hero, 'ult_saint_miracle')) {
       const safeTile = pickSafestTile(moveCandidates);
       return {
         moveTo: moveOrNull(hero, safeTile),
         actionType: 'ultimate',
-        skillId: 'sc_saint_miracle',
+        skillId: 'ult_saint_miracle',
         targetCol: safeTile.col,
         targetRow: safeTile.row,
       };
@@ -25353,7 +25355,7 @@ function getActionCtbWeight(actionType, id = null) {
   if (actionType === 'wait') return 65;
   if (actionType === 'item') return 85;
   if (actionType === 'attack') return 100;
-  if (actionType === 'skill' || actionType === 'craft' || actionType === 'magic') {
+  if (actionType === 'skill' || actionType === 'magic') {
     const sk = SKILLS[id];
     return sk?.ctbWeight ?? (sk?.category === 'ultimate' ? 70 : sk?.isMagic ? 120 : 108);
   }
@@ -27604,7 +27606,7 @@ class BattleEngine {
     if (actionType === 'ultimate') {
       resolvedId = id || unit.ultId;
       if (!this.canUseSkill(unit, resolvedId)) return false;
-    } else if (actionType === 'craft' || actionType === 'magic' || actionType === 'skill') {
+    } else if (actionType === 'magic' || actionType === 'skill') {
       if (!this.canUseSkill(unit, resolvedId)) return false;
     } else if (actionType === 'item') {
       if (!this.canUseItem(resolvedId)) return false;
@@ -30862,7 +30864,7 @@ class BattleUI {
         return;
       }
       this._playSfx('confirm');
-      const kind = this.subMenu === 'magic' ? 'magic' : 'craft';
+      const kind = this.subMenu === 'magic' ? 'magic' : 'skill';
       this.subMenu = null;
       if (typeof engine.beginTargetSelect === 'function') {
         engine.beginTargetSelect(kind, entry.id);

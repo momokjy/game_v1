@@ -173,7 +173,7 @@ test('v7 Tactical Combat: 200 CP overcharge, preemptive back-exposure, CTB next-
   t100.row = k100.row;
   k100.cp = 100;
   const hpStart100 = t100.hp;
-  assert.equal(e100.executeSkill('sc_crimson_dawn', t100.col, t100.row), true);
+  assert.equal(e100.executeSkill('ult_crimson_dawn', t100.col, t100.row), true);
   const dmg100 = hpStart100 - t100.hp;
   assert.equal(k100.cp, 0);
 
@@ -188,7 +188,7 @@ test('v7 Tactical Combat: 200 CP overcharge, preemptive back-exposure, CTB next-
   t200.row = k200.row;
   k200.cp = 200;
   const hpStart200 = t200.hp;
-  assert.equal(e200.executeSkill('sc_crimson_dawn', t200.col, t200.row), true);
+  assert.equal(e200.executeSkill('ult_crimson_dawn', t200.col, t200.row), true);
   const dmg200 = hpStart200 - t200.hp;
   assert.equal(k200.cp, 0);
   assert.ok(dmg200 > dmg100 * 1.35, `Expected 200 CP ultimate (${dmg200}) to exceed 100 CP (${dmg100}) by >35%`);

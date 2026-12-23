@@ -551,7 +551,7 @@ export class BattleUI {
         return;
       }
       this._playSfx('confirm');
-      const kind = this.subMenu === 'magic' ? 'magic' : 'craft';
+      const kind = this.subMenu === 'magic' ? 'magic' : 'skill';
       this.subMenu = null;
       if (typeof engine.beginTargetSelect === 'function') {
         engine.beginTargetSelect(kind, entry.id);

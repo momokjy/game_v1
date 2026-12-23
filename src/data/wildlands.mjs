@@ -7,7 +7,7 @@
 // 기술
 // ---------------------------------------------------------------------------
 const base = {
-  category: 'craft', element: 'physical', mpCost: 0, cpCost: 0, targetType: 'enemy', shape: 'single', range: 1, minRange: 1,
+  category: 'skill', element: 'physical', mpCost: 0, cpCost: 0, targetType: 'enemy', shape: 'single', range: 1, minRange: 1,
   power: 1.2, healRatio: 0, isMagic: false, statusEffect: null, buffEffect: null, delayAction: 0, hits: 1, vfx: 'slash_red', sfx: 'slash',
 };
 const skill = (id, name, over, desc) => Object.freeze({ ...base, id, name, ...over, desc });
