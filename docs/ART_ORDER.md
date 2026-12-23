@@ -4,13 +4,13 @@
 
 ## 지금까지 받은 것
 
-1~3순위와 타이틀, 모두 27장이 들어와 게임에 쓰이고 있습니다.
+1~4순위가 모두 들어와 43장이 게임에 쓰이고 있습니다.
 
 1. **별(✦) 표시가 남았던 10장**은 2026-12-23에 표시가 없는 그림으로 바꿨습니다. 주문 내용은 [ART_REORDER.md](ART_REORDER.md)에 있습니다.
    - `portraits/`: `shadow_knight.png` · `skeleton_king.png` · `swamp_hag.png` · `wolf_alpha.png`
    - `battles/`: `crypt.png` · `lake.png` · `mine.png` · `swamp.png` · `tower.png`
    - `title/`: `title.png`
-2. **남은 일: 4순위의 일반 몬스터 16종.** 아직 한 장도 없습니다.
+2. **4순위의 일반 몬스터 16종**도 2026-12-23에 모두 받아 넣었습니다. 주문 내용은 [ART_ORDER_MONSTERS.md](ART_ORDER_MONSTERS.md)에 있습니다.
 
 ## 꼭 지킬 것
 
