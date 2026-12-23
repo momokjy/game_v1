@@ -61,7 +61,7 @@ const has = (u, id) => u.statuses.some((s) => s.id === id);
 
 test('v9 ultimates: every hero has a full scene with its own timing, sound and picture', () => {
   for (const id of ALL_HERO_IDS) {
-    const skillId = ALL_HERO_DEFS[id].sCraftId;
+    const skillId = ALL_HERO_DEFS[id].ultId;
     const plan = getUltimate(skillId);
     assert.ok(SKILLS[skillId] && plan, `${id}: ${skillId}`);
     assert.ok(hasUltimateScene(skillId), `${skillId} has no drawing`);
@@ -267,7 +267,7 @@ test('v9 follow level: early monsters keep up a little, but training still pays 
 test('v9 companions: every skill of every companion can be used and does something', () => {
   for (const [id, def] of Object.entries(COMPANION_DEFS)) {
     const learned = def.skillProgression.map((p) => p.skillId);
-    for (const skillId of [...learned, def.sCraftId]) {
+    for (const skillId of [...learned, def.ultId]) {
       const { engine } = startBattle('grp_sanctum_captain', { ids: [id, 'kaien'], level: 9 });
       const me = hero(engine, id);
       const ally = hero(engine, 'kaien');

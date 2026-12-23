@@ -126,13 +126,13 @@ export function inferBackdrop(groupId = '') {
 
 export function getActionCtbWeight(actionType, id = null) {
   if (actionType === 'defend') return 70;
-  if (actionType === 'scraft') return SKILLS[id]?.ctbWeight ?? 70;
+  if (actionType === 'ultimate') return SKILLS[id]?.ctbWeight ?? 70;
   if (actionType === 'wait') return 65;
   if (actionType === 'item') return 85;
   if (actionType === 'attack') return 100;
   if (actionType === 'skill' || actionType === 'craft' || actionType === 'magic') {
     const sk = SKILLS[id];
-    return sk?.ctbWeight ?? (sk?.category === 'scraft' ? 70 : sk?.isMagic ? 120 : 108);
+    return sk?.ctbWeight ?? (sk?.category === 'ultimate' ? 70 : sk?.isMagic ? 120 : 108);
   }
   return 100;
 }
@@ -192,7 +192,7 @@ export class BattleEngine {
     this.valenPhase2 = false;
     this.telegraphedTiles = [];
     this.lastValenAction = null;
-    this.sCraftCutIn = null;
+    this.ultCutIn = null;
     this.ultimate = null;
     this.phaseCard = null;
     this.gatherTiles = [];
@@ -293,7 +293,7 @@ export class BattleEngine {
         weaknesses: [],
         resistances: [],
         skills: [...(hero.skills || [])],
-        sCraftId: hero.sCraftId || null,
+        ultId: hero.ultId || null,
         trait: getHeroDef(hero.id)?.trait || null,
         col: pos.col,
         row: pos.row,
@@ -472,7 +472,7 @@ export class BattleEngine {
   _awakenStigma(awaken) {
     if (!awaken || this.gameState.flags?.[awaken.flag] || this.difficulty.id === 'nightmare') return null;
     const unit = this.units.find((u) => u.id === awaken.heroId && u.hp > 0);
-    if (!unit?.sCraftId) return null;
+    if (!unit?.ultId) return null;
     unit.cp = Math.max(unit.cp || 0, awaken.cp);
     return { unitId: unit.id, flag: awaken.flag };
   }
@@ -747,8 +747,8 @@ export class BattleEngine {
     this.ultimate = ult;
     this._strikeTally = [];
     const openCutIn = () => {
-      this.sCraftCutIn = { unit, skill, overcharge, shout: plan.shout, timer: plan.cutIn, duration: plan.cutIn };
-      this._playSfx('scraft');
+      this.ultCutIn = { unit, skill, overcharge, shout: plan.shout, timer: plan.cutIn, duration: plan.cutIn };
+      this._playSfx('ultimate');
     };
     if (delay > 0) this._scheduleAt(delay, openCutIn);
     else openCutIn();
@@ -1475,7 +1475,7 @@ export class BattleEngine {
     const runAction = () => {
       if (!this.activeUnit || this.activeUnit !== unit || unit.hp <= 0 || unit.hasActed) return false;
       let ok = false;
-      if (plan.actionType === 'scraft' || plan.actionType === 'skill') {
+      if (plan.actionType === 'ultimate' || plan.actionType === 'skill') {
         ok = this.executeSkill(plan.skillId, plan.targetCol, plan.targetRow, { animate });
       } else if (plan.actionType === 'item') {
         ok = this.executeItem(plan.itemId, plan.targetCol, plan.targetRow, { animate });
@@ -1533,10 +1533,10 @@ export class BattleEngine {
       }
     }
 
-    if (this.sCraftCutIn) {
-      this.sCraftCutIn.timer -= delta;
-      if (this.sCraftCutIn.timer <= 0) {
-        this.sCraftCutIn = null;
+    if (this.ultCutIn) {
+      this.ultCutIn.timer -= delta;
+      if (this.ultCutIn.timer <= 0) {
+        this.ultCutIn = null;
       }
     }
 
@@ -2152,7 +2152,7 @@ export class BattleEngine {
   /** 한 번의 타격이 영창을 얼마나 흔드는지. 배후·지연·밀치기·약점·필살기가 크게 흔든다. */
   _calcPoiseDamage(skill, { flank = 'FRONT', elemMult = 1, isCrit = false, attacker = null } = {}) {
     let amt = skill ? 18 : 15;
-    if (skill?.category === 'scraft') amt = 80;
+    if (skill?.category === 'ultimate') amt = 80;
     if (flank === 'BACK') amt += 16;
     else if (flank === 'SIDE') amt += 8;
     if ((skill?.delayAction || 0) > 0) {
@@ -2209,7 +2209,7 @@ export class BattleEngine {
     if (en.terrain) this._spreadTerrain(en.terrain, en.terrainCount, en.turns);
     this.banner = { text: en.text, subtext: en.subtext || '', color: '#ff7a5c', timer: 1.9 };
     this._log(en.text);
-    this._playImpactSfx('scraft');
+    this._playImpactSfx('ultimate');
   }
 
   // ---------------------------------------------------------------------------
@@ -2267,7 +2267,7 @@ export class BattleEngine {
     if (this.phase === 'ANIMATING') this.animTimer = Math.max(this.animTimer, duration + 0.1);
     unit.flashTimer = 0.3;
     this._playSfx('ult_boom');
-    this._emitVfx('scraft_abyss', unit.col, unit.row);
+    this._emitVfx('ult_abyss', unit.col, unit.row);
     this.particles?.triggerShake?.(8, 0.7);
   }
 
@@ -2331,7 +2331,7 @@ export class BattleEngine {
       return getAttackableTiles(unit, unit.col, unit.row, 0, item.range ?? 2);
     }
 
-    const skillId = actionType === 'scraft' ? (id || unit.sCraftId) : id;
+    const skillId = actionType === 'ultimate' ? (id || unit.ultId) : id;
     const skill = SKILLS[skillId];
     if (!skill) return [];
 
@@ -2360,7 +2360,7 @@ export class BattleEngine {
     if (!unit || unit.hp <= 0) return false;
     const skill = SKILLS[skillId];
     if (!skill) return false;
-    if (skill.category === 'scraft' && (unit.cp || 0) < 100) return false;
+    if (skill.category === 'ultimate' && (unit.cp || 0) < 100) return false;
     if ((unit.mp || 0) < getSkillMpCost(unit, skill)) return false;
     if ((unit.cp || 0) < (skill.cpCost || 0)) return false;
     return true;
@@ -2378,8 +2378,8 @@ export class BattleEngine {
     if (!['PLAYER_COMMAND', 'MOVE_SELECT', 'TARGET_SELECT'].includes(this.phase)) return false;
 
     let resolvedId = id;
-    if (actionType === 'scraft') {
-      resolvedId = id || unit.sCraftId;
+    if (actionType === 'ultimate') {
+      resolvedId = id || unit.ultId;
       if (!this.canUseSkill(unit, resolvedId)) return false;
     } else if (actionType === 'craft' || actionType === 'magic' || actionType === 'skill') {
       if (!this.canUseSkill(unit, resolvedId)) return false;
@@ -2561,7 +2561,7 @@ export class BattleEngine {
     }
 
     const isAttack = actionType === 'attack';
-    const skillId = actionType === 'scraft' ? (id || unit.sCraftId) : id;
+    const skillId = actionType === 'ultimate' ? (id || unit.ultId) : id;
     const skill = isAttack ? null : SKILLS[skillId];
     if (!isAttack && !skill) return [];
 
@@ -2575,8 +2575,8 @@ export class BattleEngine {
       aoeTiles = getAoETiles(skill.shape || 'single', unit, aoeCenter, unit.team, this.units);
     }
 
-    const isSCraft = skill?.category === 'scraft';
-    const overchargeMult = isSCraft ? (1 + Math.max(0, Math.max(100, unit.cp || 100) - 100) / 200) : 1.0;
+    const isUlt = skill?.category === 'ultimate';
+    const overchargeMult = isUlt ? (1 + Math.max(0, Math.max(100, unit.cp || 100) - 100) / 200) : 1.0;
     const seen = new Set();
 
     if (isAttack || skill.targetType === 'enemy') {
@@ -2594,7 +2594,7 @@ export class BattleEngine {
           flank: calc.flank.flank,
           flankMult: calc.flank.multiplier,
           elemRelation: calc.elemMult > 1.1 ? 'weak' : calc.elemMult < 0.9 ? 'resist' : 'neutral',
-          guaranteedHit: calc.isMagic || isSCraft || calc.flank.flank === 'BACK',
+          guaranteedHit: calc.isMagic || isUlt || calc.flank.flank === 'BACK',
           hasCombo: calc.hasCombo,
           knockback: Boolean(skill?.knockback),
           hitChance: calc.hitChance,
@@ -2778,12 +2778,12 @@ export class BattleEngine {
       unit.dir = dirToward(unit.col, unit.row, tCol, tRow);
     }
 
-    const isSCraft = skill.category === 'scraft';
+    const isUlt = skill.category === 'ultimate';
     let overchargeMult = 1.0;
     let consumedCp = 0;
 
     unit.mp = Math.max(0, (unit.mp || 0) - getSkillMpCost(unit, skill));
-    if (isSCraft) {
+    if (isUlt) {
       consumedCp = Math.max(100, unit.cp || 100);
       unit.cp = 0;
       if (this.coach?.unitId === unit.id) {
@@ -2799,10 +2799,10 @@ export class BattleEngine {
     const isBow = String(skill.vfx || '').startsWith('arrow_');
     const isCaster = Boolean(skill.isMagic || skill.targetType === 'ally');
 
-    const staged = isSCraft && animate && Boolean(getUltimate(skillId));
-    if (isSCraft) {
+    const staged = isUlt && animate && Boolean(getUltimate(skillId));
+    if (isUlt) {
       if (!staged) {
-        this.sCraftCutIn = {
+        this.ultCutIn = {
           unit,
           skill,
           overchargeMult,
@@ -2810,7 +2810,7 @@ export class BattleEngine {
           timer: 1.1,
           duration: 1.1,
         };
-        this._playSfx('scraft');
+        this._playSfx('ultimate');
       }
       this._log(`${unit.name}의 성흔 오의 【${skill.name}】 발동!`);
     } else if (!animate) {
@@ -2821,7 +2821,7 @@ export class BattleEngine {
       this._beginVisualDeferral();
     }
 
-    if (isSCraft && !staged && consumedCp >= 115) {
+    if (isUlt && !staged && consumedCp >= 115) {
       this._addFloatingText(
         unit.col,
         unit.row,
@@ -2879,10 +2879,10 @@ export class BattleEngine {
     }
 
     unit.hasActed = true;
-    let animDur = isSCraft ? 1.15 : 0.48;
+    let animDur = isUlt ? 1.15 : 0.48;
 
     if (animate) {
-      if (!isSCraft) {
+      if (!isUlt) {
         this._playImpactSfx(skill.sfx || (skill.isMagic ? 'fire' : 'slash'));
       }
       const batch = this._takeDeferredBatch(targets);
@@ -2907,7 +2907,7 @@ export class BattleEngine {
           this._startUnitPose(unit, ult.stance === 'bow' ? 'attack' : 'cast', span - 0.8, { startDelay: lead + 0.4, floatPx: ult.stance === 'bow' ? 0 : 7 });
         }
         animDur = this._scheduleUltimate(ult, batch);
-      } else if (isSCraft) {
+      } else if (isUlt) {
         this._startUnitPose(unit, 'cast', 0.56, { floatPx: 4 });
         this.particles?.spawnBattleVfx?.('cast_circle', unit.col, unit.row, { element: skill.element || 'fire' });
         if (skill.targetType === 'enemy' && !isCaster && !isBow) {
@@ -3240,7 +3240,7 @@ export class BattleEngine {
 
   _canCounter(defender, attacker, skill, flankId, { gear = false } = {}) {
     return Boolean(
-      (defender.defending || (gear && defender.gear?.counter)) && defender.hp > 0 && !skill?.isMagic && skill?.category !== 'scraft' &&
+      (defender.defending || (gear && defender.gear?.counter)) && defender.hp > 0 && !skill?.isMagic && skill?.category !== 'ultimate' &&
       flankId === 'FRONT' && !this.hasStatus(defender, 'stun') &&
       manhattan(attacker.col, attacker.row, defender.col, defender.row) === 1,
     );
@@ -3285,10 +3285,10 @@ export class BattleEngine {
       dmg = Math.max(1, Math.round(dmg * 0.5));
     }
 
-    const isSCraft = skill?.category === 'scraft';
-    const sureHit = isMagic || isSCraft || flank.flank === 'BACK';
+    const isUlt = skill?.category === 'ultimate';
+    const sureHit = isMagic || isUlt || flank.flank === 'BACK';
     const hitChance = (sureHit ? 1 : 1 - Math.max(0, Math.min(0.45, safeNum(target.eva, 0) + mods.evaBonus)))
-      * (!isMagic && !isSCraft && isBlinded(attacker) ? 1 - BLIND_MISS : 1);
+      * (!isMagic && !isUlt && isBlinded(attacker) ? 1 - BLIND_MISS : 1);
     const critChance = attacker.turnBonus === 'crit' ? 1 : Math.min(0.95, safeNum(attacker.crit, 0.08) + flank.critBonus);
 
     const singleTarget = !skill || (skill.shape || 'single') === 'single';
@@ -3353,7 +3353,7 @@ export class BattleEngine {
     if (!attacker || !target || target.hp <= 0) return;
 
     const isMagic = Boolean(skill?.isMagic);
-    const isSCraft = skill?.category === 'scraft';
+    const isUlt = skill?.category === 'ultimate';
     const hits = Math.max(1, safeInt(skill?.hits, 1));
     const overchargeMult = safeNum(strikeOpts?.overchargeMult, 1.0);
     const hasCombo = Boolean(
@@ -3374,14 +3374,14 @@ export class BattleEngine {
     const hpBefore = target.hp;
     const hitLog = [];
 
-    if (!isMagic && !isSCraft && isBlinded(attacker) && this.rng.chance(BLIND_MISS)) {
+    if (!isMagic && !isUlt && isBlinded(attacker) && this.rng.chance(BLIND_MISS)) {
       this._addFloatingText(target.col, target.row, '헛손질!', '#bdc3c7');
       this._queueDeferredImpact('miss', attacker, target, false);
       this._log(`${attacker.name}은(는) 앞이 보이지 않아 헛손질했다!`);
       return;
     }
-    // Evasion check for physical non-SCraft, non-BACK strikes
-    if (!isMagic && !isSCraft && flank.flank !== 'BACK') {
+    // Evasion check for physical non-ultimate, non-BACK strikes
+    if (!isMagic && !isUlt && flank.flank !== 'BACK') {
       const evaChance = Math.max(0, Math.min(0.45, safeNum(target.eva, 0) + mods.evaBonus));
       if (this.rng.chance(evaChance)) {
         this._addFloatingText(target.col, target.row, 'MISS!', '#bdc3c7');
@@ -3843,7 +3843,7 @@ export class BattleEngine {
         color: '#e74c3c',
         timer: 2.2,
       };
-      this._playSfx('scraft');
+      this._playSfx('ultimate');
       this.particles?.triggerShake?.(7, 0.5);
       this.onBossPhase2?.({
         boss: valen,
@@ -4018,12 +4018,12 @@ export class BattleEngine {
         this._beginVisualDeferral();
         ult = this._beginUltimate(novaSkill, { unit: enemy, tiles, delay: actionDelay });
       } else {
-        this.sCraftCutIn = { unit: enemy, skill: novaSkill, timer: 0.95, duration: 0.95 };
-        this._playSfx('scraft');
+        this.ultCutIn = { unit: enemy, skill: novaSkill, timer: 0.95, duration: 0.95 };
+        this._playSfx('ultimate');
       }
       const struck = [];
       for (const t of tiles) {
-        this._emitVfx('scraft_abyss', t.col, t.row);
+        this._emitVfx('ult_abyss', t.col, t.row);
         const target = this.getUnitAt(t.col, t.row);
         if (target && target.team === 'hero') {
           struck.push(target);

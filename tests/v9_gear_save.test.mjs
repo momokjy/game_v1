@@ -285,6 +285,29 @@ test('v9 save: a v8 save opens with nothing lost', () => {
   assert.equal(engine.difficulty, DIFFICULTIES.normal);
 });
 
+test('v9 save: a save that still uses the old ultimate field name keeps every ultimate', () => {
+  const store = new Map();
+  const saves = new SaveManager({ getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) });
+  const old = createInitialGameState(party(['kaien', 'seria', 'raven', 'aira'], 8));
+  old.reserve = ['marco', 'mongle'].map((id) => createRecruitHero(id, 6));
+  const want = {};
+  for (const h of [...old.party, ...old.reserve]) {
+    want[h.id] = h.ultId;
+    h.sCraftId = h.ultId; // 2026-12-23 전 세이브는 이 이름으로 저장했다
+    delete h.ultId;
+  }
+  saves.save(SAVE_SLOTS.SLOT_1, old);
+
+  const s = normalizeLoadedState(saves.load(SAVE_SLOTS.SLOT_1).state);
+  for (const h of [...s.party, ...s.reserve]) {
+    assert.ok(want[h.id], `${h.id} has an ultimate to begin with`);
+    assert.equal(h.ultId, want[h.id]);
+    assert.equal('sCraftId' in h, false, 'the old field is gone after loading');
+  }
+  const engine = new BattleEngine(s, 'grp_sanctum_valen', { rng: createRNG(1), instant: true });
+  assert.equal(engine.units.find((u) => u.id === 'kaien')?.ultId, 'sc_crimson_dawn');
+});
+
 // ---------------------------------------------------------------------------
 // 새 그림 넣는 자리
 // ---------------------------------------------------------------------------

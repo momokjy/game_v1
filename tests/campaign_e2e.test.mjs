@@ -183,7 +183,7 @@ function runHeroTurn(engine) {
   // Heal injured allies (< 70% HP) or revive fallen allies
   const allHeroes = engine.getHeroes(false);
   const fallen = allHeroes.filter((h) => h.hp <= 0);
-  if (fallen.length > 0 && hero.sCraftId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+  if (fallen.length > 0 && hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
     engine.executeSkill('sc_saint_miracle', hero.col, hero.row);
     return;
   }
@@ -198,7 +198,7 @@ function runHeroTurn(engine) {
     }
   }
   const injured = heroes.filter((h) => h.hp / h.maxHp < 0.70).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
-  if (injured.length > 0 && hero.sCraftId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+  if (injured.length > 0 && hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
     engine.executeSkill('sc_saint_miracle', hero.col, hero.row);
     return;
   }
@@ -240,11 +240,11 @@ function runHeroTurn(engine) {
   const safeReachable = reachable.filter((t) => !dangerSet.has(`${t.col},${t.row}`));
   const moveCandidates = safeReachable.length > 0 ? safeReachable : reachable;
 
-  if (hero.sCraftId && engine.canUseSkill(hero, hero.sCraftId)) {
-    const sc = SKILLS[hero.sCraftId];
+  if (hero.ultId && engine.canUseSkill(hero, hero.ultId)) {
+    const sc = SKILLS[hero.ultId];
     if (sc && sc.targetType === 'enemy') {
       if (sc.shape === 'all_enemies') {
-        engine.executeSkill(hero.sCraftId, targets[0].col, targets[0].row);
+        engine.executeSkill(hero.ultId, targets[0].col, targets[0].row);
         return;
       }
       for (const tile of moveCandidates) {
@@ -252,7 +252,7 @@ function runHeroTurn(engine) {
           const d = manhattan(tile.col, tile.row, t.col, t.row);
           if (d >= (sc.minRange ?? 1) && d <= (sc.range ?? 2)) {
             if (tile.col !== hero.col || tile.row !== hero.row) engine.moveActiveUnit(tile.col, tile.row);
-            engine.executeSkill(hero.sCraftId, t.col, t.row);
+            engine.executeSkill(hero.ultId, t.col, t.row);
             return;
           }
         }

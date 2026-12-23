@@ -28,7 +28,7 @@ function createMemoryStorage() {
   };
 }
 
-test('Render smoke test across all scenes, all 5 maps, all 5 menu tabs, battle AoE & S-Craft cut-in', () => {
+test('Render smoke test across all scenes, all 5 maps, all 5 menu tabs, battle AoE & ultimate cut-in', () => {
   installMockSurfaces();
   try {
     const canvas = createMockCanvas(DISPLAY_WIDTH, DISPLAY_HEIGHT);
@@ -83,22 +83,22 @@ test('Render smoke test across all scenes, all 5 maps, all 5 menu tabs, battle A
     app.gameState.scene = SCENES.GUILD;
     assertRendered('GUILD');
 
-    // 7. BATTLE with AoE preview & S-Craft cut-in
+    // 7. BATTLE with AoE preview & ultimate cut-in
     app.startBattle('grp_sanctum_valen', 'preemptive');
     app.battleEngine.skipIntro();
     const activeHero = app.battleEngine.activeUnit;
     activeHero.cp = 100;
-    app.battleEngine.beginTargetSelect('scraft', activeHero.sCraftId);
+    app.battleEngine.beginTargetSelect('ultimate', activeHero.ultId);
     app.battleUI.hoverCol = 8;
     app.battleUI.hoverRow = 2;
     app.battleUI.previewTiles = app.battleEngine.getAoEPreview(8, 2);
     assert.ok(app.battleEngine.previewAoETiles.length > 0);
     assertRendered('BATTLE(AoE preview)');
 
-    // Execute S-Craft so sCraftCutIn is active
+    // Execute ultimate so ultCutIn is active
     app.battleEngine.confirmTarget(8, 2, { animate: true, ignoreRange: true });
-    assert.ok(app.battleEngine.sCraftCutIn !== null);
-    assertRendered('BATTLE(S-Craft cut-in)');
+    assert.ok(app.battleEngine.ultCutIn !== null);
+    assertRendered('BATTLE(ultimate cut-in)');
 
     // 8. ENDING
     app.gameState.flags.gameCleared = true;

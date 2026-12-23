@@ -56,7 +56,7 @@ function runTacticalHeroTurn(engine) {
 
   // 1. Emergency heal if any ally below 55% HP
   const injured = heroes.filter((h) => h.hp / h.maxHp < 0.55).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
-  if (injured.length > 0 && hero.sCraftId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+  if (injured.length > 0 && hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
     engine.executeSkill('sc_saint_miracle', hero.col, hero.row);
     return;
   }
@@ -94,12 +94,12 @@ function runTacticalHeroTurn(engine) {
   const safeReachable = reachable.filter((t) => !dangerSet.has(`${t.col},${t.row}`));
   const moveCandidates = safeReachable.length > 0 ? safeReachable : reachable;
 
-  // Try S-Craft if ready
-  if (hero.sCraftId && engine.canUseSkill(hero, hero.sCraftId)) {
-    const sc = SKILLS[hero.sCraftId];
+  // Try ultimate if ready
+  if (hero.ultId && engine.canUseSkill(hero, hero.ultId)) {
+    const sc = SKILLS[hero.ultId];
     if (sc && sc.targetType === 'enemy') {
       if (sc.shape === 'all_enemies') {
-        engine.executeSkill(hero.sCraftId, priorityTargets[0].col, priorityTargets[0].row);
+        engine.executeSkill(hero.ultId, priorityTargets[0].col, priorityTargets[0].row);
         return;
       }
       for (const tile of moveCandidates) {
@@ -107,7 +107,7 @@ function runTacticalHeroTurn(engine) {
           const d = manhattan(tile.col, tile.row, t.col, t.row);
           if (d >= (sc.minRange ?? 1) && d <= (sc.range ?? 2)) {
             if (tile.col !== hero.col || tile.row !== hero.row) engine.moveActiveUnit(tile.col, tile.row);
-            engine.executeSkill(hero.sCraftId, t.col, t.row);
+            engine.executeSkill(hero.ultId, t.col, t.row);
             return;
           }
         }
@@ -270,7 +270,7 @@ test('grid pathfinding, reachability (obstacles block, allies pass-through), AoE
   assert.equal(computeFlankBonus({ col: 4, row: 2 }, { col: 5, row: 2 }, 'left').multiplier, 1.0);
 });
 
-test('BattleEngine CTB turn queue, preemptive vs ambush, CP & S-Craft, statuses, and retryBattle snapshot', () => {
+test('BattleEngine CTB turn queue, preemptive vs ambush, CP & ultimate, statuses, and retryBattle snapshot', () => {
   const gsPre = createInitialGameState(getStarterParty());
   const preEngine = new BattleEngine(gsPre, 'grp_road_slimes', { mode: 'preemptive', instant: true, rng: createRNG(1) });
   const preQueue = preEngine.getTurnQueue(8);
@@ -284,7 +284,7 @@ test('BattleEngine CTB turn queue, preemptive vs ambush, CP & S-Craft, statuses,
   assert.equal(ambEngine.activeUnit.team, 'enemy');
   assert.equal(ambEngine.getHeroes()[0].dir, 'left');
 
-  // CP gain & S-Craft sc_crimson_dawn + sc_saint_miracle
+  // CP gain & ultimate sc_crimson_dawn + sc_saint_miracle
   const gs = createInitialGameState(getStarterParty());
   gs.party[0].cp = 100;
   gs.party[1].cp = 100;
@@ -301,7 +301,7 @@ test('BattleEngine CTB turn queue, preemptive vs ambush, CP & S-Craft, statuses,
   slime.row = kaien.row;
   assert.equal(eng.executeSkill('sc_crimson_dawn', slime.col, slime.row), true);
   assert.equal(kaien.cp, 0);
-  assert.ok(eng.sCraftCutIn !== null);
+  assert.ok(eng.ultCutIn !== null);
 
   // Advance to seria's turn and test sc_saint_miracle + shield/status
   while (eng.activeUnit?.id !== 'seria') {

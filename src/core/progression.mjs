@@ -110,6 +110,11 @@ export function normalizeLoadedState(state) {
     if (!hero.equipment) hero.equipment = {};
     for (const slot of EQUIPMENT_SLOTS) if (hero.equipment[slot] === undefined || (hero.equipment[slot] && !ITEMS[hero.equipment[slot]])) hero.equipment[slot] = null;
     if (!Array.isArray(hero.skills)) hero.skills = [];
+    // 2026-12-23 전 세이브는 오의 기술 id를 옛 필드 이름(sCraftId)에 담았다. 지금 이름(ultId)으로 옮긴다.
+    if (hero.sCraftId !== undefined) {
+      if (hero.ultId == null) hero.ultId = hero.sCraftId;
+      delete hero.sCraftId;
+    }
     ensureBlessings(hero, state.flags);
   }
   syncCodex(state);

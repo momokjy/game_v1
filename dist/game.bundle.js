@@ -202,7 +202,7 @@ const SFX_IDS = Object.freeze([
   'buff',
   'hit',
   'levelup',
-  'scraft',
+  'ultimate',
   'break',
   'guard',
   'charge',
@@ -861,7 +861,7 @@ function createHeroInstance(def, level = 1) {
     minRng: def.minRng ?? 1,
     element: def.element || 'physical',
     portraitId: def.portraitId || def.id,
-    sCraftId: def.sCraftId || null,
+    ultId: def.ultId || null,
     skills: unlockedSkills.length > 0 ? unlockedSkills : [...(def.skills || [])],
     equipment: Object.fromEntries(EQUIPMENT_SLOTS.map((slot) => [slot, def.startEquip?.[slot] || null])),
   };
@@ -961,7 +961,7 @@ function defaultStarterParty() {
       mov: 4,
       rng: 1,
       minRng: 1,
-      sCraftId: 'sc_crimson_dawn',
+      ultId: 'sc_crimson_dawn',
       skills: ['sk_gale_slash', 'sk_guard_shout'],
       startEquip: { weapon: 'eq_bronze_sword', armor: 'eq_leather_mail', accessory: null },
     }, 1),
@@ -981,7 +981,7 @@ function defaultStarterParty() {
       mov: 3,
       rng: 2,
       minRng: 1,
-      sCraftId: 'sc_saint_miracle',
+      ultId: 'sc_saint_miracle',
       skills: ['sk_heal_prayer', 'sk_holy_judgment'],
       startEquip: { weapon: 'eq_oak_staff', armor: 'eq_acolyte_robe', accessory: null },
     }, 1),
@@ -1156,7 +1156,7 @@ const COMPANION_DEFS = Object.freeze({
     mov: 3, rng: 2, minRng: 1, startCp: 30,
     growth: { hp: 28, mp: 3, atk: 3.5, def: 3.5, mag: 1.2, spd: 1.4 },
     trait: { id: 'bulwark', name: '철벽', desc: '바로 곁에 선 아군이 받는 피해를 18% 줄인다' },
-    sCraftId: 'sc_unfallen_citadel',
+    ultId: 'sc_unfallen_citadel',
     skills: ['sk_spear_thrust', 'sk_provoke'],
     skillProgression: prog([1, 'sk_spear_thrust'], [1, 'sk_provoke'], [3, 'sk_shield_bash'], [5, 'sk_phalanx'], [7, 'sk_long_reach']),
     startEquip: { weapon: 'eq_guard_spear', armor: 'eq_chainmail', head: 'eq_iron_cap' },
@@ -1174,7 +1174,7 @@ const COMPANION_DEFS = Object.freeze({
     mov: 4, rng: 3, minRng: 1, startCp: 40,
     growth: { hp: 17, mp: 9, atk: 1.8, def: 1.9, mag: 3.5, spd: 2.2 },
     trait: { id: 'resonance', name: '여운', desc: '기술을 쓸 때마다 다른 아군 모두의 투지가 6 오른다' },
-    sCraftId: 'sc_starlight_finale',
+    ultId: 'sc_starlight_finale',
     skills: ['sk_battle_hymn', 'sk_lullaby'],
     skillProgression: prog([1, 'sk_battle_hymn'], [2, 'sk_lullaby'], [4, 'sk_encore'], [5, 'sk_spring_song'], [7, 'sk_mana_ballad']),
     startEquip: { weapon: 'eq_pine_lute', armor: 'eq_traveler_cloak', head: 'eq_flower_crown' },
@@ -1192,7 +1192,7 @@ const COMPANION_DEFS = Object.freeze({
     mov: 3, rng: 1, minRng: 1, startCp: 25,
     growth: { hp: 26, mp: 3, atk: 4.7, def: 2.9, mag: 1.1, spd: 1.3 },
     trait: { id: 'breaker', name: '파쇄', desc: '영창을 흔드는 힘이 50% 세고, 무방비가 된 적에게 피해 +15%' },
-    sCraftId: 'sc_earthsplitter',
+    ultId: 'sc_earthsplitter',
     skills: ['sk_armor_crush', 'sk_hot_iron'],
     skillProgression: prog([1, 'sk_armor_crush'], [2, 'sk_hot_iron'], [3, 'sk_whetstone'], [5, 'sk_ground_slam'], [7, 'sk_forge_will']),
     startEquip: { weapon: 'eq_forge_hammer', armor: 'eq_leather_mail', head: null },
@@ -1211,7 +1211,7 @@ const COMPANION_DEFS = Object.freeze({
     mov: 5, rng: 1, minRng: 1, startCp: 30,
     growth: { hp: 18, mp: 4, atk: 3.9, def: 1.9, mag: 1.6, spd: 2.6 },
     trait: { id: 'ambusher', name: '기습의 명수', desc: '측면과 배후를 찌를 때 피해 +15%, 전투에서 얻는 골드 +10%' },
-    sCraftId: 'sc_moonless_heist',
+    ultId: 'sc_moonless_heist',
     skills: ['sk_snatch', 'sk_shadow_step'],
     skillProgression: prog([1, 'sk_snatch'], [2, 'sk_shadow_step'], [3, 'sk_venom_edge'], [5, 'sk_smoke_bomb'], [7, 'sk_death_mark']),
     startEquip: { weapon: 'eq_rusty_dirk', armor: 'eq_ranger_vest', head: 'eq_leather_hood' },
@@ -1229,7 +1229,7 @@ const COMPANION_DEFS = Object.freeze({
     mov: 3, rng: 2, minRng: 1, startCp: 30,
     growth: { hp: 24, mp: 7, atk: 2.7, def: 2.2, mag: 3.3, spd: 1.7 },
     trait: { id: 'squishy', name: '말랑한 몸', desc: '물리 피해를 22% 덜 받고, 충돌 피해를 입지 않는다' },
-    sCraftId: 'sc_royal_bounce',
+    ultId: 'sc_royal_bounce',
     skills: ['sk_jelly_heal', 'sk_sticky_goo'],
     skillProgression: prog([1, 'sk_jelly_heal'], [2, 'sk_sticky_goo'], [3, 'sk_body_slam'], [5, 'sk_bubble_shield'], [7, 'sk_copycat']),
     startEquip: { weapon: 'eq_jelly_bell', armor: null, head: 'eq_flower_crown' },
@@ -1248,7 +1248,7 @@ const base = {
 };
 const make = (id, name, over, desc) => Object.freeze({ ...base, id, name, ...over, desc });
 const song = { category: 'magic', element: 'holy', isMagic: true, targetType: 'ally', power: 0, minRange: 0, vfx: 'buff_gold', sfx: 'buff' };
-const ult = { category: 'scraft', cpCost: 100, sfx: 'scraft' };
+const ult = { category: 'ultimate', cpCost: 100, sfx: 'ultimate' };
 
 const LIST = [
   // 마르코
@@ -1257,35 +1257,35 @@ const LIST = [
   make('sk_shield_bash', '방패 밀치기', { cpCost: 25, power: 1.25, knockback: 1, poiseBonus: 14, statusEffect: { id: 'stun', chance: 0.35, duration: 1 }, sfx: 'guard' }, '방패로 들이받아 1칸 밀어낸다. 가끔 기절시키고 영창을 크게 흔든다.'),
   make('sk_phalanx', '방진', { cpCost: 35, targetType: 'ally', shape: 'square3x3', range: 0, minRange: 0, centerOnSelf: true, power: 0, buffEffect: { id: 'shield', duration: 3, value: 0.22 }, vfx: 'buff_gold', sfx: 'guard' }, '자신과 둘레의 아군에게 최대 HP의 22%만큼 보호막을 씌운다.'),
   make('sk_long_reach', '성벽 너머로', { cpCost: 40, range: 3, power: 2.05, armorPierce: 0.3 }, '3칸 떨어진 적까지 창을 내지른다. 방어력의 30%를 무시한다.'),
-  make('sc_unfallen_citadel', '무너지지 않는 성채', { ...ult, shape: 'all_enemies', range: 9, power: 1.9, hits: 3, partyBuffs: [{ id: 'shield', duration: 3, value: 0.35 }, { id: 'def_up', duration: 3, value: 0.25 }], vfx: 'scraft_holy' }, '빛의 성벽을 세워 적 모두를 들이받고, 아군 전원에게 튼튼한 보호막과 방어 상승을 준다.'),
+  make('sc_unfallen_citadel', '무너지지 않는 성채', { ...ult, shape: 'all_enemies', range: 9, power: 1.9, hits: 3, partyBuffs: [{ id: 'shield', duration: 3, value: 0.35 }, { id: 'def_up', duration: 3, value: 0.25 }], vfx: 'ult_holy' }, '빛의 성벽을 세워 적 모두를 들이받고, 아군 전원에게 튼튼한 보호막과 방어 상승을 준다.'),
   // 엘렌
   make('sk_battle_hymn', '개선 행진곡', { ...song, mpCost: 10, shape: 'all_allies', range: 9, buffEffect: { id: 'atk_up', duration: 3, value: 0.2 }, extraBuff: { id: 'mag_up', duration: 3, value: 0.2 } }, '아군 전원의 공격력과 마력을 3턴 동안 20% 올린다.'),
   make('sk_lullaby', '안개 자장가', { category: 'magic', element: 'holy', isMagic: true, mpCost: 8, shape: 'cross', range: 4, power: 0.95, statusEffect: { id: 'slow', chance: 0.85, duration: 3 }, vfx: 'holy_beam', sfx: 'heal' }, '나른한 선율로 십자 범위의 적을 둔하게 만든다.'),
   make('sk_encore', '앙코르', { ...song, mpCost: 14, range: 5, advance: 70, notSelf: true }, '아군 1명의 차례를 크게 앞당긴다. 큰 기술을 연달아 쓰게 할 수 있다.'),
   make('sk_spring_song', '봄의 노래', { ...song, mpCost: 16, shape: 'all_allies', range: 9, power: 0.5, healRatio: 0.12, buffEffect: { id: 'regen', duration: 3, value: 0.08 }, vfx: 'heal', sfx: 'heal' }, '아군 전원을 조금 회복하고, 3턴 동안 차례마다 HP를 8%씩 되찾게 한다.'),
   make('sk_mana_ballad', '별빛 발라드', { ...song, mpCost: 20, shape: 'all_allies', range: 9, grantCp: 22, cleanse: true }, '아군 전원의 투지를 22 올리고 나쁜 상태를 씻어 낸다.'),
-  make('sc_starlight_finale', '별빛 피날레', { ...ult, element: 'holy', isMagic: true, targetType: 'ally', shape: 'all_allies', range: 9, minRange: 0, power: 1.2, healRatio: 0.4, advance: 55, buffEffect: { id: 'atk_up', duration: 3, value: 0.35 }, extraBuff: { id: 'mag_up', duration: 3, value: 0.35 }, vfx: 'scraft_holy' }, '아군 전원을 회복하고 공격력·마력을 35% 올리며 차례까지 앞당긴다.'),
+  make('sc_starlight_finale', '별빛 피날레', { ...ult, element: 'holy', isMagic: true, targetType: 'ally', shape: 'all_allies', range: 9, minRange: 0, power: 1.2, healRatio: 0.4, advance: 55, buffEffect: { id: 'atk_up', duration: 3, value: 0.35 }, extraBuff: { id: 'mag_up', duration: 3, value: 0.35 }, vfx: 'ult_holy' }, '아군 전원을 회복하고 공격력·마력을 35% 올리며 차례까지 앞당긴다.'),
   // 브론
   make('sk_armor_crush', '갑옷 부수기', { cpCost: 20, power: 1.35, poiseBonus: 16, statusEffect: { id: 'armor_break', chance: 0.9, duration: 3 }, sfx: 'hit' }, '3턴 동안 적의 방어력을 30% 깎는다. 영창을 크게 흔든다.'),
   make('sk_hot_iron', '달군 쇠', { cpCost: 25, element: 'fire', power: 1.6, statusEffect: { id: 'burn', chance: 0.7, duration: 3 }, vfx: 'fire_slash', sfx: 'fire' }, '벌겋게 달군 망치로 내리쳐 화염 피해와 화상을 입힌다.'),
   make('sk_whetstone', '날 세우기', { cpCost: 20, targetType: 'ally', range: 3, minRange: 0, power: 0, buffEffect: { id: 'atk_up', duration: 4, value: 0.35 }, vfx: 'buff_gold', sfx: 'guard' }, '아군 1명의 무기를 갈아 4턴 동안 공격력을 35% 올린다.'),
   make('sk_ground_slam', '대지 울리기', { cpCost: 35, shape: 'square3x3', minRange: 0, centerOnSelf: true, power: 1.45, poiseBonus: 10, statusEffect: { id: 'slow', chance: 0.7, duration: 2 }, vfx: 'earth', sfx: 'ult_stone' }, '둘레 3×3의 적을 뒤흔들어 둔하게 만든다.'),
   make('sk_forge_will', '꺼지지 않는 화로', { cpCost: 30, targetType: 'self', shape: 'self', range: 0, minRange: 0, power: 0, healRatio: 0.25, buffEffect: { id: 'atk_up', duration: 3, value: 0.45 }, extraBuff: { id: 'regen', duration: 3, value: 0.08 }, vfx: 'buff_gold', sfx: 'fire' }, '상처를 달구어 아물게 하고 공격력을 45% 올린다.'),
-  make('sc_earthsplitter', '대지를 가르는 망치', { ...ult, element: 'fire', shape: 'square3x3', range: 2, power: 3.5, hits: 2, poiseBonus: 60, delayAction: 25, statusEffect: { id: 'armor_break', chance: 1, duration: 3 }, vfx: 'scraft_crimson' }, '3×3 범위를 산산이 부순다. 어떤 영창도 버티기 어렵고, 방어력까지 깎는다.'),
+  make('sc_earthsplitter', '대지를 가르는 망치', { ...ult, element: 'fire', shape: 'square3x3', range: 2, power: 3.5, hits: 2, poiseBonus: 60, delayAction: 25, statusEffect: { id: 'armor_break', chance: 1, duration: 3 }, vfx: 'ult_crimson' }, '3×3 범위를 산산이 부순다. 어떤 영창도 버티기 어렵고, 방어력까지 깎는다.'),
   // 가렛
   make('sk_snatch', '슬쩍하기', { cpCost: 10, power: 0.9, steal: 0.75 }, '적을 베며 물건을 훔친다. 적 하나에게서 한 번만 훔칠 수 있다.'),
   make('sk_shadow_step', '그림자 걸음', { cpCost: 25, range: 4, power: 1.35, dash: 'behind', vfx: 'dark_mist' }, '4칸 안의 적 등 뒤로 순식간에 파고들어 찌른다.'),
   make('sk_venom_edge', '독니 베기', { cpCost: 20, power: 1.25, statusEffect: { id: 'poison', chance: 0.9, duration: 3 }, bonusVsStatus: ['slow', 'stun', 'blind'], comboMult: 1.3 }, '칼날에 바른 독으로 중독시킨다. 둔화·기절·실명에 걸린 적에게 1.3배.'),
   make('sk_smoke_bomb', '연막탄', { cpCost: 30, shape: 'square3x3', range: 3, power: 0.6, statusEffect: { id: 'blind', chance: 0.85, duration: 2 }, vfx: 'dark_mist', sfx: 'hit' }, '3×3의 적을 눈멀게 한다. 눈먼 적의 물리 공격은 절반 가까이 빗나간다.'),
   make('sk_death_mark', '죽음의 표식', { cpCost: 30, range: 5, power: 0.8, statusEffect: { id: 'mark', chance: 1, duration: 3 }, vfx: 'dark_mist' }, '3턴 동안 그 적이 받는 모든 피해를 20% 늘린다.'),
-  make('sc_moonless_heist', '달 없는 밤의 도둑', { ...ult, element: 'dark', range: 5, power: 3.9, hits: 6, steal: 1, statusEffect: { id: 'mark', chance: 1, duration: 2 }, vfx: 'scraft_abyss' }, '불이 꺼진 사이 여섯 번 베고 값진 물건을 반드시 하나 훔쳐 나온다.'),
+  make('sc_moonless_heist', '달 없는 밤의 도둑', { ...ult, element: 'dark', range: 5, power: 3.9, hits: 6, steal: 1, statusEffect: { id: 'mark', chance: 1, duration: 2 }, vfx: 'ult_abyss' }, '불이 꺼진 사이 여섯 번 베고 값진 물건을 반드시 하나 훔쳐 나온다.'),
   // 몽글이
   make('sk_jelly_heal', '젤리 나눠 주기', { ...song, element: 'ice', mpCost: 8, range: 3, power: 1.5, healRatio: 0.2, buffEffect: { id: 'regen', duration: 2, value: 0.06 }, vfx: 'heal', sfx: 'heal' }, '몸을 조금 떼어 아군 1명의 HP를 회복하고 2턴 동안 재생시킨다.'),
   make('sk_sticky_goo', '끈적끈적', { category: 'magic', isMagic: true, element: 'ice', mpCost: 8, shape: 'cross', range: 3, power: 1.1, statusEffect: { id: 'slow', chance: 0.9, duration: 2 }, vfx: 'ice', sfx: 'ice' }, '십자 범위의 적을 끈적한 젤리로 붙잡아 둔화시킨다.'),
   make('sk_body_slam', '온몸 박치기', { cpCost: 25, range: 2, power: 1.55, knockback: 1, sfx: 'ult_bounce' }, '튀어 올라 들이받고 1칸 밀쳐 낸다.'),
   make('sk_bubble_shield', '방울 껍질', { ...song, element: 'ice', mpCost: 14, range: 4, buffEffect: { id: 'shield', duration: 4, value: 0.4 }, cleanse: true }, '아군 1명을 커다란 방울로 감싼다. 최대 HP의 40%를 막고 나쁜 상태를 씻는다.'),
   make('sk_copycat', '따라쟁이 주문', { category: 'magic', isMagic: true, mpCost: 16, range: 4, power: 1.85, mimicWeakness: true, vfx: 'holy_beam', sfx: 'thunder' }, '상대가 가장 싫어하는 속성으로 몸을 바꿔 들이받는다.'),
-  make('sc_royal_bounce', '임금님 대점프', { ...ult, element: 'ice', shape: 'square3x3', range: 4, power: 3.0, hits: 2, knockback: 1, partyHeal: 0.3, vfx: 'scraft_storm' }, '하늘 높이 튀어 올라 3×3을 짓누르고, 튀는 젤리로 아군 전원의 HP를 30% 회복한다.'),
+  make('sc_royal_bounce', '임금님 대점프', { ...ult, element: 'ice', shape: 'square3x3', range: 4, power: 3.0, hits: 2, knockback: 1, partyHeal: 0.3, vfx: 'ult_storm' }, '하늘 높이 튀어 올라 3×3을 짓누르고, 튀는 젤리로 아군 전원의 HP를 30% 회복한다.'),
 ];
 
 const COMPANION_SKILLS = Object.freeze(Object.fromEntries(LIST.map((s) => [s.id, s])));
@@ -1330,7 +1330,7 @@ const HERO_DEFS = Object.freeze({
       spd: 1.8,
     },
     trait: { id: 'charge_instinct', name: '돌격 본능', desc: '이동한 칸마다 물리 피해 +4% (최대 +16%)' },
-    sCraftId: 'sc_crimson_dawn',
+    ultId: 'sc_crimson_dawn',
     skills: ['sk_gale_slash', 'sk_guard_shout'],
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_gale_slash' },
@@ -1375,7 +1375,7 @@ const HERO_DEFS = Object.freeze({
       spd: 1.7,
     },
     trait: { id: 'saint_grace', name: '성녀의 가호', desc: '차례를 시작할 때 자신과 인접 아군의 HP를 5% 회복' },
-    sCraftId: 'sc_saint_miracle',
+    ultId: 'sc_saint_miracle',
     skills: ['sk_heal_prayer', 'sk_holy_judgment'],
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_heal_prayer' },
@@ -1420,7 +1420,7 @@ const HERO_DEFS = Object.freeze({
       spd: 2.4,
     },
     trait: { id: 'marksman', name: '저격 본능', desc: '3칸 이상 떨어진 적에게 물리 피해 +12%' },
-    sCraftId: 'sc_tempest_barrage',
+    ultId: 'sc_tempest_barrage',
     skills: ['sk_piercing_arrow', 'sk_venom_shot'],
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_piercing_arrow' },
@@ -1465,7 +1465,7 @@ const HERO_DEFS = Object.freeze({
       spd: 2.0,
     },
     trait: { id: 'elemental_echo', name: '원소 잔향', desc: '약점을 찌르면 대상의 행동을 12만큼 추가로 늦춤' },
-    sCraftId: 'sc_astral_cataclysm',
+    ultId: 'sc_astral_cataclysm',
     skills: ['sk_fire_bolt', 'sk_ice_lance'],
     skillProgression: [
       { unlockLevel: 1, skillId: 'sk_fire_bolt' },
@@ -2347,6 +2347,11 @@ function normalizeLoadedState(state) {
     if (!hero.equipment) hero.equipment = {};
     for (const slot of EQUIPMENT_SLOTS) if (hero.equipment[slot] === undefined || (hero.equipment[slot] && !ITEMS[hero.equipment[slot]])) hero.equipment[slot] = null;
     if (!Array.isArray(hero.skills)) hero.skills = [];
+    // 2026-12-23 전 세이브는 오의 기술 id를 옛 필드 이름(sCraftId)에 담았다. 지금 이름(ultId)으로 옮긴다.
+    if (hero.sCraftId !== undefined) {
+      if (hero.ultId == null) hero.ultId = hero.sCraftId;
+      delete hero.sCraftId;
+    }
     ensureBlessings(hero, state.flags);
   }
   syncCodex(state);
@@ -6430,7 +6435,7 @@ const SKILL_LIST = [
   skill('sk_kings_hall', '왕의 회랑', { ...cast, pattern: 'far', element: 'ice', power: 1.75, poise: 92, vfx: 'ice_shard', sfx: 'ice', castHint: '왕의 곁만이 안전하다' }, '왕좌에서 먼 곳부터 얼어붙는다.'),
   skill('sk_crown_cleave', '왕관 베기', { element: 'dark', shape: 'line4', power: 1.5, statusEffect: { id: 'armor_break', chance: 0.5, duration: 2 }, sfx: 'slash' }, '대검으로 줄지어 선 이를 가른다.'),
   // 그림자 영웅
-  skill('sk_shadow_dawn', '그림자의 여명', { ...cast, element: 'dark', power: 1.9, poise: 96, vfx: 'scraft_abyss', sfx: 'ult_ink', castHint: '표시된 칸에서 벗어나라' }, '빛을 잃은 홍연이 3×3을 벤다.'),
+  skill('sk_shadow_dawn', '그림자의 여명', { ...cast, element: 'dark', power: 1.9, poise: 96, vfx: 'ult_abyss', sfx: 'ult_ink', castHint: '표시된 칸에서 벗어나라' }, '빛을 잃은 홍연이 3×3을 벤다.'),
   skill('sk_shadow_slash', '뒤집힌 질풍참', { element: 'dark', power: 1.4, sfx: 'slash' }, '거울 속의 칼날.'),
   skill('sk_shadow_arrow', '뒤집힌 화살', { element: 'dark', range: 5, minRange: 2, power: 1.35, vfx: 'arrow_hit', sfx: 'bow' }, '소리 없는 화살.'),
   skill('sk_shadow_meteor', '검은 별', { ...cast, ...spell, element: 'dark', power: 1.7, poise: 70, vfx: 'dark_mist', sfx: 'ult_ink' }, '빛을 삼키는 별이 떨어진다.'),
@@ -14597,11 +14602,11 @@ class ParticleSystem {
       this.spawnMagic(center.x, center.y, 'heal');
     } else if (id.includes('buff_crimson')) {
       this.spawnMagic(center.x, center.y, 'fire');
-    } else if (id.startsWith('scraft_')) {
-      const elem = id === 'scraft_holy' ? 'holy'
-        : id === 'scraft_wind' ? 'heal'
-        : id === 'scraft_astral' ? 'lightning'
-        : id === 'scraft_abyss' ? 'dark'
+    } else if (id.startsWith('ult_')) {
+      const elem = id === 'ult_holy' ? 'holy'
+        : id === 'ult_wind' ? 'heal'
+        : id === 'ult_astral' ? 'lightning'
+        : id === 'ult_abyss' ? 'dark'
         : 'fire';
       this.spawnSlash(center.x, center.y, '#ffe875');
       this.spawnSlash(center.x, center.y, PALETTE[elem === 'heal' ? 'emerald' : elem][0]);
@@ -19672,7 +19677,7 @@ class Renderer {
         }
       }
 
-      // Render motion afterimages during fast melee lunges / S-Crafts
+      // Render motion afterimages during fast melee lunges / ultimates
       if (Array.isArray(unit.afterimages) && unit.afterimages.length > 0 && typeof ctx.drawImage === 'function') {
         for (const ghost of unit.afterimages) {
           const gPose = ghost.poseKey || 'attack';
@@ -20791,7 +20796,7 @@ class SoundEngine {
           this._tone({ freq: f, type: 'square', startTime: t + i * 0.075, duration: i === 4 ? 0.34 : 0.11, gain: 0.15, fmRatio: 1, fmDepth: 75, target: out });
         });
         break;
-      case 'scraft':
+      case 'ultimate':
         this._tone({ freq: 220, slideToFreq: 880, type: 'sawtooth', startTime: t, duration: 0.22, gain: 0.22, fmRatio: 2, fmDepth: 220, target: out });
         this._noise({ startTime: t + 0.18, duration: 0.34, gain: 0.32, filterType: 'bandpass', filterFreq: 1800, slideFilterTo: 220, target: out });
         [523.25, 659.25, 783.99, 1046.5].forEach((f) => {
@@ -21092,7 +21097,7 @@ const SKILLS = Object.freeze({
   sc_crimson_dawn: {
     id: 'sc_crimson_dawn',
     name: '홍연의 여명',
-    category: 'scraft',
+    category: 'ultimate',
     element: 'fire',
     mpCost: 0,
     cpCost: 100,
@@ -21107,8 +21112,8 @@ const SKILLS = Object.freeze({
     buffEffect: null,
     delayAction: 15,
     hits: 3,
-    vfx: 'scraft_crimson',
-    sfx: 'scraft',
+    vfx: 'ult_crimson',
+    sfx: 'ultimate',
     desc: '성흔의 불꽃을 해방해 십자 범위의 적에게 3연속 필살 참격을 가한다.',
   },
 
@@ -21255,7 +21260,7 @@ const SKILLS = Object.freeze({
   sc_saint_miracle: {
     id: 'sc_saint_miracle',
     name: '성녀의 기적',
-    category: 'scraft',
+    category: 'ultimate',
     element: 'holy',
     mpCost: 0,
     cpCost: 100,
@@ -21272,8 +21277,8 @@ const SKILLS = Object.freeze({
     buffEffect: { id: 'def_up', duration: 3, value: 0.25 },
     delayAction: 0,
     hits: 1,
-    vfx: 'scraft_holy',
-    sfx: 'scraft',
+    vfx: 'ult_holy',
+    sfx: 'ultimate',
     desc: '기적의 광휘로 쓰러진 아군까지 부활시키며 전체 HP를 대량 회복하고 방어력을 높인다.',
   },
 
@@ -21399,7 +21404,7 @@ const SKILLS = Object.freeze({
   sc_tempest_barrage: {
     id: 'sc_tempest_barrage',
     name: '질풍노도 천공시',
-    category: 'scraft',
+    category: 'ultimate',
     element: 'physical',
     mpCost: 0,
     cpCost: 100,
@@ -21414,8 +21419,8 @@ const SKILLS = Object.freeze({
     buffEffect: null,
     delayAction: 20,
     hits: 4,
-    vfx: 'scraft_wind',
-    sfx: 'scraft',
+    vfx: 'ult_wind',
+    sfx: 'ultimate',
     desc: '하늘을 뒤덮는 화살 폭풍으로 전장의 모든 적에게 4연격과 행동 지연을 선사한다.',
   },
 
@@ -21539,7 +21544,7 @@ const SKILLS = Object.freeze({
   sc_astral_cataclysm: {
     id: 'sc_astral_cataclysm',
     name: '아스트랄 카타클리즘',
-    category: 'scraft',
+    category: 'ultimate',
     element: 'lightning',
     mpCost: 0,
     cpCost: 100,
@@ -21554,8 +21559,8 @@ const SKILLS = Object.freeze({
     buffEffect: null,
     delayAction: 0,
     hits: 3,
-    vfx: 'scraft_astral',
-    sfx: 'scraft',
+    vfx: 'ult_astral',
+    sfx: 'ultimate',
     desc: '삼원소의 격류를 하나로 엮어 전장의 모든 적에게 궁극의 천벌을 내린다.',
   },
 
@@ -21763,7 +21768,7 @@ const SKILLS = Object.freeze({
   sk_abyssal_nova: {
     id: 'sk_abyssal_nova',
     name: '심연의 대폭발',
-    category: 'scraft',
+    category: 'ultimate',
     element: 'dark',
     mpCost: 0,
     cpCost: 0,
@@ -21778,8 +21783,8 @@ const SKILLS = Object.freeze({
     buffEffect: null,
     delayAction: 10,
     hits: 2,
-    vfx: 'scraft_abyss',
-    sfx: 'scraft',
+    vfx: 'ult_abyss',
+    sfx: 'ultimate',
     desc: '성흔의 심연이 폭주하여 전장의 모든 존재를 집어삼킨다.',
   },
 
@@ -22037,8 +22042,8 @@ const SKILLS = Object.freeze({
     buffEffect: null,
     delayAction: 0,
     hits: 1,
-    vfx: 'scraft_abyss',
-    sfx: 'scraft',
+    vfx: 'ult_abyss',
+    sfx: 'ultimate',
     castHint: '빛나는 문양 위로 올라서라',
     desc: '전장 전체를 심연으로 가라앉힌다. 성흔의 문양만이 떠 있다.',
   },
@@ -22184,7 +22189,7 @@ function applyGearRegen(engine, unit) {
 function applyGearOnHit(engine, attacker, target, { dealt, skill = null, isMagic = false, hitCol, hitRow }) {
   const g = gearOf(attacker);
   if (dealt <= 0) return;
-  const scale = skill?.category === 'scraft' ? 0.5 : 1; // 오의 한 방으로 끝없이 차오르지 않게 한다
+  const scale = skill?.category === 'ultimate' ? 0.5 : 1; // 오의 한 방으로 끝없이 차오르지 않게 한다
   if (g.lifesteal && attacker.hp > 0 && attacker.hp < attacker.maxHp) {
     const amt = Math.max(1, Math.min(Math.round(attacker.maxHp * 0.25), Math.round(dealt * g.lifesteal * scale)));
     attacker.hp = Math.min(attacker.maxHp, attacker.hp + amt);
@@ -24863,7 +24868,7 @@ function planSupport(engine, hero, heroes, enemies, tiles, pickSafestTile) {
     return v;
   };
   let best = null;
-  for (const sid of [hero.sCraftId, ...(hero.skills || [])]) {
+  for (const sid of [hero.ultId, ...(hero.skills || [])]) {
     const sk = SKILLS[sid];
     if (!sk || (sk.targetType !== 'ally' && sk.targetType !== 'self') || !engine.canUseSkill(hero, sid)) continue;
     const safe = pickSafestTile(tiles.filter((t) => t.cost <= 2));
@@ -24886,14 +24891,14 @@ function planSupport(engine, hero, heroes, enemies, tiles, pickSafestTile) {
         }
       }
     }
-    if (sk.category === 'scraft') score *= heroes.length > 2 ? 0.9 : 0.7;
+    if (sk.category === 'ultimate') score *= heroes.length > 2 ? 0.9 : 0.7;
     if (score > (best?.score || 0)) {
       const self = target === hero;
       best = {
         score,
         plan: {
           moveTo: moveOrNull(hero, moveTile),
-          actionType: sk.category === 'scraft' ? 'scraft' : 'skill',
+          actionType: sk.category === 'ultimate' ? 'ultimate' : 'skill',
           skillId: sid,
           targetCol: self ? moveTile.col : target.col,
           targetRow: self ? moveTile.row : target.row,
@@ -24947,11 +24952,11 @@ function chooseHeroAutoAction(engine) {
   // 1. Revive fallen allies
   const fallen = allHeroes.filter((h) => h.hp <= 0);
   if (fallen.length > 0) {
-    if (hero.sCraftId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+    if (hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
       const safeTile = pickSafestTile(moveCandidates);
       return {
         moveTo: moveOrNull(hero, safeTile),
-        actionType: 'scraft',
+        actionType: 'ultimate',
         skillId: 'sc_saint_miracle',
         targetCol: safeTile.col,
         targetRow: safeTile.row,
@@ -24980,11 +24985,11 @@ function chooseHeroAutoAction(engine) {
 
   if (injured.length > 0) {
     const worstRatio = injured[0].hp / Math.max(1, injured[0].maxHp);
-    if ((injured.length >= 2 || worstRatio < 0.35) && hero.sCraftId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+    if ((injured.length >= 2 || worstRatio < 0.35) && hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
       const safeTile = pickSafestTile(moveCandidates);
       return {
         moveTo: moveOrNull(hero, safeTile),
-        actionType: 'scraft',
+        actionType: 'ultimate',
         skillId: 'sc_saint_miracle',
         targetCol: safeTile.col,
         targetRow: safeTile.row,
@@ -25046,8 +25051,8 @@ function chooseHeroAutoAction(engine) {
   const prioritySet = new Set(priorityTargets);
 
   const offSkills = [];
-  if (hero.sCraftId && engine.canUseSkill(hero, hero.sCraftId)) {
-    const sc = SKILLS[hero.sCraftId];
+  if (hero.ultId && engine.canUseSkill(hero, hero.ultId)) {
+    const sc = SKILLS[hero.ultId];
     if (sc && sc.targetType === 'enemy') offSkills.push(sc);
   }
   for (const sid of hero.skills || []) {
@@ -25078,10 +25083,10 @@ function chooseHeroAutoAction(engine) {
       else if (minEnemyDist <= 1) posScore -= 18;
     }
 
-    // Evaluate offensive skills & S-Craft
+    // Evaluate offensive skills & ultimate
     for (const sk of offSkills) {
-      const isSCraft = sk.category === 'scraft';
-      const ocMult = isSCraft ? overchargeMult : 1.0;
+      const isUlt = sk.category === 'ultimate';
+      const ocMult = isUlt ? overchargeMult : 1.0;
       const skMin = sk.minRange ?? 1;
       const skMax = sk.range ?? hero.rng ?? 1;
 
@@ -25137,7 +25142,7 @@ function chooseHeroAutoAction(engine) {
           bestScore = score;
           bestPlan = {
             moveTo: moveOrNull(hero, tile),
-            actionType: isSCraft ? 'scraft' : 'skill',
+            actionType: isUlt ? 'ultimate' : 'skill',
             skillId: sk.id,
             targetCol: targetTile.col,
             targetRow: targetTile.row,
@@ -25344,13 +25349,13 @@ function inferBackdrop(groupId = '') {
 
 function getActionCtbWeight(actionType, id = null) {
   if (actionType === 'defend') return 70;
-  if (actionType === 'scraft') return SKILLS[id]?.ctbWeight ?? 70;
+  if (actionType === 'ultimate') return SKILLS[id]?.ctbWeight ?? 70;
   if (actionType === 'wait') return 65;
   if (actionType === 'item') return 85;
   if (actionType === 'attack') return 100;
   if (actionType === 'skill' || actionType === 'craft' || actionType === 'magic') {
     const sk = SKILLS[id];
-    return sk?.ctbWeight ?? (sk?.category === 'scraft' ? 70 : sk?.isMagic ? 120 : 108);
+    return sk?.ctbWeight ?? (sk?.category === 'ultimate' ? 70 : sk?.isMagic ? 120 : 108);
   }
   return 100;
 }
@@ -25410,7 +25415,7 @@ class BattleEngine {
     this.valenPhase2 = false;
     this.telegraphedTiles = [];
     this.lastValenAction = null;
-    this.sCraftCutIn = null;
+    this.ultCutIn = null;
     this.ultimate = null;
     this.phaseCard = null;
     this.gatherTiles = [];
@@ -25511,7 +25516,7 @@ class BattleEngine {
         weaknesses: [],
         resistances: [],
         skills: [...(hero.skills || [])],
-        sCraftId: hero.sCraftId || null,
+        ultId: hero.ultId || null,
         trait: getHeroDef(hero.id)?.trait || null,
         col: pos.col,
         row: pos.row,
@@ -25690,7 +25695,7 @@ class BattleEngine {
   _awakenStigma(awaken) {
     if (!awaken || this.gameState.flags?.[awaken.flag] || this.difficulty.id === 'nightmare') return null;
     const unit = this.units.find((u) => u.id === awaken.heroId && u.hp > 0);
-    if (!unit?.sCraftId) return null;
+    if (!unit?.ultId) return null;
     unit.cp = Math.max(unit.cp || 0, awaken.cp);
     return { unitId: unit.id, flag: awaken.flag };
   }
@@ -25965,8 +25970,8 @@ class BattleEngine {
     this.ultimate = ult;
     this._strikeTally = [];
     const openCutIn = () => {
-      this.sCraftCutIn = { unit, skill, overcharge, shout: plan.shout, timer: plan.cutIn, duration: plan.cutIn };
-      this._playSfx('scraft');
+      this.ultCutIn = { unit, skill, overcharge, shout: plan.shout, timer: plan.cutIn, duration: plan.cutIn };
+      this._playSfx('ultimate');
     };
     if (delay > 0) this._scheduleAt(delay, openCutIn);
     else openCutIn();
@@ -26693,7 +26698,7 @@ class BattleEngine {
     const runAction = () => {
       if (!this.activeUnit || this.activeUnit !== unit || unit.hp <= 0 || unit.hasActed) return false;
       let ok = false;
-      if (plan.actionType === 'scraft' || plan.actionType === 'skill') {
+      if (plan.actionType === 'ultimate' || plan.actionType === 'skill') {
         ok = this.executeSkill(plan.skillId, plan.targetCol, plan.targetRow, { animate });
       } else if (plan.actionType === 'item') {
         ok = this.executeItem(plan.itemId, plan.targetCol, plan.targetRow, { animate });
@@ -26751,10 +26756,10 @@ class BattleEngine {
       }
     }
 
-    if (this.sCraftCutIn) {
-      this.sCraftCutIn.timer -= delta;
-      if (this.sCraftCutIn.timer <= 0) {
-        this.sCraftCutIn = null;
+    if (this.ultCutIn) {
+      this.ultCutIn.timer -= delta;
+      if (this.ultCutIn.timer <= 0) {
+        this.ultCutIn = null;
       }
     }
 
@@ -27370,7 +27375,7 @@ class BattleEngine {
   /** 한 번의 타격이 영창을 얼마나 흔드는지. 배후·지연·밀치기·약점·필살기가 크게 흔든다. */
   _calcPoiseDamage(skill, { flank = 'FRONT', elemMult = 1, isCrit = false, attacker = null } = {}) {
     let amt = skill ? 18 : 15;
-    if (skill?.category === 'scraft') amt = 80;
+    if (skill?.category === 'ultimate') amt = 80;
     if (flank === 'BACK') amt += 16;
     else if (flank === 'SIDE') amt += 8;
     if ((skill?.delayAction || 0) > 0) {
@@ -27427,7 +27432,7 @@ class BattleEngine {
     if (en.terrain) this._spreadTerrain(en.terrain, en.terrainCount, en.turns);
     this.banner = { text: en.text, subtext: en.subtext || '', color: '#ff7a5c', timer: 1.9 };
     this._log(en.text);
-    this._playImpactSfx('scraft');
+    this._playImpactSfx('ultimate');
   }
 
   // ---------------------------------------------------------------------------
@@ -27485,7 +27490,7 @@ class BattleEngine {
     if (this.phase === 'ANIMATING') this.animTimer = Math.max(this.animTimer, duration + 0.1);
     unit.flashTimer = 0.3;
     this._playSfx('ult_boom');
-    this._emitVfx('scraft_abyss', unit.col, unit.row);
+    this._emitVfx('ult_abyss', unit.col, unit.row);
     this.particles?.triggerShake?.(8, 0.7);
   }
 
@@ -27549,7 +27554,7 @@ class BattleEngine {
       return getAttackableTiles(unit, unit.col, unit.row, 0, item.range ?? 2);
     }
 
-    const skillId = actionType === 'scraft' ? (id || unit.sCraftId) : id;
+    const skillId = actionType === 'ultimate' ? (id || unit.ultId) : id;
     const skill = SKILLS[skillId];
     if (!skill) return [];
 
@@ -27578,7 +27583,7 @@ class BattleEngine {
     if (!unit || unit.hp <= 0) return false;
     const skill = SKILLS[skillId];
     if (!skill) return false;
-    if (skill.category === 'scraft' && (unit.cp || 0) < 100) return false;
+    if (skill.category === 'ultimate' && (unit.cp || 0) < 100) return false;
     if ((unit.mp || 0) < getSkillMpCost(unit, skill)) return false;
     if ((unit.cp || 0) < (skill.cpCost || 0)) return false;
     return true;
@@ -27596,8 +27601,8 @@ class BattleEngine {
     if (!['PLAYER_COMMAND', 'MOVE_SELECT', 'TARGET_SELECT'].includes(this.phase)) return false;
 
     let resolvedId = id;
-    if (actionType === 'scraft') {
-      resolvedId = id || unit.sCraftId;
+    if (actionType === 'ultimate') {
+      resolvedId = id || unit.ultId;
       if (!this.canUseSkill(unit, resolvedId)) return false;
     } else if (actionType === 'craft' || actionType === 'magic' || actionType === 'skill') {
       if (!this.canUseSkill(unit, resolvedId)) return false;
@@ -27779,7 +27784,7 @@ class BattleEngine {
     }
 
     const isAttack = actionType === 'attack';
-    const skillId = actionType === 'scraft' ? (id || unit.sCraftId) : id;
+    const skillId = actionType === 'ultimate' ? (id || unit.ultId) : id;
     const skill = isAttack ? null : SKILLS[skillId];
     if (!isAttack && !skill) return [];
 
@@ -27793,8 +27798,8 @@ class BattleEngine {
       aoeTiles = getAoETiles(skill.shape || 'single', unit, aoeCenter, unit.team, this.units);
     }
 
-    const isSCraft = skill?.category === 'scraft';
-    const overchargeMult = isSCraft ? (1 + Math.max(0, Math.max(100, unit.cp || 100) - 100) / 200) : 1.0;
+    const isUlt = skill?.category === 'ultimate';
+    const overchargeMult = isUlt ? (1 + Math.max(0, Math.max(100, unit.cp || 100) - 100) / 200) : 1.0;
     const seen = new Set();
 
     if (isAttack || skill.targetType === 'enemy') {
@@ -27812,7 +27817,7 @@ class BattleEngine {
           flank: calc.flank.flank,
           flankMult: calc.flank.multiplier,
           elemRelation: calc.elemMult > 1.1 ? 'weak' : calc.elemMult < 0.9 ? 'resist' : 'neutral',
-          guaranteedHit: calc.isMagic || isSCraft || calc.flank.flank === 'BACK',
+          guaranteedHit: calc.isMagic || isUlt || calc.flank.flank === 'BACK',
           hasCombo: calc.hasCombo,
           knockback: Boolean(skill?.knockback),
           hitChance: calc.hitChance,
@@ -27996,12 +28001,12 @@ class BattleEngine {
       unit.dir = dirToward(unit.col, unit.row, tCol, tRow);
     }
 
-    const isSCraft = skill.category === 'scraft';
+    const isUlt = skill.category === 'ultimate';
     let overchargeMult = 1.0;
     let consumedCp = 0;
 
     unit.mp = Math.max(0, (unit.mp || 0) - getSkillMpCost(unit, skill));
-    if (isSCraft) {
+    if (isUlt) {
       consumedCp = Math.max(100, unit.cp || 100);
       unit.cp = 0;
       if (this.coach?.unitId === unit.id) {
@@ -28017,10 +28022,10 @@ class BattleEngine {
     const isBow = String(skill.vfx || '').startsWith('arrow_');
     const isCaster = Boolean(skill.isMagic || skill.targetType === 'ally');
 
-    const staged = isSCraft && animate && Boolean(getUltimate(skillId));
-    if (isSCraft) {
+    const staged = isUlt && animate && Boolean(getUltimate(skillId));
+    if (isUlt) {
       if (!staged) {
-        this.sCraftCutIn = {
+        this.ultCutIn = {
           unit,
           skill,
           overchargeMult,
@@ -28028,7 +28033,7 @@ class BattleEngine {
           timer: 1.1,
           duration: 1.1,
         };
-        this._playSfx('scraft');
+        this._playSfx('ultimate');
       }
       this._log(`${unit.name}의 성흔 오의 【${skill.name}】 발동!`);
     } else if (!animate) {
@@ -28039,7 +28044,7 @@ class BattleEngine {
       this._beginVisualDeferral();
     }
 
-    if (isSCraft && !staged && consumedCp >= 115) {
+    if (isUlt && !staged && consumedCp >= 115) {
       this._addFloatingText(
         unit.col,
         unit.row,
@@ -28097,10 +28102,10 @@ class BattleEngine {
     }
 
     unit.hasActed = true;
-    let animDur = isSCraft ? 1.15 : 0.48;
+    let animDur = isUlt ? 1.15 : 0.48;
 
     if (animate) {
-      if (!isSCraft) {
+      if (!isUlt) {
         this._playImpactSfx(skill.sfx || (skill.isMagic ? 'fire' : 'slash'));
       }
       const batch = this._takeDeferredBatch(targets);
@@ -28125,7 +28130,7 @@ class BattleEngine {
           this._startUnitPose(unit, ult.stance === 'bow' ? 'attack' : 'cast', span - 0.8, { startDelay: lead + 0.4, floatPx: ult.stance === 'bow' ? 0 : 7 });
         }
         animDur = this._scheduleUltimate(ult, batch);
-      } else if (isSCraft) {
+      } else if (isUlt) {
         this._startUnitPose(unit, 'cast', 0.56, { floatPx: 4 });
         this.particles?.spawnBattleVfx?.('cast_circle', unit.col, unit.row, { element: skill.element || 'fire' });
         if (skill.targetType === 'enemy' && !isCaster && !isBow) {
@@ -28458,7 +28463,7 @@ class BattleEngine {
 
   _canCounter(defender, attacker, skill, flankId, { gear = false } = {}) {
     return Boolean(
-      (defender.defending || (gear && defender.gear?.counter)) && defender.hp > 0 && !skill?.isMagic && skill?.category !== 'scraft' &&
+      (defender.defending || (gear && defender.gear?.counter)) && defender.hp > 0 && !skill?.isMagic && skill?.category !== 'ultimate' &&
       flankId === 'FRONT' && !this.hasStatus(defender, 'stun') &&
       manhattan(attacker.col, attacker.row, defender.col, defender.row) === 1,
     );
@@ -28503,10 +28508,10 @@ class BattleEngine {
       dmg = Math.max(1, Math.round(dmg * 0.5));
     }
 
-    const isSCraft = skill?.category === 'scraft';
-    const sureHit = isMagic || isSCraft || flank.flank === 'BACK';
+    const isUlt = skill?.category === 'ultimate';
+    const sureHit = isMagic || isUlt || flank.flank === 'BACK';
     const hitChance = (sureHit ? 1 : 1 - Math.max(0, Math.min(0.45, safeNum(target.eva, 0) + mods.evaBonus)))
-      * (!isMagic && !isSCraft && isBlinded(attacker) ? 1 - BLIND_MISS : 1);
+      * (!isMagic && !isUlt && isBlinded(attacker) ? 1 - BLIND_MISS : 1);
     const critChance = attacker.turnBonus === 'crit' ? 1 : Math.min(0.95, safeNum(attacker.crit, 0.08) + flank.critBonus);
 
     const singleTarget = !skill || (skill.shape || 'single') === 'single';
@@ -28571,7 +28576,7 @@ class BattleEngine {
     if (!attacker || !target || target.hp <= 0) return;
 
     const isMagic = Boolean(skill?.isMagic);
-    const isSCraft = skill?.category === 'scraft';
+    const isUlt = skill?.category === 'ultimate';
     const hits = Math.max(1, safeInt(skill?.hits, 1));
     const overchargeMult = safeNum(strikeOpts?.overchargeMult, 1.0);
     const hasCombo = Boolean(
@@ -28592,14 +28597,14 @@ class BattleEngine {
     const hpBefore = target.hp;
     const hitLog = [];
 
-    if (!isMagic && !isSCraft && isBlinded(attacker) && this.rng.chance(BLIND_MISS)) {
+    if (!isMagic && !isUlt && isBlinded(attacker) && this.rng.chance(BLIND_MISS)) {
       this._addFloatingText(target.col, target.row, '헛손질!', '#bdc3c7');
       this._queueDeferredImpact('miss', attacker, target, false);
       this._log(`${attacker.name}은(는) 앞이 보이지 않아 헛손질했다!`);
       return;
     }
-    // Evasion check for physical non-SCraft, non-BACK strikes
-    if (!isMagic && !isSCraft && flank.flank !== 'BACK') {
+    // Evasion check for physical non-ultimate, non-BACK strikes
+    if (!isMagic && !isUlt && flank.flank !== 'BACK') {
       const evaChance = Math.max(0, Math.min(0.45, safeNum(target.eva, 0) + mods.evaBonus));
       if (this.rng.chance(evaChance)) {
         this._addFloatingText(target.col, target.row, 'MISS!', '#bdc3c7');
@@ -29061,7 +29066,7 @@ class BattleEngine {
         color: '#e74c3c',
         timer: 2.2,
       };
-      this._playSfx('scraft');
+      this._playSfx('ultimate');
       this.particles?.triggerShake?.(7, 0.5);
       this.onBossPhase2?.({
         boss: valen,
@@ -29236,12 +29241,12 @@ class BattleEngine {
         this._beginVisualDeferral();
         ult = this._beginUltimate(novaSkill, { unit: enemy, tiles, delay: actionDelay });
       } else {
-        this.sCraftCutIn = { unit: enemy, skill: novaSkill, timer: 0.95, duration: 0.95 };
-        this._playSfx('scraft');
+        this.ultCutIn = { unit: enemy, skill: novaSkill, timer: 0.95, duration: 0.95 };
+        this._playSfx('ultimate');
       }
       const struck = [];
       for (const t of tiles) {
-        this._emitVfx('scraft_abyss', t.col, t.row);
+        this._emitVfx('ult_abyss', t.col, t.row);
         const target = this.getUnitAt(t.col, t.row);
         if (target && target.team === 'hero') {
           struck.push(target);
@@ -30351,7 +30356,7 @@ const COMMAND_DEFS = [
   { id: 'attack', label: '공격', hint: '기본 공격' },
   { id: 'skill', label: '기술', hint: 'CP 특기' },
   { id: 'magic', label: '마법', hint: 'MP 마법' },
-  { id: 'scraft', label: '필살기', hint: 'CP 100 오의' },
+  { id: 'ultimate', label: '필살기', hint: 'CP 100 오의' },
   { id: 'item', label: '아이템', hint: '도구 사용' },
   { id: 'defend', label: '방어', hint: '방향을 정해 방어 · CP 회복' },
   { id: 'wait', label: '대기', hint: '가장 빨리 다음 차례를 얻는다', half: 0 },
@@ -30701,7 +30706,7 @@ class BattleUI {
     for (const entry of rawList) {
       const def = getSkillDef(entry);
       if (!def) continue;
-      if (def.id === unit.sCraftId || def.isSCraft || def.category === 'scraft') continue;
+      if (def.id === unit.ultId || def.isUlt || def.category === 'ultimate') continue;
       const isMagic = def.category === 'magic' || def.type === 'magic' || ((def.mpCost || 0) > 0 && !(def.cpCost > 0));
       if (kind === 'magic' && isMagic) result.push(def);
       if (kind === 'skill' && !isMagic) result.push(def);
@@ -30737,10 +30742,10 @@ class BattleUI {
     if (cmdId === 'attack' || cmdId === 'defend') return !acted;
     if (cmdId === 'skill') return !acted && this._getUnitSkills(activeUnit, 'skill').length > 0;
     if (cmdId === 'magic') return !acted && this._getUnitSkills(activeUnit, 'magic').length > 0;
-    if (cmdId === 'scraft') {
-      const sCraft = getSkillDef(activeUnit.sCraftId);
-      const needCp = sCraft?.cpCost ?? 100;
-      return !acted && Boolean(sCraft) && (activeUnit.cp ?? 0) >= needCp;
+    if (cmdId === 'ultimate') {
+      const ultSkill = getSkillDef(activeUnit.ultId);
+      const needCp = ultSkill?.cpCost ?? 100;
+      return !acted && Boolean(ultSkill) && (activeUnit.cp ?? 0) >= needCp;
     }
     if (cmdId === 'item') return !acted && this._getBattleItems(engine).length > 0;
     return false;
@@ -30824,15 +30829,15 @@ class BattleUI {
       this.subScroll = 0;
       return;
     }
-    if (cmdId === 'scraft') {
+    if (cmdId === 'ultimate') {
       this.subMenu = null;
-      const sCraftId = activeUnit.sCraftId;
+      const ultId = activeUnit.ultId;
       if (typeof engine.beginTargetSelect === 'function') {
-        engine.beginTargetSelect('scraft', sCraftId);
+        engine.beginTargetSelect('ultimate', ultId);
       } else {
-        const called = callEngine(engine, ['beginSCraftSelect', 'beginSkillSelect', 'selectSCraft', 'selectCommand'], sCraftId, 'scraft');
+        const called = callEngine(engine, ['beginUltSelect', 'beginSkillSelect', 'selectUlt', 'selectCommand'], ultId, 'ultimate');
         if (called === undefined && typeof engine.selectCommand === 'function') {
-          engine.selectCommand('scraft', sCraftId);
+          engine.selectCommand('ultimate', ultId);
         }
       }
       this._syncCursorFromEngine(engine, true);
@@ -31460,7 +31465,7 @@ class BattleUI {
     const getW = (type, id = null) =>
       typeof battleEngine.getActionCtbWeight === 'function'
         ? battleEngine.getActionCtbWeight(type, id)
-        : (type === 'defend' || type === 'scraft' ? 70 : type === 'item' ? 85 : type === 'magic' ? 120 : 100);
+        : (type === 'defend' || type === 'ultimate' ? 70 : type === 'item' ? 85 : type === 'magic' ? 120 : 100);
 
     if (phase === 'TARGET_SELECT' && battleEngine.pendingAction) {
       return getW(battleEngine.pendingAction.actionType, battleEngine.pendingAction.id);
@@ -31474,7 +31479,7 @@ class BattleUI {
       }
       const cmd = COMMAND_DEFS[this.commandIndex]?.id;
       if (!cmd || cmd === 'move' || cmd === 'flee') return null;
-      if (cmd === 'scraft') return getW('scraft', activeUnit.sCraftId);
+      if (cmd === 'ultimate') return getW('ultimate', activeUnit.ultId);
       if (cmd === 'skill') {
         const first = this._getUnitSkills(activeUnit, 'skill')[0];
         return first ? getW('skill', first.id) : 108;
@@ -31803,7 +31808,7 @@ class BattleUI {
     COMMAND_DEFS.forEach((cmd, idx) => {
       const r = getCommandRect(idx);
       const enabled = this._canUseCommand(battleEngine, activeUnit, cmd.id);
-      const isSCraftReady = cmd.id === 'scraft' && enabled;
+      const isUltReady = cmd.id === 'ultimate' && enabled;
       const half = cmd.half !== undefined;
       const selected = !this.subMenu && idx === this.commandIndex;
       const label = cmd.id === 'move' && canUndo
@@ -31815,10 +31820,10 @@ class BattleUI {
       drawBevelButton(ctx, r.x, r.y, r.w, r.h, label, {
         selected,
         disabled: !enabled,
-        accent: isSCraftReady ? '#944318' : cmd.id === 'flee' && this._fleeArmed ? '#8a2430' : null,
+        accent: isUltReady ? '#944318' : cmd.id === 'flee' && this._fleeArmed ? '#8a2430' : null,
         align: half ? 'center' : 'left',
         fontSize: half ? 15 : 17,
-        subLabel: isSCraftReady ? 'READY!' : cmd.id === 'move' && canUndo ? byInput('[X]', null) : null,
+        subLabel: isUltReady ? 'READY!' : cmd.id === 'move' && canUndo ? byInput('[X]', null) : null,
         subColor: '#ffe97d',
       });
     });
@@ -31915,13 +31920,13 @@ class BattleUI {
   _renderCoach(ctx, battleEngine, time) {
     const unit = getActiveUnit(battleEngine);
     if (!battleEngine.coach || battleEngine.coach.unitId !== unit?.id || battleEngine.autoBattle || unit.hasActed || this.subMenu) return;
-    const ultimate = getSkillDef(unit.sCraftId);
+    const ultimate = getSkillDef(unit.ultId);
     const near = (battleEngine.units || []).some(
       (u) => u.team === 'enemy' && u.hp > 0 && Math.abs(u.col - unit.col) + Math.abs(u.row - unit.row) <= (ultimate?.range || 1),
     );
-    const step = near ? 'scraft' : unit.hasMoved ? null : 'move';
+    const step = near ? 'ultimate' : unit.hasMoved ? null : 'move';
     const text = {
-      scraft: '성흔이 타오른다! [필살기]를 골라 성흔 오의를 펼치자',
+      ultimate: '성흔이 타오른다! [필살기]를 골라 성흔 오의를 펼치자',
       move: '성흔이 타오른다! 먼저 [이동]으로 적에게 다가가자',
     }[step] || '투지는 사라지지 않는다. 다음 차례에 적 가까이에서 [필살기]를 쓰자';
     const glow = 0.55 + 0.45 * Math.sin((time || this.elapsed) * 5);
@@ -32423,7 +32428,7 @@ class BattleUI {
   }
 
   /** 필살기 직전: 얼굴이 화면을 가로지르는 띠를 가득 채운다. */
-  _renderSCraftCutIn(ctx, cutIn, renderer, time) {
+  _renderUltCutIn(ctx, cutIn, renderer, time) {
     if (!cutIn) return;
     if (this._cutInSeen !== cutIn) {
       this._cutInSeen = cutIn;
@@ -32970,12 +32975,12 @@ class BattleUI {
         age: card.duration - card.timer,
         duration: card.duration,
       });
-    } else if (phase !== 'VICTORY' && phase !== 'DEFEAT' && !battleEngine.sCraftCutIn) {
+    } else if (phase !== 'VICTORY' && phase !== 'DEFEAT' && !battleEngine.ultCutIn) {
       this._renderBattleBanner(ctx, battleEngine);
     }
 
-    if (battleEngine.sCraftCutIn) {
-      this._renderSCraftCutIn(ctx, battleEngine.sCraftCutIn, renderer, time);
+    if (battleEngine.ultCutIn) {
+      this._renderUltCutIn(ctx, battleEngine.ultCutIn, renderer, time);
     }
 
     if (phase === 'VICTORY') {
@@ -33968,13 +33973,13 @@ const skillPanel = {
     }
     const progression = def?.skillProgression || [];
     const ids = [...(hero.skills || [])];
-    if (hero.sCraftId) ids.unshift(hero.sCraftId);
+    if (hero.ultId) ids.unshift(hero.ultId);
     const locked = progression.filter((p) => !ids.includes(p.skillId)).slice(0, 2);
     const rows = [...ids.map((id) => ({ id })), ...locked.map((p) => ({ id: p.skillId, level: p.unlockLevel }))].slice(0, 9);
     rows.forEach(({ id, level }, i) => {
       const sk = SKILLS[id];
       if (!sk) return;
-      const ult = id === hero.sCraftId;
+      const ult = id === hero.ultId;
       const y = 160 + i * 53;
       drawWindow(ctx, 276, y, 974, 49, { alpha: 0.9, cornerOrnaments: false, shadow: false, borderInner: ult ? '#ffcf56' : '#6e4e2a' });
       if (ult) {
@@ -34172,7 +34177,7 @@ const partyPanel = {
       ctx.font = `14px ${FONT_FAMILY}`;
       drawTextShadow(ctx, def.trait.desc, 694, 276, THEME_COLORS.textPrimary);
     }
-    const ult = SKILLS[hero.sCraftId];
+    const ult = SKILLS[hero.ultId];
     if (ult) {
       ctx.font = `bold 15px ${FONT_FAMILY}`;
       drawTextShadow(ctx, `오의 「${ult.name}」`, 694, 306, '#ffd56a');

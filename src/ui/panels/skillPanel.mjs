@@ -66,13 +66,13 @@ export const skillPanel = {
     }
     const progression = def?.skillProgression || [];
     const ids = [...(hero.skills || [])];
-    if (hero.sCraftId) ids.unshift(hero.sCraftId);
+    if (hero.ultId) ids.unshift(hero.ultId);
     const locked = progression.filter((p) => !ids.includes(p.skillId)).slice(0, 2);
     const rows = [...ids.map((id) => ({ id })), ...locked.map((p) => ({ id: p.skillId, level: p.unlockLevel }))].slice(0, 9);
     rows.forEach(({ id, level }, i) => {
       const sk = SKILLS[id];
       if (!sk) return;
-      const ult = id === hero.sCraftId;
+      const ult = id === hero.ultId;
       const y = 160 + i * 53;
       drawWindow(ctx, 276, y, 974, 49, { alpha: 0.9, cornerOrnaments: false, shadow: false, borderInner: ult ? '#ffcf56' : '#6e4e2a' });
       if (ult) {

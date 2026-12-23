@@ -75,7 +75,7 @@ test('HERO_IDS and HERO_DEFS integrity', () => {
     assert.equal(def.id, heroId);
     assert.ok(def.name && def.name.length > 0);
     assert.ok(ELEMENTS.includes(def.element), `Invalid hero element: ${def.element}`);
-    assert.ok(SKILLS[def.sCraftId], `Missing S-Craft skill ${def.sCraftId} for ${heroId}`);
+    assert.ok(SKILLS[def.ultId], `Missing ultimate skill ${def.ultId} for ${heroId}`);
     for (const sid of def.skills) {
       assert.ok(SKILLS[sid], `Missing starter skill ${sid} for ${heroId}`);
     }
