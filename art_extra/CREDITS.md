@@ -50,7 +50,7 @@
 
 ## `assets/`에서 바꾼 원화
 
-2026-12-16에 만든 원화 가운데 아래 파일은 지시문에 기존 상용 게임 이름이 들어 있었거나(초상화) 그런 그림을 줄여 만든 것이라(아이콘), 게임 이름 없는 지시문으로 새로 만들어 바꿨습니다(`docs/ART_ORDER_HEROES.md`). 바꾸기 전 파일은 git에서 제외한 `art_inbox/provenance/originals_replaced/`에 SHA-256 값과 함께 보관합니다.
+2026-12-16에 만든 원화 가운데 아래 파일은 지시문에 기존 상용 게임 이름이 들어 있었거나(초상화) 그런 그림을 줄여 만든 것이라(아이콘), 게임 이름 없는 지시문으로 새로 만들어 바꿨습니다(주인공과 아이콘은 `docs/ART_ORDER_HEROES.md`, 조연은 `docs/ART_ORDER_SUPPORTING.md`). 바꾸기 전 파일은 git에서 제외한 `art_inbox/provenance/originals_replaced/`에 SHA-256 값과 함께 보관합니다.
 
 | 파일 | 만든 도구 | 날짜 | 프롬프트 또는 만든 사람 |
 | :--- | :--- | :--- | :--- |
@@ -61,3 +61,15 @@
 | `assets/portraits/valen.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_HEROES.md`의 5번 프롬프트를 그대로 씀. 참고 그림 없음 |
 | `assets/pwa_icon_512.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_HEROES.md`의 6번 프롬프트를 그대로 씀. 참고 그림은 `art_extra/cutins/kaien.png` 하나 |
 | `assets/pwa_icon.png` | 위 `pwa_icon_512.png`와 같은 원본을 헤드리스 Chrome으로 192×192 축소 | 2026-12-23 | `docs/ART_ORDER_HEROES.md`의 6번 프롬프트(위와 같은 그림) |
+| `assets/portraits/npc_guard.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 1번 프롬프트를 그대로 씀. 참고 그림은 `art_extra/cutins/marco.png` 하나 |
+| `assets/portraits/npc_bard.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 2번 프롬프트를 그대로 씀. 참고 그림은 `art_extra/cutins/ellen.png` 하나 |
+| `assets/portraits/npc_smith.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 3번 프롬프트를 그대로 씀. 참고 그림은 `art_extra/cutins/bron.png` 하나 |
+| `assets/portraits/bandit_scout.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 4번 프롬프트를 그대로 씀. 참고 그림은 `art_extra/cutins/garret.png` 하나 |
+| `assets/portraits/npc_elder.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 5번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/portraits/npc_girl.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 6번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/portraits/npc_guild.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 7번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/portraits/npc_merchant.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 8번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/portraits/npc_priest.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 9번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/portraits/cult_captain.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 10번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/portraits/boss_corrupted_treant.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 11번 프롬프트를 그대로 씀. 참고 그림 없음 |
+| `assets/portraits/statue_goddess.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2K JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 448×448 축소 | 2026-12-23 | `docs/ART_ORDER_SUPPORTING.md`의 12번 프롬프트를 그대로 씀. 참고 그림 없음 |
