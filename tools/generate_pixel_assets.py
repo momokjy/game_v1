@@ -2,7 +2,7 @@
 """
 32-bit Per-Pixel Texture & Chibi SD Sprite Bakery for 《홍연의 성흔: 에스텔리아 연대기》.
 Preserves existing portraits/title art in assets/portraits/ and bakes high-craft
-LoH4 / Astonishia Story R style ground tiles, architectural props, and 2.2-head
+ground tiles, architectural props, and 2.2-head
 chibi SD sprites into dist/assets.bundle.js as compact indexed/RGBA PNG data URIs.
 """
 import base64
@@ -368,7 +368,7 @@ def paint_dirt(v: int, is_path: bool = True) -> np.ndarray:
 
 
 def paint_cobble(v: int) -> np.ndarray:
-    """LoH4 Diamond-Lattice Courtyard Stone (45-degree diagonal pavers with bevels)."""
+    """Diamond-Lattice Courtyard Stone (45-degree diagonal pavers with bevels)."""
     img = new_canvas(32, 32)
     c = PAL['cobble']
     yy, xx = np.mgrid[:32, :32]
@@ -395,7 +395,7 @@ def paint_cobble(v: int) -> np.ndarray:
 
 
 def paint_wall_stone(v: int) -> np.ndarray:
-    """LoH4 Ivory-Mortar River-Cobble & Ashlar Parapet Wall."""
+    """Ivory-Mortar River-Cobble & Ashlar Parapet Wall."""
     img = new_canvas(32, 32)
     st = PAL['stone']
     img[:, :] = PAL['mortarIvory']
@@ -1551,7 +1551,7 @@ def paint_humanoid(cfg: dict, direction: str, frame_idx: int, battle_mode: str |
         vline(img, hx + 16, head_y + 2, 1, hr[4])
         vline(img, hx, head_y + 3, 4, hr[4])
         vline(img, hx + 17, head_y + 3, 4, hr[4])
-        # Curved bright Falcom highlight halo across crown
+        # Curved bright highlight halo across crown
         hline(img, hx + 4, head_y + 2, 10, hr[0])
         px(img, hx + 3, head_y + 3, hr[0])
         px(img, hx + 14, head_y + 3, hr[0])

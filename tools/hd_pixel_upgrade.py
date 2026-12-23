@@ -1,12 +1,12 @@
 """
 High-Density 32-Bit TrueColor SVGA/HD Pixel Remaster Bakery (hdScale = 2)
-for 《홍연의 성흔: 에스텔리아 연대기》 (Inspired by Windows The Legend of Heroes IV & Astonishia Story R).
+for 《홍연의 성흔: 에스텔리아 연대기》.
 
 Upgrades:
 - All ground tiles: 32x32 -> 64x64 (4x pixel density) with 3D normal-bevelled stone flagstones,
   submerged-cobble clear canal water + caustics, multi-tuft meadow grass, and 2.5D retaining walls.
-- All architectural decors & props: 2x HD density (64x64..128x116) integrating extracted Gagharv
-  courtyard props (`loh4_props.png` & `props.png`) + double-rail 3D timber fences & shingled roofs.
+- All architectural decors & props: 2x HD density (64x64..128x116) cut from the generated 2x2
+  prop sheets (`courtyard_props.png` & `props.png`) + double-rail 3D timber fences & shingled roofs.
 - All heroes, NPCs, monsters & bosses: 2x HD density (72x100 heroes/NPCs, 72x84..120x136 enemies/bosses)
   extracted directly from 256x256 source quadrants with 4-direction differentiation (including
   synthesized back-facing `up` sprites!) and lively stride/bounce walk frames.
@@ -157,7 +157,7 @@ def upscale_2x_crisp_pixel(src32: np.ndarray) -> np.ndarray:
 
 
 # ==============================================================================
-# Native 64x64 High-Color Gagharv Ground Tile Painters
+# Native 64x64 High-Color Ground Tile Painters
 # ==============================================================================
 
 def _hash64(x: np.ndarray, y: np.ndarray, seed: int) -> np.ndarray:
@@ -174,7 +174,7 @@ def _hash64(x: np.ndarray, y: np.ndarray, seed: int) -> np.ndarray:
 
 def paint_cobble_hd(v: int) -> np.ndarray:
     """
-    64x64 LoH4 Gagharv Courtyard Diamond Flagstones:
+    64x64 Courtyard Diamond Flagstones:
     Warm ochre-sandstone chamfered diagonal pavers with 3D dome normal shading,
     individual stone color warmth, fine mineral grain, and dark umber mortar grooves.
     """
@@ -238,7 +238,7 @@ def paint_cobble_hd(v: int) -> np.ndarray:
 
 def paint_grass_hd(v: int, with_flowers: bool = False) -> np.ndarray:
     """
-    64x64 Lush High-Color Gagharv Meadow Turf:
+    64x64 Lush High-Color Meadow Turf:
     Seamless undulating sunlit-olive-emerald lawn with fine pixel grass blades & clover tufts.
     """
     yy, xx = np.mgrid[:64, :64]
@@ -332,8 +332,8 @@ def paint_dirt_hd(v: int, is_path: bool = True) -> np.ndarray:
 
 def paint_water_hd(f: int) -> np.ndarray:
     """
-    64x64 LoH4 Deep Flowing Canal & River Water:
-    Calm, rich slate-cerulean-sapphire water matching The Legend of Heroes IV's canal,
+    64x64 Deep Flowing Canal & River Water:
+    Calm, rich slate-cerulean-sapphire canal water,
     with subtle longitudinal current streaks, gentle dark depth modulation, and fine
     horizontal ripple glints (zero polka-dot interference!).
     """
@@ -348,7 +348,7 @@ def paint_water_hd(f: int) -> np.ndarray:
     )
     grain = ((_hash64(xx, yy, 613 + f * 19) & 15).astype(np.float32) - 7.5) * 0.55
 
-    # Deep LoH4 slate-sapphire palette (#234b73 .. #4c82ad)
+    # Deep slate-sapphire palette (#234b73 .. #4c82ad)
     r = 38.0 + current * 14.0 + grain * 0.5
     g = 86.0 + current * 24.0 + grain * 0.8
     b = 134.0 + current * 28.0 + grain * 0.9
@@ -378,7 +378,7 @@ def paint_water_hd(f: int) -> np.ndarray:
 
 
 def paint_wall_stone_hd(v: int) -> np.ndarray:
-    """64x64 LoH4 2.5D Dressed Stone Parapet & Ivory-Mortar River-Cobble Retaining Wall."""
+    """64x64 2.5D Dressed Stone Parapet & Ivory-Mortar River-Cobble Retaining Wall."""
     img = np.zeros((64, 64, 4), dtype=np.uint8)
     img[:, :] = (232, 234, 224, 255)  # Warm ivory mortar
 
@@ -424,7 +424,7 @@ def paint_wall_stone_hd(v: int) -> np.ndarray:
 
 def paint_wooden_fence_hd() -> np.ndarray:
     """
-    64x64 Authentic LoH4 Double-Rail 3D Timber Courtyard Balustrade:
+    64x64 Double-Rail 3D Timber Courtyard Balustrade:
     Two turned square oak posts with bevelled pyramid caps, two thick horizontal
     grained rails, iron bolt studs, and soft ground shadow.
     """
@@ -588,7 +588,7 @@ def load_sheet_quad_clean(sheets_dir: str, sheet_name: str, qx: int, qy: int, ma
 def build_hd_tiles_dict(legacy_builder_fn, encode_fn) -> dict[str, str]:
     """
     Builds 64x64 HD tiles for every ground ID:
-    - Uses dedicated 64x64 normal-shaded painters for flagship LoH4 terrains
+    - Uses dedicated 64x64 normal-shaded painters for the main terrains
       (`cobble`, `grass`, `grass_flower`, `dirt`, `dirt_path`, `water`, `wall_stone`, `stone_wall`).
     - Applies crisp Scale2x/EPX diagonal smoothing + subtle micro-relief grain to all remaining
       ground tiles so every single tile in the game is native 64x64 with zero blocky seams!
@@ -699,7 +699,7 @@ def build_hd_tiles_dict(legacy_builder_fn, encode_fn) -> dict[str, str]:
 def build_hd_decors_dict(sheets_dir: str, encode_fn) -> dict[str, str]:
     """
     Builds 2x HD decors (64x64..124x116):
-    - Integrates extracted Gagharv architectural props from `loh4_props.png` and `props.png`
+    - Cuts architectural props out of the generated sheets `courtyard_props.png` and `props.png`
       at full 2x HD resolution (`flower_planter`, `barrel`, `shop_counter`, `tree_canopy`, `fountain`).
     - Paints crisp 64x64 double-rail 3D `wooden_fence` / `fence`.
     - Upscales all remaining decors cleanly via Scale2x/EPX to 2x HD density.
@@ -743,13 +743,13 @@ def build_hd_decors_dict(sheets_dir: str, encode_fn) -> dict[str, str]:
             if f == 0:
                 out['fountain'] = uri
 
-    # 2. Extract authentic LoH4 courtyard props from `loh4_props.png` (with fallback to `props.png`)
-    loh4_specs = [
-        ('flower_planter', 'loh4_props', 0, 0, 68, 68, True),
-        ('barrel', 'loh4_props', 1, 0, 56, 66, True),
-        ('shop_counter', 'loh4_props', 0, 1, 76, 68, True),
+    # 2. Cut courtyard props from the `courtyard_props.png` sheet (with fallback to `props.png`)
+    courtyard_specs = [
+        ('flower_planter', 'courtyard_props', 0, 0, 68, 68, True),
+        ('barrel', 'courtyard_props', 1, 0, 56, 66, True),
+        ('shop_counter', 'courtyard_props', 0, 1, 76, 68, True),
     ]
-    for did, sname, qx, qy, cw, ch, shadow in loh4_specs:
+    for did, sname, qx, qy, cw, ch, shadow in courtyard_specs:
         raw_q = load_sheet_quad_clean(sheets_dir, sname, qx, qy, margin=10)
         if raw_q is None and did in ('shop_counter', 'barrel'):
             raw_q = load_sheet_quad_clean(sheets_dir, 'props', 0 if did == 'shop_counter' else 1, 1)
@@ -784,10 +784,10 @@ def build_hd_sprites_dict(sheets_dir: str, encode_fn) -> dict[str, dict]:
     out: dict[str, dict] = {}
 
     # 1. Interactive Props (`chest`, `switch`, `herb`, `tablet`, `lockbox`) at 2x HD
-    monolith_q = load_sheet_quad_clean(sheets_dir, 'loh4_props', 1, 1, margin=10)
+    monolith_q = load_sheet_quad_clean(sheets_dir, 'courtyard_props', 1, 1, margin=10)
     for sid in PROP_SPRITES:
         if sid in ('switch_off', 'switch_on') and monolith_q is not None:
-            # Authentic carved Gagharv rune pedestal monolith (36x46 logical -> 72x92 physical HD!)
+            # Carved rune pedestal monolith from the sheet (36x46 logical -> 72x92 physical HD!)
             ped = fit_sprite_canvas(monolith_q, 72, 92, 66, 86, bottom_pad=4, with_shadow=True)
             if sid == 'switch_off':
                 # Dim cyan orb glow into dormant cool slate stone

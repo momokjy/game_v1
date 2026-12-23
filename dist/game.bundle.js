@@ -5093,7 +5093,7 @@ __exports.applyEffects = applyEffects;
 
   // --- src/ui/uiTheme.mjs ---
   __define('src/ui/uiTheme.mjs', function(__require, __exports) {
-// Classic 32-bit JRPG (Legend of Heroes IV / A Tear of Vermillion) UI Theme & Primitives
+// Classic 32-bit JRPG UI Theme & Primitives
 
 const { RARITIES } = __require('src/data/equipment.mjs');
 
@@ -5262,7 +5262,7 @@ function drawTextShadow(
 
 /**
  * Draws subtle translucent gothic pointed arches & rose-tracery linework inside
- * large LoH4 windows and dialogue consoles.
+ * large windows and dialogue consoles.
  */
 function drawGothicFiligree(ctx, x, y, w, h) {
   if (!ctx || w < 64 || h < 48) return;
@@ -11403,7 +11403,7 @@ __exports.drawUltimateFront = drawUltimateFront;
 
   // --- src/gfx/palette.mjs ---
   __define('src/gfx/palette.mjs', function(__require, __exports) {
-// 32-bit JRPG Pixel Art Color Ramps inspired by The Legend of Heroes IV & Astonishia Story R
+// 32-bit JRPG Pixel Art Color Ramps
 // Each ramp progresses from [0: specular highlight, 1: light, 2: midtone, 3: shadow, 4: dark colored outline]
 
 const PALETTE = Object.freeze({
@@ -11437,7 +11437,7 @@ const PALETTE = Object.freeze({
   slime: Object.freeze(['#bcf8ff', '#5ed4ff', '#2a98e6', '#165eb2', '#0a2b62']),
   abyss: Object.freeze(['#ffc6e8', '#ff3d80', '#aa1450', '#580834', '#24031c']),
 
-  // Environment Tiles & Architecture (LoH4 / Astonishia Story R)
+  // Environment Tiles & Architecture
   grass: Object.freeze(['#a4e264', '#6ec046', '#469434', '#2a6624', '#163a18']),
   leaf: Object.freeze(['#c6f47e', '#88d650', '#4ea43c', '#2e722c', '#18441e']),
   pine: Object.freeze(['#76d08e', '#409a64', '#266644', '#16402c', '#0b2218']),
@@ -30176,7 +30176,7 @@ class DialogueUI {
     ctx.fillStyle = 'rgba(10, 4, 3, 0.34)';
     ctx.fillRect(0, BOX_Y - 26, DISPLAY_WIDTH, DISPLAY_HEIGHT - (BOX_Y - 26));
 
-    // Main ornate LoH4 antique-bronze & mahogany dialogue console + gothic filigree
+    // Main ornate antique-bronze & mahogany dialogue console + gothic filigree
     drawWindow(ctx, BOX_X, BOX_Y, BOX_W, BOX_H, { alpha: 0.96, filigree: true });
     drawGothicFiligree(ctx, BOX_X, BOX_Y, BOX_W, BOX_H);
 

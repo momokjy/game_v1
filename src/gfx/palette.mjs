@@ -1,4 +1,4 @@
-// 32-bit JRPG Pixel Art Color Ramps inspired by The Legend of Heroes IV & Astonishia Story R
+// 32-bit JRPG Pixel Art Color Ramps
 // Each ramp progresses from [0: specular highlight, 1: light, 2: midtone, 3: shadow, 4: dark colored outline]
 
 export const PALETTE = Object.freeze({
@@ -32,7 +32,7 @@ export const PALETTE = Object.freeze({
   slime: Object.freeze(['#bcf8ff', '#5ed4ff', '#2a98e6', '#165eb2', '#0a2b62']),
   abyss: Object.freeze(['#ffc6e8', '#ff3d80', '#aa1450', '#580834', '#24031c']),
 
-  // Environment Tiles & Architecture (LoH4 / Astonishia Story R)
+  // Environment Tiles & Architecture
   grass: Object.freeze(['#a4e264', '#6ec046', '#469434', '#2a6624', '#163a18']),
   leaf: Object.freeze(['#c6f47e', '#88d650', '#4ea43c', '#2e722c', '#18441e']),
   pine: Object.freeze(['#76d08e', '#409a64', '#266644', '#16402c', '#0b2218']),

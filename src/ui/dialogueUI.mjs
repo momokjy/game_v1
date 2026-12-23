@@ -488,7 +488,7 @@ export class DialogueUI {
     ctx.fillStyle = 'rgba(10, 4, 3, 0.34)';
     ctx.fillRect(0, BOX_Y - 26, DISPLAY_WIDTH, DISPLAY_HEIGHT - (BOX_Y - 26));
 
-    // Main ornate LoH4 antique-bronze & mahogany dialogue console + gothic filigree
+    // Main ornate antique-bronze & mahogany dialogue console + gothic filigree
     drawWindow(ctx, BOX_X, BOX_Y, BOX_W, BOX_H, { alpha: 0.96, filigree: true });
     drawGothicFiligree(ctx, BOX_X, BOX_Y, BOX_W, BOX_H);
 
