@@ -11,6 +11,7 @@
    - `battles/`: `crypt.png` · `lake.png` · `mine.png` · `swamp.png` · `tower.png`
    - `title/`: `title.png`
 2. **4순위의 일반 몬스터 16종**도 2026-12-23에 모두 받아 넣었습니다. 주문 내용은 [ART_ORDER_MONSTERS.md](ART_ORDER_MONSTERS.md)에 있습니다.
+3. **주인공 초상화 5장과 앱 아이콘**은 사용자가 바꾸기를 허락해 `assets/`의 원화를 바꾼 예외입니다. 2026-12-23에 게임 이름 없는 지시문으로 새로 만들어 넣었습니다. 주문 내용은 [ART_ORDER_HEROES.md](ART_ORDER_HEROES.md)에 있습니다. 아래 1번 규칙(`art_extra/` 안에만 추가)은 그대로입니다.
 
 ## 꼭 지킬 것
 
