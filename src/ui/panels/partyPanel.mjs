@@ -161,7 +161,7 @@ export const partyPanel = {
       ctx.font = `14px ${FONT_FAMILY}`;
       drawTextShadow(ctx, def.trait.desc, 694, 276, THEME_COLORS.textPrimary);
     }
-    const ult = SKILLS[hero.sCraftId];
+    const ult = SKILLS[hero.ultId];
     if (ult) {
       ctx.font = `bold 15px ${FONT_FAMILY}`;
       drawTextShadow(ctx, `오의 「${ult.name}」`, 694, 306, '#ffd56a');

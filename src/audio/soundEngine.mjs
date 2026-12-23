@@ -761,7 +761,7 @@ export class SoundEngine {
           this._tone({ freq: f, type: 'square', startTime: t + i * 0.075, duration: i === 4 ? 0.34 : 0.11, gain: 0.15, fmRatio: 1, fmDepth: 75, target: out });
         });
         break;
-      case 'scraft':
+      case 'ultimate':
         this._tone({ freq: 220, slideToFreq: 880, type: 'sawtooth', startTime: t, duration: 0.22, gain: 0.22, fmRatio: 2, fmDepth: 220, target: out });
         this._noise({ startTime: t + 0.18, duration: 0.34, gain: 0.32, filterType: 'bandpass', filterFreq: 1800, slideFilterTo: 220, target: out });
         [523.25, 659.25, 783.99, 1046.5].forEach((f) => {

@@ -2404,7 +2404,7 @@ export class Renderer {
         }
       }
 
-      // Render motion afterimages during fast melee lunges / S-Crafts
+      // Render motion afterimages during fast melee lunges / ultimates
       if (Array.isArray(unit.afterimages) && unit.afterimages.length > 0 && typeof ctx.drawImage === 'function') {
         for (const ghost of unit.afterimages) {
           const gPose = ghost.poseKey || 'attack';

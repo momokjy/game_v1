@@ -509,11 +509,11 @@ export class ParticleSystem {
       this.spawnMagic(center.x, center.y, 'heal');
     } else if (id.includes('buff_crimson')) {
       this.spawnMagic(center.x, center.y, 'fire');
-    } else if (id.startsWith('scraft_')) {
-      const elem = id === 'scraft_holy' ? 'holy'
-        : id === 'scraft_wind' ? 'heal'
-        : id === 'scraft_astral' ? 'lightning'
-        : id === 'scraft_abyss' ? 'dark'
+    } else if (id.startsWith('ult_')) {
+      const elem = id === 'ult_holy' ? 'holy'
+        : id === 'ult_wind' ? 'heal'
+        : id === 'ult_astral' ? 'lightning'
+        : id === 'ult_abyss' ? 'dark'
         : 'fire';
       this.spawnSlash(center.x, center.y, '#ffe875');
       this.spawnSlash(center.x, center.y, PALETTE[elem === 'heal' ? 'emerald' : elem][0]);

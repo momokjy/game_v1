@@ -45,7 +45,7 @@ const COMMAND_DEFS = [
   { id: 'attack', label: '공격', hint: '기본 공격' },
   { id: 'skill', label: '기술', hint: 'CP 특기' },
   { id: 'magic', label: '마법', hint: 'MP 마법' },
-  { id: 'scraft', label: '필살기', hint: 'CP 100 오의' },
+  { id: 'ultimate', label: '필살기', hint: 'CP 100 오의' },
   { id: 'item', label: '아이템', hint: '도구 사용' },
   { id: 'defend', label: '방어', hint: '방향을 정해 방어 · CP 회복' },
   { id: 'wait', label: '대기', hint: '가장 빨리 다음 차례를 얻는다', half: 0 },
@@ -395,7 +395,7 @@ export class BattleUI {
     for (const entry of rawList) {
       const def = getSkillDef(entry);
       if (!def) continue;
-      if (def.id === unit.sCraftId || def.isSCraft || def.category === 'scraft') continue;
+      if (def.id === unit.ultId || def.isUlt || def.category === 'ultimate') continue;
       const isMagic = def.category === 'magic' || def.type === 'magic' || ((def.mpCost || 0) > 0 && !(def.cpCost > 0));
       if (kind === 'magic' && isMagic) result.push(def);
       if (kind === 'skill' && !isMagic) result.push(def);
@@ -431,10 +431,10 @@ export class BattleUI {
     if (cmdId === 'attack' || cmdId === 'defend') return !acted;
     if (cmdId === 'skill') return !acted && this._getUnitSkills(activeUnit, 'skill').length > 0;
     if (cmdId === 'magic') return !acted && this._getUnitSkills(activeUnit, 'magic').length > 0;
-    if (cmdId === 'scraft') {
-      const sCraft = getSkillDef(activeUnit.sCraftId);
-      const needCp = sCraft?.cpCost ?? 100;
-      return !acted && Boolean(sCraft) && (activeUnit.cp ?? 0) >= needCp;
+    if (cmdId === 'ultimate') {
+      const ultSkill = getSkillDef(activeUnit.ultId);
+      const needCp = ultSkill?.cpCost ?? 100;
+      return !acted && Boolean(ultSkill) && (activeUnit.cp ?? 0) >= needCp;
     }
     if (cmdId === 'item') return !acted && this._getBattleItems(engine).length > 0;
     return false;
@@ -518,15 +518,15 @@ export class BattleUI {
       this.subScroll = 0;
       return;
     }
-    if (cmdId === 'scraft') {
+    if (cmdId === 'ultimate') {
       this.subMenu = null;
-      const sCraftId = activeUnit.sCraftId;
+      const ultId = activeUnit.ultId;
       if (typeof engine.beginTargetSelect === 'function') {
-        engine.beginTargetSelect('scraft', sCraftId);
+        engine.beginTargetSelect('ultimate', ultId);
       } else {
-        const called = callEngine(engine, ['beginSCraftSelect', 'beginSkillSelect', 'selectSCraft', 'selectCommand'], sCraftId, 'scraft');
+        const called = callEngine(engine, ['beginUltSelect', 'beginSkillSelect', 'selectUlt', 'selectCommand'], ultId, 'ultimate');
         if (called === undefined && typeof engine.selectCommand === 'function') {
-          engine.selectCommand('scraft', sCraftId);
+          engine.selectCommand('ultimate', ultId);
         }
       }
       this._syncCursorFromEngine(engine, true);
@@ -1154,7 +1154,7 @@ export class BattleUI {
     const getW = (type, id = null) =>
       typeof battleEngine.getActionCtbWeight === 'function'
         ? battleEngine.getActionCtbWeight(type, id)
-        : (type === 'defend' || type === 'scraft' ? 70 : type === 'item' ? 85 : type === 'magic' ? 120 : 100);
+        : (type === 'defend' || type === 'ultimate' ? 70 : type === 'item' ? 85 : type === 'magic' ? 120 : 100);
 
     if (phase === 'TARGET_SELECT' && battleEngine.pendingAction) {
       return getW(battleEngine.pendingAction.actionType, battleEngine.pendingAction.id);
@@ -1168,7 +1168,7 @@ export class BattleUI {
       }
       const cmd = COMMAND_DEFS[this.commandIndex]?.id;
       if (!cmd || cmd === 'move' || cmd === 'flee') return null;
-      if (cmd === 'scraft') return getW('scraft', activeUnit.sCraftId);
+      if (cmd === 'ultimate') return getW('ultimate', activeUnit.ultId);
       if (cmd === 'skill') {
         const first = this._getUnitSkills(activeUnit, 'skill')[0];
         return first ? getW('skill', first.id) : 108;
@@ -1497,7 +1497,7 @@ export class BattleUI {
     COMMAND_DEFS.forEach((cmd, idx) => {
       const r = getCommandRect(idx);
       const enabled = this._canUseCommand(battleEngine, activeUnit, cmd.id);
-      const isSCraftReady = cmd.id === 'scraft' && enabled;
+      const isUltReady = cmd.id === 'ultimate' && enabled;
       const half = cmd.half !== undefined;
       const selected = !this.subMenu && idx === this.commandIndex;
       const label = cmd.id === 'move' && canUndo
@@ -1509,10 +1509,10 @@ export class BattleUI {
       drawBevelButton(ctx, r.x, r.y, r.w, r.h, label, {
         selected,
         disabled: !enabled,
-        accent: isSCraftReady ? '#944318' : cmd.id === 'flee' && this._fleeArmed ? '#8a2430' : null,
+        accent: isUltReady ? '#944318' : cmd.id === 'flee' && this._fleeArmed ? '#8a2430' : null,
         align: half ? 'center' : 'left',
         fontSize: half ? 15 : 17,
-        subLabel: isSCraftReady ? 'READY!' : cmd.id === 'move' && canUndo ? byInput('[X]', null) : null,
+        subLabel: isUltReady ? 'READY!' : cmd.id === 'move' && canUndo ? byInput('[X]', null) : null,
         subColor: '#ffe97d',
       });
     });
@@ -1609,13 +1609,13 @@ export class BattleUI {
   _renderCoach(ctx, battleEngine, time) {
     const unit = getActiveUnit(battleEngine);
     if (!battleEngine.coach || battleEngine.coach.unitId !== unit?.id || battleEngine.autoBattle || unit.hasActed || this.subMenu) return;
-    const ultimate = getSkillDef(unit.sCraftId);
+    const ultimate = getSkillDef(unit.ultId);
     const near = (battleEngine.units || []).some(
       (u) => u.team === 'enemy' && u.hp > 0 && Math.abs(u.col - unit.col) + Math.abs(u.row - unit.row) <= (ultimate?.range || 1),
     );
-    const step = near ? 'scraft' : unit.hasMoved ? null : 'move';
+    const step = near ? 'ultimate' : unit.hasMoved ? null : 'move';
     const text = {
-      scraft: '성흔이 타오른다! [필살기]를 골라 성흔 오의를 펼치자',
+      ultimate: '성흔이 타오른다! [필살기]를 골라 성흔 오의를 펼치자',
       move: '성흔이 타오른다! 먼저 [이동]으로 적에게 다가가자',
     }[step] || '투지는 사라지지 않는다. 다음 차례에 적 가까이에서 [필살기]를 쓰자';
     const glow = 0.55 + 0.45 * Math.sin((time || this.elapsed) * 5);
@@ -2117,7 +2117,7 @@ export class BattleUI {
   }
 
   /** 필살기 직전: 얼굴이 화면을 가로지르는 띠를 가득 채운다. */
-  _renderSCraftCutIn(ctx, cutIn, renderer, time) {
+  _renderUltCutIn(ctx, cutIn, renderer, time) {
     if (!cutIn) return;
     if (this._cutInSeen !== cutIn) {
       this._cutInSeen = cutIn;
@@ -2664,12 +2664,12 @@ export class BattleUI {
         age: card.duration - card.timer,
         duration: card.duration,
       });
-    } else if (phase !== 'VICTORY' && phase !== 'DEFEAT' && !battleEngine.sCraftCutIn) {
+    } else if (phase !== 'VICTORY' && phase !== 'DEFEAT' && !battleEngine.ultCutIn) {
       this._renderBattleBanner(ctx, battleEngine);
     }
 
-    if (battleEngine.sCraftCutIn) {
-      this._renderSCraftCutIn(ctx, battleEngine.sCraftCutIn, renderer, time);
+    if (battleEngine.ultCutIn) {
+      this._renderUltCutIn(ctx, battleEngine.ultCutIn, renderer, time);
     }
 
     if (phase === 'VICTORY') {

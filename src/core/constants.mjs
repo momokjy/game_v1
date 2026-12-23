@@ -137,7 +137,7 @@ export const SFX_IDS = Object.freeze([
   'buff',
   'hit',
   'levelup',
-  'scraft',
+  'ultimate',
   'break',
   'guard',
   'charge',

@@ -80,7 +80,7 @@ export function applyGearRegen(engine, unit) {
 export function applyGearOnHit(engine, attacker, target, { dealt, skill = null, isMagic = false, hitCol, hitRow }) {
   const g = gearOf(attacker);
   if (dealt <= 0) return;
-  const scale = skill?.category === 'scraft' ? 0.5 : 1; // 오의 한 방으로 끝없이 차오르지 않게 한다
+  const scale = skill?.category === 'ultimate' ? 0.5 : 1; // 오의 한 방으로 끝없이 차오르지 않게 한다
   if (g.lifesteal && attacker.hp > 0 && attacker.hp < attacker.maxHp) {
     const amt = Math.max(1, Math.min(Math.round(attacker.maxHp * 0.25), Math.round(dealt * g.lifesteal * scale)));
     attacker.hp = Math.min(attacker.maxHp, attacker.hp + amt);

@@ -764,7 +764,7 @@ function planSupport(engine, hero, heroes, enemies, tiles, pickSafestTile) {
     return v;
   };
   let best = null;
-  for (const sid of [hero.sCraftId, ...(hero.skills || [])]) {
+  for (const sid of [hero.ultId, ...(hero.skills || [])]) {
     const sk = SKILLS[sid];
     if (!sk || (sk.targetType !== 'ally' && sk.targetType !== 'self') || !engine.canUseSkill(hero, sid)) continue;
     const safe = pickSafestTile(tiles.filter((t) => t.cost <= 2));
@@ -787,14 +787,14 @@ function planSupport(engine, hero, heroes, enemies, tiles, pickSafestTile) {
         }
       }
     }
-    if (sk.category === 'scraft') score *= heroes.length > 2 ? 0.9 : 0.7;
+    if (sk.category === 'ultimate') score *= heroes.length > 2 ? 0.9 : 0.7;
     if (score > (best?.score || 0)) {
       const self = target === hero;
       best = {
         score,
         plan: {
           moveTo: moveOrNull(hero, moveTile),
-          actionType: sk.category === 'scraft' ? 'scraft' : 'skill',
+          actionType: sk.category === 'ultimate' ? 'ultimate' : 'skill',
           skillId: sid,
           targetCol: self ? moveTile.col : target.col,
           targetRow: self ? moveTile.row : target.row,
@@ -848,11 +848,11 @@ export function chooseHeroAutoAction(engine) {
   // 1. Revive fallen allies
   const fallen = allHeroes.filter((h) => h.hp <= 0);
   if (fallen.length > 0) {
-    if (hero.sCraftId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+    if (hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
       const safeTile = pickSafestTile(moveCandidates);
       return {
         moveTo: moveOrNull(hero, safeTile),
-        actionType: 'scraft',
+        actionType: 'ultimate',
         skillId: 'sc_saint_miracle',
         targetCol: safeTile.col,
         targetRow: safeTile.row,
@@ -881,11 +881,11 @@ export function chooseHeroAutoAction(engine) {
 
   if (injured.length > 0) {
     const worstRatio = injured[0].hp / Math.max(1, injured[0].maxHp);
-    if ((injured.length >= 2 || worstRatio < 0.35) && hero.sCraftId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
+    if ((injured.length >= 2 || worstRatio < 0.35) && hero.ultId === 'sc_saint_miracle' && engine.canUseSkill(hero, 'sc_saint_miracle')) {
       const safeTile = pickSafestTile(moveCandidates);
       return {
         moveTo: moveOrNull(hero, safeTile),
-        actionType: 'scraft',
+        actionType: 'ultimate',
         skillId: 'sc_saint_miracle',
         targetCol: safeTile.col,
         targetRow: safeTile.row,
@@ -947,8 +947,8 @@ export function chooseHeroAutoAction(engine) {
   const prioritySet = new Set(priorityTargets);
 
   const offSkills = [];
-  if (hero.sCraftId && engine.canUseSkill(hero, hero.sCraftId)) {
-    const sc = SKILLS[hero.sCraftId];
+  if (hero.ultId && engine.canUseSkill(hero, hero.ultId)) {
+    const sc = SKILLS[hero.ultId];
     if (sc && sc.targetType === 'enemy') offSkills.push(sc);
   }
   for (const sid of hero.skills || []) {
@@ -979,10 +979,10 @@ export function chooseHeroAutoAction(engine) {
       else if (minEnemyDist <= 1) posScore -= 18;
     }
 
-    // Evaluate offensive skills & S-Craft
+    // Evaluate offensive skills & ultimate
     for (const sk of offSkills) {
-      const isSCraft = sk.category === 'scraft';
-      const ocMult = isSCraft ? overchargeMult : 1.0;
+      const isUlt = sk.category === 'ultimate';
+      const ocMult = isUlt ? overchargeMult : 1.0;
       const skMin = sk.minRange ?? 1;
       const skMax = sk.range ?? hero.rng ?? 1;
 
@@ -1038,7 +1038,7 @@ export function chooseHeroAutoAction(engine) {
           bestScore = score;
           bestPlan = {
             moveTo: moveOrNull(hero, tile),
-            actionType: isSCraft ? 'scraft' : 'skill',
+            actionType: isUlt ? 'ultimate' : 'skill',
             skillId: sk.id,
             targetCol: targetTile.col,
             targetRow: targetTile.row,

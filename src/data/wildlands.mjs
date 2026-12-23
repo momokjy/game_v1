@@ -44,7 +44,7 @@ const SKILL_LIST = [
   skill('sk_kings_hall', '왕의 회랑', { ...cast, pattern: 'far', element: 'ice', power: 1.75, poise: 92, vfx: 'ice_shard', sfx: 'ice', castHint: '왕의 곁만이 안전하다' }, '왕좌에서 먼 곳부터 얼어붙는다.'),
   skill('sk_crown_cleave', '왕관 베기', { element: 'dark', shape: 'line4', power: 1.5, statusEffect: { id: 'armor_break', chance: 0.5, duration: 2 }, sfx: 'slash' }, '대검으로 줄지어 선 이를 가른다.'),
   // 그림자 영웅
-  skill('sk_shadow_dawn', '그림자의 여명', { ...cast, element: 'dark', power: 1.9, poise: 96, vfx: 'scraft_abyss', sfx: 'ult_ink', castHint: '표시된 칸에서 벗어나라' }, '빛을 잃은 홍연이 3×3을 벤다.'),
+  skill('sk_shadow_dawn', '그림자의 여명', { ...cast, element: 'dark', power: 1.9, poise: 96, vfx: 'ult_abyss', sfx: 'ult_ink', castHint: '표시된 칸에서 벗어나라' }, '빛을 잃은 홍연이 3×3을 벤다.'),
   skill('sk_shadow_slash', '뒤집힌 질풍참', { element: 'dark', power: 1.4, sfx: 'slash' }, '거울 속의 칼날.'),
   skill('sk_shadow_arrow', '뒤집힌 화살', { element: 'dark', range: 5, minRange: 2, power: 1.35, vfx: 'arrow_hit', sfx: 'bow' }, '소리 없는 화살.'),
   skill('sk_shadow_meteor', '검은 별', { ...cast, ...spell, element: 'dark', power: 1.7, poise: 70, vfx: 'dark_mist', sfx: 'ult_ink' }, '빛을 삼키는 별이 떨어진다.'),

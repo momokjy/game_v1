@@ -95,7 +95,7 @@ test('v9 review: the first ambush hands Kaien one ultimate and explains it until
   kaien.hasMoved = true;
   assert.match(hint(), /\[필살기\]를 골라/);
 
-  assert.equal(engine.executeSkill(kaien.sCraftId, foe.col, foe.row, { animate: false }), true);
+  assert.equal(engine.executeSkill(kaien.ultId, foe.col, foe.row, { animate: false }), true);
   assert.equal(engine.coach, null);
   assert.equal(state.flags.stigmaAwakened, true);
 
