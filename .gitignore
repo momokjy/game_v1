@@ -14,3 +14,6 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 *.tmp
+
+# 생성 도구에서 내려받은 원본 (크기를 맞춘 뒤 art_extra/로 옮김)
+art_inbox/
