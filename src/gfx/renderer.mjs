@@ -476,7 +476,7 @@ export class Renderer {
       const base = this.getPortraitImage(getVariantBase(portraitId));
       // 초상이 없는 물건(미믹의 상자)은 서 있는 그림을 얼굴로 쓴다
       if (!base) return this._resolveSpriteBattleDrawable(portraitId, 'idle').drawSrc;
-      return base?.complete && base.naturalWidth > 0 ? getVariantImage(base, portraitId) : base;
+      return base?.complete && base.naturalWidth > 0 ? getVariantImage(base, portraitId, 'portrait') : base;
     }
     const normalizedId = PORTRAIT_ALIASES[portraitId] || portraitId;
     const store = this._getAssetStore();
@@ -2566,7 +2566,32 @@ export class Renderer {
 
   // ---------- 2x Nearest-Neighbor Display Blit ----------
 
-  drawWidescreenBackdrop(bgDrawable = null) {
+  /**
+   * 그림을 아주 작게 줄였다가 한 번 키워 둔다. 화면 크기로 늘려 그리면
+   * 인물이 겹쳐 보이지 않는 흐린 색 배경이 된다. 한 번에 크게 키우면 네모 무늬가 남아 두 번에 나눈다.
+   */
+  _getSoftBackdrop(src) {
+    if (this._softBackdrop?.src === src) return this._softBackdrop.surface;
+    const mid = createSurface(192, 108);
+    const small = createSurface(48, 27);
+    const out = createSurface(192, 108);
+    const mctx = mid?.getContext?.('2d');
+    const sctx = small?.getContext?.('2d');
+    const octx = out?.getContext?.('2d');
+    if (!mctx || !sctx || !octx) return null;
+    try {
+      for (const c of [mctx, sctx, octx]) c.imageSmoothingEnabled = true;
+      mctx.drawImage(src, 0, 0, 192, 108);
+      sctx.drawImage(mid, 0, 0, 48, 27);
+      octx.drawImage(small, 0, 0, 192, 108);
+    } catch {
+      return null;
+    }
+    this._softBackdrop = { src, surface: out };
+    return out;
+  }
+
+  drawWidescreenBackdrop(bgDrawable = null, { soft = false } = {}) {
     if (!this.displayCtx || this.uiOffsetX <= 0) return;
     const ctx = this.displayCtx;
     const dw = this.displayWidth;
@@ -2578,7 +2603,17 @@ export class Renderer {
 
     if (bgDrawable && typeof ctx.drawImage === 'function') {
       try {
-        ctx.drawImage(bgDrawable, 0, 0, dw, dh);
+        const blurred = soft ? this._getSoftBackdrop(bgDrawable) : null;
+        if (blurred) {
+          // 비율을 지킨 채 화면 너비에 맞추고 위아래를 잘라 낸다
+          const h = (dw * 108) / 192;
+          const smoothing = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(blurred, 0, (dh - h) / 2, dw, h);
+          ctx.imageSmoothingEnabled = smoothing;
+        } else {
+          ctx.drawImage(bgDrawable, 0, 0, dw, dh);
+        }
       } catch {
         // Ignore incomplete drawable
       }

@@ -841,9 +841,8 @@ export class GameApp {
 
     if (scene === SCENES.TITLE) {
       if (uiOffsetX > 0) {
-        const titleUri = this.renderer._getAssetStore()?.portraits?.title_bg;
-        const titleImg = titleUri ? this.renderer._loadCachedImage('portrait:title_bg', titleUri) : null;
-        this.renderer.drawWidescreenBackdrop(titleImg && titleImg.complete ? titleImg : null);
+        const titleImg = this.renderer.getTitleBgImage();
+        this.renderer.drawWidescreenBackdrop(titleImg?.complete && titleImg.naturalWidth > 0 ? titleImg : null, { soft: true });
       }
       withUiOffset(() => {
         this.menuUI.renderTitle(displayCtx, this.gameState, this.renderer, this.saveManager, this.elapsedTime);

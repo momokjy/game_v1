@@ -14,6 +14,7 @@ import {
 import { GameApp } from '../src/main.mjs';
 import { MAPS } from '../src/data/maps.mjs';
 import { createMockCanvas, installMockSurfaces, uninstallMockSurfaces } from './helpers/mockCanvas.mjs';
+import { recolorPixels } from '../src/gfx/spriteVariants.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -231,4 +232,24 @@ test('dist/assets.bundle.js + dist/game.bundle.js boot cleanly inside vm.runInNe
   assert.equal(sandbox.window.__GAME__.getBattle().phase, 'PLAYER_COMMAND');
   assert.ok(displayCanvas.drawCalls > 500);
   sandbox.window.__GAME__.app.stop();
+});
+
+test('robe recolor tints pale cloth below the head and keeps skin, trim and hair', () => {
+  // 1px wide, 10px tall: the sprite robe starts at 37%, so rows 0-2 are the head and rows 3-9 the body
+  const cream = [236, 226, 204, 255];
+  const skin = [236, 190, 160, 255];
+  const gold = [200, 160, 60, 255];
+  const rows = [cream, cream, skin, cream, cream, cream, skin, gold, cream, [0, 0, 0, 0]];
+  const data = new Uint8ClampedArray(rows.flat());
+  recolorPixels(data, { robe: [96, 116, 178], keepSkin: true }, 1, 'sprite');
+  const px = (y) => Array.from(data.slice(y * 4, y * 4 + 4));
+  assert.deepEqual(px(0), cream, 'pale hair above the robe line stays');
+  assert.deepEqual(px(2), skin, 'face skin stays');
+  assert.deepEqual(px(6), skin, 'hands inside the robe area stay');
+  assert.deepEqual(px(7), gold, 'gold trim stays');
+  assert.deepEqual(px(9), [0, 0, 0, 0], 'transparent pixels stay');
+  for (const y of [4, 5, 8]) {
+    const [r, g, b] = px(y);
+    assert.ok(b > r + 30 && b > g, `robe row ${y} turns blue, got ${[r, g, b]}`);
+  }
 });
