@@ -1004,10 +1004,14 @@ def build_hd_sprites_dict(sheets_dir: str, encode_fn) -> dict[str, dict]:
         ('boss_corrupted_treant', 'bosses', 0, 1, 60, 68, (235, 96, 210)),
         ('boss_valen', 'bosses', 1, 1, 58, 68, (255, 68, 96)),
     ]
+    # Cells drawn turned toward the right; mirror them so every enemy faces left like the rest.
+    mirrored_cells = {'cult_mage'}
     for sid, sheet_name, qx, qy, lw, lh, cast_col in enemy_mappings:
         raw_q = load_sheet_quad_clean(sheets_dir, sheet_name, qx, qy)
         if raw_q is None:
             continue
+        if sid in mirrored_cells:
+            raw_q = flip_horizontal(raw_q)
         pw, ph = lw * 2, lh * 2
         f_left = fit_sprite_canvas(raw_q, pw, ph, pw - 8, ph - 8, bottom_pad=4, with_shadow=True)
         f_right = flip_horizontal(f_left)
