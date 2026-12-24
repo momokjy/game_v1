@@ -2386,6 +2386,1651 @@ __exports.computeClearRank = computeClearRank;
 
   });
 
+  // --- src/data/enemyTuning.mjs ---
+  __define('src/data/enemyTuning.mjs', function(__require, __exports) {
+/**
+ * 적의 성장 곡선. 원래 수치는 장비가 세 칸뿐이던 때의 것이어서,
+ * 다섯 칸과 강화·세트를 갖춘 지금의 파티에 맞춰 레벨이 높을수록 크게 끌어올린다.
+ * 보스는 체력을 줄이는 대신 더 자주, 더 세게 움직인다.
+ */
+const BOSS = Object.freeze({
+  boss_corrupted_treant: { hp: 1.2, might: 1.55, ward: 1.8, spd: 1.45 },
+  cult_captain: { hp: 1.28, might: 1.85, ward: 2, spd: 1.35 },
+  boss_valen: { hp: 1.12, might: 1.75, ward: 2, spd: 1.35 },
+  lake_queen: { hp: 1.5, might: 2, ward: 1.9, spd: 1.5 },
+  mine_golem: { hp: 1.05, might: 2, ward: 1.9, spd: 2.2 },
+  skeleton_king: { hp: 1.7, might: 2.05, ward: 2.1, spd: 1.5 },
+  shadow_knight: { hp: 1.5, might: 1.6, ward: 2, spd: 1.2 },
+});
+const FODDER = new Set(['slime_gold', 'cursed_sapling', 'crystal_shard', 'abyssal_crystal']);
+
+/** 이야기 길목을 지키는 적. 곁길을 돌지 않은 파티도 지나갈 수 있게 조금 누른다. */
+const GATEKEEPERS = Object.freeze({ skeleton_knight: 0.9, stone_gargoyle: 0.9 });
+
+const grow = (level, step) => 1 + step * Math.max(0, level - 1);
+
+function tuneEnemy(def) {
+  const boss = BOSS[def.id];
+  const lv = def.level || 1;
+  const num = (v, k) => Math.max(1, Math.round((v || 1) * k));
+  if (boss) {
+    return Object.freeze({ ...def, hp: num(def.hp, boss.hp), atk: num(def.atk, boss.might), mag: num(def.mag, boss.might), def: num(def.def, 1.25), defMag: num(def.defMag, boss.ward), spd: num(def.spd, boss.spd) });
+  }
+  if (FODDER.has(def.id)) return def;
+  const hard = (def.elite ? 1.12 : 1) * (GATEKEEPERS[def.id] || 1);
+  return Object.freeze({
+    ...def,
+    hp: num(def.hp, grow(lv, 0.1) * hard),
+    atk: num(def.atk, grow(lv, 0.1) * hard),
+    mag: num(def.mag, grow(lv, 0.1) * hard),
+    def: num(def.def, grow(lv, 0.035)),
+    defMag: num(def.defMag, grow(lv, 0.13)),
+    spd: num(def.spd, grow(lv, 0.03)),
+  });
+}
+
+/**
+ * 파티가 많이 자란 뒤에 만난 적은 조금 따라 자란다.
+ * 앞질러 키운 보람은 남도록 보스는 한 레벨, 나머지는 세 레벨 뒤에서 따라온다.
+ */
+function getFollowLevel(def, partyLevel) {
+  if (FODDER.has(def.id) && def.id !== 'abyssal_crystal') return def.level;
+  const lag = def.isBoss || def.elite ? 1 : 3;
+  return Math.max(def.level, Math.min(Math.floor(partyLevel) - lag, def.level + 6));
+}
+
+__exports.tuneEnemy = tuneEnemy;
+__exports.getFollowLevel = getFollowLevel;
+
+  });
+
+  // --- src/data/wildlands.mjs ---
+  __define('src/data/wildlands.mjs', function(__require, __exports) {
+/**
+ * 갈래길에서 만나는 것들: 폐광·은월 호수·안개 늪·지하 묘역·시련의 탑의 몬스터, 기술, 조우.
+ * 그림은 spriteVariants가 원화를 다시 칠해 만든다.
+ */
+
+// ---------------------------------------------------------------------------
+// 기술
+// ---------------------------------------------------------------------------
+const base = {
+  category: 'skill', element: 'physical', mpCost: 0, cpCost: 0, targetType: 'enemy', shape: 'single', range: 1, minRange: 1,
+  power: 1.2, healRatio: 0, isMagic: false, statusEffect: null, buffEffect: null, delayAction: 0, hits: 1, vfx: 'slash_red', sfx: 'slash',
+};
+const skill = (id, name, over, desc) => Object.freeze({ ...base, id, name, ...over, desc });
+const spell = { category: 'magic', isMagic: true, sfx: 'charge' };
+/** 영창: 위험 칸을 예고하고 다음 차례에 터진다. */
+const cast = { isCharge: true, shape: 'square3x3', range: 9, minRange: 0 };
+
+const SKILL_LIST = [
+  // 잡다한 적
+  skill('sk_moss_spit', '이끼 뱉기', { ...spell, element: 'dark', mpCost: 4, range: 2, power: 1.1, statusEffect: { id: 'poison', chance: 0.5, duration: 3 }, vfx: 'dark_mist', sfx: 'hit' }, '독이 밴 이끼 덩어리를 뱉는다.'),
+  skill('sk_ember_splash', '불씨 튀기기', { ...spell, element: 'fire', mpCost: 6, shape: 'cross', range: 2, power: 1.05, statusEffect: { id: 'burn', chance: 0.45, duration: 2 }, vfx: 'fire_burst', sfx: 'fire' }, '십자 범위로 뜨거운 방울을 튀긴다.'),
+  skill('sk_frost_fang', '서리 이빨', { element: 'ice', power: 1.35, statusEffect: { id: 'slow', chance: 0.5, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '차가운 이빨이 몸을 굳게 한다.'),
+  skill('sk_pack_rush', '무리 사냥', { ...cast, range: 6, power: 1.7, sfx: 'hit', castHint: '표시된 칸에서 벗어나라' }, '3×3 범위로 무리가 한꺼번에 덮친다.'),
+  skill('sk_rock_throw', '돌팔매', { range: 4, minRange: 2, power: 1.2, vfx: 'hit', sfx: 'hit' }, '멀리서 광석 덩어리를 던진다.'),
+  skill('sk_hex_bolt', '저주 화살', { ...spell, element: 'dark', mpCost: 5, range: 4, power: 1.15, statusEffect: { id: 'armor_break', chance: 0.4, duration: 2 }, vfx: 'dark_mist', sfx: 'charge' }, '갑옷을 무르게 하는 주문.'),
+  skill('sk_war_drum', '북 울리기', { ...spell, mpCost: 10, targetType: 'ally', shape: 'all_allies', range: 9, minRange: 0, power: 0, buffEffect: { id: 'atk_up', duration: 3, value: 0.25 }, vfx: 'buff_red', sfx: 'guard' }, '북소리로 무리의 사기를 끌어올린다.'),
+  skill('sk_bandit_volley', '몰래 쏘기', { range: 4, minRange: 2, power: 1.3, statusEffect: { id: 'poison', chance: 0.3, duration: 2 }, vfx: 'arrow_hit', sfx: 'bow' }, '풀숲에서 독화살을 쏜다.'),
+  skill('sk_mimic_bite', '덥석', { power: 1.75, statusEffect: { id: 'stun', chance: 0.3, duration: 1 }, sfx: 'hit' }, '상자 뚜껑이 커다란 입으로 변한다.'),
+  skill('sk_bog_curse', '늪의 저주', { ...spell, ...cast, element: 'dark', range: 6, power: 1.45, statusEffect: { id: 'poison', chance: 0.9, duration: 4 }, vfx: 'dark_mist', castHint: '초록 안개가 고인 칸을 비켜라' }, '3×3 범위를 독안개로 뒤덮는다.'),
+  skill('sk_frost_cleave', '서리 가르기', { element: 'ice', shape: 'line4', range: 1, power: 1.3, statusEffect: { id: 'slow', chance: 0.4, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '얼어붙은 칼로 길게 벤다.'),
+  skill('sk_zeal_slash', '광신의 일격', { element: 'fire', power: 1.45, statusEffect: { id: 'burn', chance: 0.5, duration: 2 }, vfx: 'fire_slash', sfx: 'fire' }, '제 몸까지 태우며 내리친다.'),
+  skill('sk_obsidian_dive', '흑요 강하', { ...cast, range: 6, power: 1.75, knockback: 1, sfx: 'ult_stone', castHint: '그림자 아래에서 비켜라' }, '높이 솟았다가 3×3 범위로 내리꽂힌다.'),
+  // 폐광의 파수 골렘
+  skill('sk_golem_quake', '갱도 울림', { ...cast, pattern: 'near', power: 1.75, poise: 84, statusEffect: { id: 'slow', chance: 0.6, duration: 2 }, vfx: 'earth', sfx: 'ult_stone', castHint: '골렘에게서 4칸 이상 떨어져라' }, '두 주먹으로 바닥을 내리쳐 둘레를 무너뜨린다.'),
+  skill('sk_rockfall', '천장 붕괴', { ...cast, pattern: 'marks', power: 1.5, poise: 80, vfx: 'earth', sfx: 'ult_stone', castHint: '서로 떨어져 서라' }, '각자의 머리 위로 바위가 쏟아진다.'),
+  skill('sk_golem_fist', '바위 주먹', { power: 1.4, range: 1, knockback: 1, vfx: 'hit', sfx: 'hit' }, '육중한 주먹으로 밀쳐 낸다.'),
+  // 은월 호수의 여왕
+  skill('sk_tidal_rows', '은빛 물마루', { ...cast, ...spell, element: 'ice', pattern: 'rows', power: 1.45, poise: 76, statusEffect: { id: 'slow', chance: 0.5, duration: 2 }, vfx: 'ice_shard', sfx: 'ice', castHint: '한 줄 옆으로 비켜라' }, '한 줄 걸러 거센 물결이 밀려온다.'),
+  skill('sk_moonlit_court', '달빛 무도회', { ...cast, ...spell, element: 'holy', pattern: 'checker', power: 1.5, poise: 82, vfx: 'holy_beam', castHint: '달빛이 비치지 않는 칸으로 한 걸음' }, '바둑판처럼 달빛이 내리꽂힌다.'),
+  skill('sk_moon_tide', '달물결', { ...spell, element: 'ice', mpCost: 8, shape: 'cross', range: 3, power: 0.9, statusEffect: { id: 'slow', chance: 0.35, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '달빛 어린 물결이 십자로 번진다.'),
+  skill('sk_queens_kiss', '여왕의 입맞춤', { ...spell, element: 'ice', mpCost: 8, range: 3, power: 1.4, healRatio: 0, statusEffect: { id: 'blind', chance: 0.4, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '차가운 물방울이 눈을 가린다.'),
+  // 잿빛 왕
+  skill('sk_kings_decree', '왕의 선고', { ...cast, pattern: 'marks', element: 'dark', power: 1.6, poise: 92, vfx: 'dark_mist', sfx: 'ult_ink', castHint: '서로 떨어져 서라' }, '지목된 자의 발밑에서 뼈창이 솟는다.'),
+  skill('sk_grave_tribute', '무덤의 공물', { ...cast, pattern: 'stack', element: 'dark', power: 4.2, poise: 96, vfx: 'dark_mist', sfx: 'ult_ink', castHint: '한곳에 모여 나눠 받아라' }, '한 사람이 감당할 수 없는 무게가 떨어진다.'),
+  skill('sk_kings_hall', '왕의 회랑', { ...cast, pattern: 'far', element: 'ice', power: 1.75, poise: 92, vfx: 'ice_shard', sfx: 'ice', castHint: '왕의 곁만이 안전하다' }, '왕좌에서 먼 곳부터 얼어붙는다.'),
+  skill('sk_crown_cleave', '왕관 베기', { element: 'dark', shape: 'line4', power: 1.5, statusEffect: { id: 'armor_break', chance: 0.5, duration: 2 }, sfx: 'slash' }, '대검으로 줄지어 선 이를 가른다.'),
+  // 그림자 영웅
+  skill('sk_shadow_dawn', '그림자의 여명', { ...cast, element: 'dark', power: 1.9, poise: 96, vfx: 'ult_abyss', sfx: 'ult_ink', castHint: '표시된 칸에서 벗어나라' }, '빛을 잃은 홍연이 3×3을 벤다.'),
+  skill('sk_shadow_slash', '뒤집힌 질풍참', { element: 'dark', power: 1.4, sfx: 'slash' }, '거울 속의 칼날.'),
+  skill('sk_shadow_arrow', '뒤집힌 화살', { element: 'dark', range: 5, minRange: 2, power: 1.35, vfx: 'arrow_hit', sfx: 'bow' }, '소리 없는 화살.'),
+  skill('sk_shadow_meteor', '검은 별', { ...cast, ...spell, element: 'dark', power: 1.7, poise: 70, vfx: 'dark_mist', sfx: 'ult_ink' }, '빛을 삼키는 별이 떨어진다.'),
+];
+const WILD_SKILLS = Object.freeze(Object.fromEntries(SKILL_LIST.map((s) => [s.id, s])));
+
+// ---------------------------------------------------------------------------
+// 몬스터
+// ---------------------------------------------------------------------------
+const drop = (itemId, chance) => ({ itemId, chance });
+/** st: [hp, mp, atk, def, mag, defMag, spd, mov, rng] */
+const foe = (id, name, level, st, over) => {
+  const [hp, mp, atk, def, mag, defMag, spd, mov, rng] = st;
+  return Object.freeze({
+    id, name, spriteId: id, width: 32, height: 32, isBoss: false, level, hp, mp, atk, def, mag, defMag, spd, mov, rng,
+    xp: Math.round(14 + level * level * 1.75), gold: Math.round(18 + level * 18), weaknesses: [], resistances: [], skills: [], drops: [], aiRole: 'aggressive', ...over,
+  });
+};
+
+const ENEMY_LIST = [
+  // 초원·호수
+  foe('slime_moss', '이끼 슬라임', 2, [118, 20, 19, 9, 17, 9, 11, 3, 1], { weaknesses: ['fire'], resistances: ['ice', 'dark'], skills: ['sk_moss_spit'], drops: [drop('mat_slime_jelly', 0.4), drop('it_panacea', 0.15)], lore: '오래된 연못가에서 겨울을 난 슬라임. 등에 핀 꽃으로 나이를 센다.' }),
+  foe('slime_ember', '불씨 슬라임', 4, [172, 30, 24, 12, 26, 13, 15, 3, 1], { weaknesses: ['ice'], resistances: ['fire'], skills: ['sk_ember_splash'], drops: [drop('mat_slime_jelly', 0.4), drop('it_fire_bomb', 0.3)], lore: '꺼진 화로에서 태어난다. 대장장이들은 재수가 좋다며 쫓지 않는다.' }),
+  foe('slime_gold', '황금 슬라임', 5, [64, 0, 12, 60, 10, 60, 34, 4, 1], { elite: true, eva: 0.3, xp: 190, gold: 520, fleeAfter: 2, drops: [drop('mat_star_ore', 0.5), drop('it_elixir', 0.12)], lore: '금화를 삼킨 슬라임. 겁이 많아 금세 달아난다. 만난 것만으로도 운이 좋다.' }),
+  foe('wolf_frost', '서리 늑대', 5, [196, 16, 33, 13, 14, 14, 24, 5, 1], { aiRole: 'flanker', weaknesses: ['fire'], resistances: ['ice'], skills: ['sk_frost_fang'], drops: [drop('mat_beast_hide', 0.4), drop('mat_beast_fang', 0.35)], lore: '달이 차면 호수로 내려온다. 발자국마다 서리가 남는다.' }),
+  foe('wolf_alpha', '붉은 갈기', 6, [620, 30, 41, 17, 16, 16, 26, 5, 1], { elite: true, weaknesses: ['fire', 'holy'], resistances: ['ice'], skills: ['sk_frost_fang', 'sk_enemy_bite'], charge: { skillId: 'sk_pack_rush', openAfter: 1, cooldown: 3, poise: 58 }, gearPool: ['eq_wolf_hood', 'eq_wolf_coat', 'eq_wolf_fang'], xp: 170, gold: 260, drops: [drop('mat_beast_hide', 1), drop('mat_beast_fang', 1)], lore: '사냥꾼 셋이 쫓다가 셋 다 돌아와 활을 내려놓았다.' }),
+  // 원거리 편성은 악몽에서도 지지 않았다. 슬라임 튀기기 대신 모여 선 이들을 함께 적시는 십자 주문(달물결)을 쓴다
+  foe('lake_queen', '호수의 여왕 멜루네', 6, [1500, 120, 34, 18, 45, 27, 23, 2, 3], { isBoss: true, width: 48, height: 48, weaknesses: ['lightning', 'fire'], resistances: ['ice'], skills: ['sk_queens_kiss', 'sk_moon_tide'], gearPool: ['eq_tidal_codex', 'eq_siren_harp', 'eq_moon_robe', 'eq_moon_pendant', 'eq_relic_tear'], xp: 360, gold: 620, drops: [drop('mat_moon_pearl', 1)], charge: { skillId: 'sk_tidal_rows', openAfter: 1, cooldown: 3, poise: 76 }, aiRole: 'boss', lore: '호수에 비친 달을 매일 밤 한 조각씩 먹고 자랐다.' }),
+  // 폐광
+  foe('goblin_miner', '고블린 광부', 4, [188, 12, 29, 16, 10, 11, 14, 3, 1], { weaknesses: ['holy', 'ice'], skills: ['sk_rock_throw'], drops: [drop('mat_iron_ore', 0.55)], lore: '광맥을 찾는 코만큼은 사람보다 낫다.' }),
+  foe('goblin_shaman', '고블린 주술사', 5, [160, 60, 18, 12, 31, 18, 18, 3, 3], { aiRole: 'support', weaknesses: ['holy', 'physical'], resistances: ['dark'], skills: ['sk_hex_bolt', 'sk_war_drum'], drops: [drop('mat_mana_shard', 0.4), drop('it_ether_small', 0.25)], lore: '북을 치는 동안에는 아무도 그보다 크지 않다.' }),
+  foe('crystal_shard', '깨어난 수정', 4, [150, 60, 18, 18, 30, 12, 16, 0, 4], { aiRole: 'turret', noLoot: true, weaknesses: ['physical'], resistances: ['ice', 'fire'], skills: ['sk_hex_bolt'], xp: 34, gold: 30, drops: [drop('mat_mana_shard', 0.5)], lore: '광부들의 노랫소리를 아직도 되풀이한다.' }),
+  foe('mimic', '미믹', 6, [470, 20, 44, 22, 18, 18, 20, 3, 1], { elite: true, sureLoot: true, weaknesses: ['lightning', 'fire'], resistances: ['physical'], skills: ['sk_mimic_bite'], xp: 170, gold: 700, drops: [drop('mat_mana_shard', 1), drop('it_tonic_power', 0.5)], lore: '욕심을 먹고 산다. 배 속에는 이전 손님의 보물이 들어 있다.' }),
+  foe('mine_golem', '폐광의 파수 골렘', 6, [1580, 30, 48, 31, 16, 14, 13, 2, 1], { isBoss: true, width: 48, height: 56, weaknesses: ['lightning', 'ice'], resistances: ['fire'], skills: ['sk_golem_fist', 'sk_stone_slam'], gearPool: ['eq_golem_fist', 'eq_golem_plate', 'eq_golem_core'], xp: 360, gold: 640, drops: [drop('mat_golem_heart', 1)], charge: { skillId: 'sk_golem_quake', openAfter: 1, cooldown: 3, poise: 84 }, aiRole: 'boss', lore: '마지막 명령은 "아무도 다치지 않게 하라"였다. 그래서 아무도 들이지 않는다.' }),
+  // 숲·늪
+  foe('bandit_archer', '붉은 송곳니 궁수', 4, [138, 14, 28, 11, 10, 11, 18, 3, 4], { aiRole: 'ranged', minRng: 2, weaknesses: ['lightning'], skills: ['sk_bandit_volley'], drops: [drop('it_herb_medium', 0.3), drop('mat_beast_hide', 0.2)], lore: '두목 몰래 자기 몫을 화살통에 숨긴다.' }),
+  foe('treant_bog', '늪에 잠긴 고목', 6, [320, 40, 35, 19, 28, 17, 15, 2, 2], { aiRole: 'bruiser', weaknesses: ['fire'], resistances: ['ice', 'dark'], skills: ['sk_treant_roots', 'sk_spore_cloud'], drops: [drop('it_panacea', 0.4), drop('mat_mana_shard', 0.2)], lore: '제 무게로 가라앉으면서도 지나가는 이에게 그늘을 내민다.' }),
+  foe('swamp_hag', '늪의 마녀 그리멜다', 7, [1050, 120, 24, 18, 48, 28, 27, 3, 4], { elite: true, aiRole: 'caster', weaknesses: ['holy', 'fire'], resistances: ['dark'], skills: ['sk_hex_bolt', 'sk_dark_lance', 'sk_enemy_heal'], charge: { skillId: 'sk_bog_curse', openAfter: 1, cooldown: 2, poise: 60 }, gearPool: ['eq_phantom_edge', 'eq_bandit_mask', 'eq_shadow_garb', 'eq_thief_gloves'], sureLoot: true, xp: 260, gold: 480, drops: [drop('mat_mana_shard', 1), drop('it_spirit_tonic', 0.7)], lore: '잃어버린 물건을 모은다. 돌려준 적은 한 번도 없다.' }),
+  // 묘역·성소
+  foe('skeleton_frost', '서리 맺힌 해골병', 8, [430, 24, 47, 24, 18, 18, 23, 3, 1], { weaknesses: ['fire', 'holy'], resistances: ['ice', 'dark'], skills: ['sk_frost_cleave'], drops: [drop('it_herb_medium', 0.35), drop('it_ice_bomb', 0.25)], lore: '왕의 마지막 겨울을 함께 난 근위병.' }),
+  foe('cult_zealot', '성흔교단 광신도', 8, [370, 30, 50, 18, 30, 20, 29, 4, 1], { aiRole: 'flanker', weaknesses: ['ice', 'holy'], resistances: ['fire'], skills: ['sk_zeal_slash'], drops: [drop('it_tonic_power', 0.2), drop('mat_mana_shard', 0.35)], lore: '성흔을 얻지 못한 이들이 제 손으로 흉내 낸 흉터를 지녔다.' }),
+  foe('gargoyle_obsidian', '흑요석 가고일', 9, [560, 30, 54, 29, 26, 24, 24, 4, 1], { aiRole: 'bruiser', weaknesses: ['lightning', 'holy'], resistances: ['physical', 'dark'], skills: ['sk_stone_slam'], charge: { skillId: 'sk_obsidian_dive', openAfter: 1, cooldown: 3, poise: 60 }, drops: [drop('mat_star_ore', 0.25), drop('it_revive_leaf', 0.25)], lore: '밤에만 난다. 낮에는 자기가 난다는 걸 잊는다.' }),
+  foe('skeleton_king', '잿빛 왕 오르덴', 9, [2350, 80, 60, 28, 46, 24, 27, 2, 1], { isBoss: true, width: 48, height: 56, weaknesses: ['holy', 'fire'], resistances: ['dark', 'ice'], skills: ['sk_crown_cleave', 'sk_dark_lance'], gearPool: ['eq_skull_mask', 'eq_bone_mail', 'eq_relic_crown'], xp: 620, gold: 1200, drops: [drop('mat_king_bone', 1), drop('mat_star_ore', 1)], charge: { skillId: 'sk_kings_decree', openAfter: 1, cooldown: 3, poise: 92 }, aiRole: 'boss', lore: '백성을 지키려 죽음을 거절한 왕. 이제 지킬 백성이 없다는 말을 아무도 전하지 못했다.' }),
+  // 시련의 탑
+  foe('shadow_knight', '그림자 기사', 10, [2150, 80, 64, 28, 34, 26, 31, 4, 1], { isBoss: true, weaknesses: ['holy'], resistances: ['dark'], skills: ['sk_shadow_slash'], xp: 520, gold: 900, drops: [drop('mat_abyss_crystal', 0.3), drop('mat_star_ore', 1)], charge: { skillId: 'sk_shadow_dawn', openAfter: 1, cooldown: 3, poise: 96 }, gearPool: ['eq_oathkeeper', 'eq_bastion_lance', 'eq_border_helm', 'eq_border_plate'], aiRole: 'boss', lore: '탑은 오르는 이의 가장 익숙한 얼굴을 빌린다.' }),
+  foe('shadow_archer', '그림자 궁수', 10, [900, 40, 58, 22, 24, 22, 34, 4, 5], { elite: true, aiRole: 'ranged', minRng: 2, weaknesses: ['holy'], resistances: ['dark'], skills: ['sk_shadow_arrow'], drops: [drop('mat_star_ore', 0.4)], lore: '농담을 하지 않는 레이븐만큼 무서운 것은 없다.' }),
+  foe('shadow_mage', '그림자 마도사', 10, [820, 160, 26, 19, 60, 30, 30, 3, 4], { elite: true, aiRole: 'caster', weaknesses: ['holy', 'physical'], resistances: ['dark', 'fire'], skills: ['sk_dark_lance', 'sk_hex_bolt'], charge: { skillId: 'sk_shadow_meteor', openAfter: 1, cooldown: 2, poise: 66 }, drops: [drop('mat_mana_shard', 1)], lore: '책의 글자가 모두 거꾸로 적혀 있다.' }),
+];
+const WILD_ENEMIES = Object.freeze(Object.fromEntries(ENEMY_LIST.map((e) => [e.id, e])));
+
+// ---------------------------------------------------------------------------
+// 조우
+// ---------------------------------------------------------------------------
+const cells = (type, text) => text.trim().split(/\s+/).map((p) => ({ col: Number(p[0]), row: Number(p[1]), type }));
+/** foes: '적번호@칸행' 목록, land: {지형: '칸행 칸행'}, rocks: {장애물: '칸행'} */
+const group = (id, name, backdrop, foes, land = {}, rocks = {}, over = {}) => Object.freeze({
+  id, name, backdrop, bgm: over.isBoss ? 'boss_wild' : 'battle', isBoss: false, canFlee: !over.isBoss,
+  members: foes.split(/\s+/).map((f) => {
+    const [enemyId, at] = f.split('@');
+    return { enemyId, col: Number(at[0]), row: Number(at[1]) };
+  }),
+  terrain: Object.entries(land).flatMap(([t, c]) => cells(t, c)),
+  obstacles: Object.entries(rocks).flatMap(([t, c]) => cells(t, c)),
+  ...over,
+});
+
+const GROUP_LIST = [
+  group('grp_road_gold', '반짝이는 무언가', 'road', 'slime_gold@82 slime_azure@71 slime_moss@74', { thicket: '41 44 53', high: '62' }, { bush: '50' }),
+  group('grp_road_bandits', '송곳니 단의 잔당', 'road', 'bandit_scout@71 bandit_archer@83 bandit_scout@74', { cover: '31 44', high: '62', thorn: '53' }, { crate: '41', barrel: '54' }),
+  // 은월 호수
+  group('grp_lake_slimes', '물가의 슬라임', 'lake', 'slime_moss@71 slime_azure@82 slime_moss@74 slime_azure@85', { water: '52 53 62 63 92', thicket: '41 44' }, { rock: '50' }),
+  group('grp_lake_wolves', '달을 쫓는 늑대', 'lake', 'wolf_frost@71 wolf_frost@74 slime_moss@83', { water: '60 65 90', high: '52', thicket: '33 43' }, { rock: '45' }),
+  group('grp_lake_alpha', '붉은 갈기의 사냥터', 'lake', 'wolf_frost@61 wolf_alpha@82 wolf_frost@64', { high: '42 53', thicket: '31 34', water: '90 95' }, { rock: '50 55' }, { canFlee: false, bgm: 'boss_wild' }),
+  group('grp_lake_queen', '호수의 여왕 멜루네', 'lake', 'slime_moss@71 lake_queen@82 slime_moss@74', { water: '60 61 64 65 90 95', sigil: '32 43', high: '52' }, {}, { isBoss: true }),
+  // 폐광
+  group('grp_mine_goblins', '갱도의 고블린', 'mine', 'goblin_miner@71 goblin_shaman@83 goblin_miner@74', { cover: '42 43', high: '61', ember: '54' }, { crate: '40', barrel: '55' }),
+  group('grp_mine_embers', '화로에서 태어난 것', 'mine', 'slime_ember@71 slime_ember@82 goblin_miner@64 slime_ember@75', { ember: '52 63 44', cover: '31 34', high: '60' }, { rock: '41' }),
+  group('grp_mine_crystals', '노래하는 수정', 'mine', 'crystal_shard@80 crystal_shard@85 goblin_miner@62 goblin_shaman@73', { high: '42 53', cover: '31 34', sigil: '44' }, { rock: '50 55' }),
+  group('grp_mine_golem', '폐광의 파수 골렘', 'mine', 'crystal_shard@70 mine_golem@82 crystal_shard@75', { high: '51 54', cover: '31 34', sigil: '42' }, { rock: '40 45' }, { isBoss: true }),
+  // 숲·늪
+  group('grp_woods_bandits', '숲에 숨은 도적', 'woods', 'bandit_archer@81 bandit_scout@62 bandit_archer@84', { thicket: '41 44 53', high: '80', thorn: '63' }, { bush: '50 55' }),
+  group('grp_swamp_bog', '가라앉는 숲', 'swamp', 'treant_bog@71 slime_moss@63 treant_bog@74', { water: '51 54 62 65', thorn: '43', thicket: '31 34', sigil: '42' }, { rock: '50' }),
+  group('grp_swamp_wisps', '안개 속의 이빨', 'swamp', 'wolf_frost@61 slime_moss@82 slime_moss@83 wolf_frost@64', { water: '52 53 90 95', thicket: '41 44', high: '33' }, { rock: '55' }),
+  group('grp_swamp_hag', '늪의 마녀 그리멜다', 'swamp', 'slime_moss@61 swamp_hag@82 treant_bog@74', { water: '50 55 63', thorn: '52', sigil: '41 34', high: '43' }, { rock: '60' }, { canFlee: false, bgm: 'boss_wild' }),
+  // 유적·묘역·성소
+  group('grp_ruins_zealots', '교단의 광신도', 'ruins', 'cult_zealot@61 cult_mage@82 cult_zealot@64', { cover: '41 44', ember: '62 63', high: '30 35', sigil: '52' }, { pillar_base: '50 55' }),
+  group('grp_crypt_guard', '얼어붙은 근위대', 'crypt', 'skeleton_frost@71 skeleton_frost@63 skeleton_knight@74', { cover: '42 43', high: '61 64', sigil: '31' }, { pillar_base: '50 55' }),
+  group('grp_crypt_wings', '낮은 천장의 날개', 'crypt', 'gargoyle_obsidian@72 skeleton_frost@64 cult_mage@83', { cover: '31 34', high: '52', ember: '63' }, { pillar_base: '41 44' }),
+  group('grp_crypt_king', '잿빛 왕 오르덴', 'crypt', 'skeleton_frost@61 skeleton_king@82 skeleton_frost@64', { sigil: '32 43', high: '51 54', cover: '41 44' }, { pillar_base: '50 55' }, { isBoss: true }),
+  group('grp_sanctum_zealots', '성소의 불침번', 'sanctum', 'cult_zealot@61 cult_mage@82 gargoyle_obsidian@73 cult_zealot@65', { cover: '41 44', ember: '62 63', sigil: '52', high: '30 35' }, { pillar_base: '50' }),
+  group('grp_mimic', '수상한 보물상자', 'ruins', 'mimic@72', { high: '52', cover: '41 44', sigil: '43' }, { rock: '50' }, { canFlee: false }),
+  group('grp_mine_ambush', '광맥의 주인', 'mine', 'goblin_miner@61 slime_ember@72 goblin_miner@64', { cover: '42 33', high: '53', ember: '62' }, { rock: '40' }, { canFlee: false }),
+  group('grp_garret_duel', '창고의 그림자', 'road', 'bandit_scout@61 bandit_archer@83 bandit_scout@64', { cover: '41 44', high: '52' }, { crate: '50 53', barrel: '55' }, { canFlee: false }),
+];
+
+// ---------------------------------------------------------------------------
+// 시련의 탑: 층마다 다른 적. 끝없이 이어지며 다섯 층마다 강적이 지킨다.
+// ---------------------------------------------------------------------------
+const TOWER_POOLS = [
+  ['slime_ember@71 wolf_frost@62 goblin_shaman@83 wolf_frost@64', 'bandit_archer@81 goblin_miner@62 goblin_miner@63 bandit_archer@84', 'treant_bog@71 slime_moss@82 treant_bog@74'],
+  ['skeleton_knight@61 cult_mage@82 skeleton_knight@64', 'stone_gargoyle@71 goblin_shaman@83 stone_gargoyle@74', 'wolf_alpha@72 wolf_frost@61 wolf_frost@64'],
+  ['skeleton_frost@61 skeleton_frost@64 gargoyle_obsidian@72 cult_mage@83', 'cult_zealot@61 cult_zealot@64 cult_mage@81 cult_mage@84', 'mimic@71 mimic@74 slime_gold@82'],
+];
+const TOWER_BOSSES = ['mine_golem@82 crystal_shard@70 crystal_shard@75', 'shadow_knight@72 shadow_archer@81 shadow_mage@84', 'skeleton_king@82 skeleton_frost@61 skeleton_frost@64', 'lake_queen@82 slime_ember@71 slime_ember@74'];
+const TOWER_LANDS = [
+  { high: '42 53', cover: '31 34', sigil: '44' }, { water: '52 62', high: '43', thicket: '31 34' }, { ember: '52 63', cover: '41 44', sigil: '32' },
+  { thorn: '53 62', high: '41 44', sigil: '42' }, { cover: '42 43', high: '61 64', ember: '50 55' },
+];
+const TOWER_PREFIX = 'grp_tower_';
+/** 층마다 목표 레벨이 오른다. 10층은 발렌에게 도전할 무렵, 그 위로는 갈 데까지. */
+const getTowerLevel = (floor) => 5 + Math.floor(floor * 0.55);
+
+const towerCache = new Map();
+function getTowerGroup(floor) {
+  const f = Math.max(1, Math.floor(floor));
+  if (towerCache.has(f)) return towerCache.get(f);
+  const boss = f % 5 === 0;
+  const pool = TOWER_POOLS[Math.min(2, Math.floor((f - 1) / 5))];
+  const foes = boss ? TOWER_BOSSES[(f / 5 - 1) % TOWER_BOSSES.length] : pool[(f * 7 + Math.floor(f / 5)) % pool.length];
+  const made = group(`${TOWER_PREFIX}${f}`, `시련의 탑 ${f}층`, 'tower', foes, TOWER_LANDS[(f * 3) % TOWER_LANDS.length], f % 2 ? { pillar_base: '50 55' } : { pillar_base: '40' }, {
+    isBoss: boss, canFlee: false, towerFloor: f, targetLevel: getTowerLevel(f), bgm: boss ? 'boss_wild' : 'battle',
+  });
+  towerCache.set(f, made);
+  return made;
+}
+
+const WILD_GROUPS = Object.freeze(Object.fromEntries(GROUP_LIST.map((g) => [g.id, g])));
+
+function getWildGroup(id) {
+  const key = String(id || '');
+  if (key.startsWith(TOWER_PREFIX)) return getTowerGroup(Number(key.slice(TOWER_PREFIX.length)));
+  return WILD_GROUPS[key] || null;
+}
+
+/** 정해진 레벨에 맞춰 적을 키우거나 줄인다. 탑의 층과 다시 찾은 지역이 쓴다. */
+function scaleEnemyDef(def, targetLevel) {
+  const gap = targetLevel - def.level;
+  if (!gap) return def;
+  const body = gap > 0 ? 1.13 ** gap : 0.9 ** -gap;
+  const might = gap > 0 ? 1.075 ** gap : 0.93 ** -gap;
+  const num = (v, k) => Math.max(1, Math.round(v * k));
+  return {
+    ...def, level: targetLevel, hp: num(def.hp, body), atk: num(def.atk, might), mag: num(def.mag, might), def: num(def.def, might), defMag: num(def.defMag, might),
+    spd: num(def.spd, 1 + gap * 0.03), xp: num(def.xp, 1 + Math.max(-0.6, gap * 0.16)), gold: num(def.gold, 1 + Math.max(-0.6, gap * 0.12)),
+  };
+}
+
+/** 보스 대본. 규칙은 bossScripts.mjs와 같다. */
+const WILD_SCRIPTS = Object.freeze({
+  mine_golem: {
+    title: '꺼지지 않는 명령',
+    tagline: '"출입… 금지… 위험…"',
+    phases: [
+      { name: '파수꾼', rotation: ['strike', 'cast:sk_golem_quake', 'strike', 'cast:sk_rockfall'] },
+      { at: 0.62, name: '수정 갑옷', text: '골렘이 수정을 두른다!', subtext: '수정을 먼저 부수거나, 주문으로 안쪽을 노려라', buff: { id: 'def_up', duration: 4, value: 0.35 }, rotation: ['summon:crystal_shard:2', 'cast:sk_rockfall', 'strike', 'cast:sk_golem_quake', 'strike'] },
+      { at: 0.28, name: '마지막 교대', text: '심장석이 붉게 달아오른다!', subtext: '가까이 있으면 휘말린다', mult: { atk: 1.15, spd: 1.4 }, terrain: { type: 'ember', count: 3, turns: 8 }, rotation: ['cast:sk_golem_quake', 'strike', 'cast:sk_rockfall', 'strike'] },
+    ],
+  },
+  lake_queen: {
+    title: '은월 호수의 주인',
+    tagline: '"달은 하나뿐이란다. 내 거야."',
+    phases: [
+      { name: '잔물결', rotation: ['strike', 'cast:sk_tidal_rows', 'strike', 'strike'] },
+      { at: 0.66, name: '달빛 무도회', text: '호수 위로 달빛이 쏟아진다!', subtext: '빛나는 칸과 어두운 칸이 번갈아 온다', terrain: { type: 'water', count: 5, turns: 10 }, rotation: ['cast:sk_moonlit_court', 'strike', 'cast:sk_tidal_rows', 'summon:slime_azure:2', 'strike'] },
+      { at: 0.3, name: '만월', text: '여왕이 달을 삼켰다!', subtext: '물 위에 서 있으면 번개에 크게 다친다 — 여왕도 마찬가지다', mult: { mag: 1.15, spd: 1.15 }, rotation: ['cast:sk_moonlit_court', 'cast:sk_tidal_rows', 'strike'] },
+    ],
+  },
+  skeleton_king: {
+    title: '죽음을 거절한 왕',
+    tagline: '"짐의 백성은… 아직 잠들어 있는가?"',
+    phases: [
+      { name: '옥좌의 왕', rotation: ['strike', 'cast:sk_kings_decree', 'strike', 'cast:sk_grave_tribute'] },
+      { at: 0.65, name: '근위대 소집', text: '왕이 칼을 바닥에 꽂는다!', subtext: '무게를 나눠 질 동료 곁에 서라', rotation: ['summon:skeleton_frost:1', 'cast:sk_grave_tribute', 'strike', 'cast:sk_kings_decree', 'strike'] },
+      { at: 0.32, name: '끝나지 않는 겨울', text: '옥좌에서 냉기가 번진다!', subtext: '멀리 달아날수록 깊이 얼어붙는다', mult: { atk: 1.12, spd: 1.15 }, rotation: ['cast:sk_kings_hall', 'strike', 'cast:sk_grave_tribute', 'strike', 'cast:sk_kings_decree'] },
+    ],
+  },
+  shadow_knight: {
+    title: '탑이 빌린 얼굴',
+    tagline: '"…"',
+    phases: [
+      { name: '거울', rotation: ['strike', 'cast:sk_shadow_dawn', 'strike'] },
+      { at: 0.5, name: '깨진 거울', text: '그림자가 주인을 앞지른다!', subtext: '성흔 오의로 영창을 끊어라', mult: { atk: 1.12, spd: 1.2 }, rotation: ['cast:sk_shadow_dawn', 'strike', 'cast:sk_shadow_lattice', 'strike'] },
+    ],
+  },
+});
+
+__exports.WILD_SKILLS = WILD_SKILLS;
+__exports.WILD_ENEMIES = WILD_ENEMIES;
+__exports.TOWER_PREFIX = TOWER_PREFIX;
+__exports.getTowerLevel = getTowerLevel;
+__exports.getTowerGroup = getTowerGroup;
+__exports.WILD_GROUPS = WILD_GROUPS;
+__exports.getWildGroup = getWildGroup;
+__exports.scaleEnemyDef = scaleEnemyDef;
+__exports.WILD_SCRIPTS = WILD_SCRIPTS;
+
+  });
+
+  // --- src/data/enemies.mjs ---
+  __define('src/data/enemies.mjs', function(__require, __exports) {
+// Enemy definitions and tactical encounter groups for 《홍연의 성흔: 에스텔리아 연대기》
+
+const { tuneEnemy } = __require('src/data/enemyTuning.mjs');
+const { WILD_ENEMIES, WILD_GROUPS, getWildGroup } = __require('src/data/wildlands.mjs');
+
+const CLASSIC_ENEMIES = {
+  slime_azure: {
+    id: 'slime_azure',
+    name: '푸른 슬라임',
+    spriteId: 'slime_azure',
+    width: 32,
+    height: 32,
+    isBoss: false,
+    level: 1,
+    hp: 92,
+    mp: 12,
+    atk: 17,
+    def: 8,
+    mag: 10,
+    defMag: 7,
+    spd: 10,
+    mov: 3,
+    rng: 1,
+    xp: 22,
+    gold: 25,
+    weaknesses: ['fire', 'lightning'],
+    resistances: ['ice'],
+    skills: ['sk_slime_splash'],
+    drops: [{ itemId: 'it_herb_small', chance: 0.35 }],
+    aiRole: 'aggressive',
+  },
+
+  wolf_wild: {
+    id: 'wolf_wild',
+    name: '바람 늑대',
+    spriteId: 'wolf_wild',
+    width: 32,
+    height: 32,
+    isBoss: false,
+    level: 2,
+    hp: 124,
+    mp: 10,
+    atk: 25,
+    def: 9,
+    mag: 8,
+    defMag: 8,
+    spd: 18,
+    mov: 4,
+    rng: 1,
+    xp: 28,
+    gold: 34,
+    weaknesses: ['fire'],
+    resistances: [],
+    skills: ['sk_enemy_bite'],
+    drops: [{ itemId: 'it_herb_small', chance: 0.3 }],
+    aiRole: 'flanker',
+  },
+
+  slime_king: {
+    id: 'slime_king',
+    name: '슬라임 우두머리',
+    spriteId: 'slime_king',
+    width: 32,
+    height: 32,
+    isBoss: false,
+    level: 3,
+    hp: 250,
+    mp: 24,
+    atk: 27,
+    def: 13,
+    mag: 16,
+    defMag: 11,
+    spd: 15,
+    mov: 3,
+    rng: 2,
+    xp: 55,
+    gold: 75,
+    weaknesses: ['fire', 'lightning'],
+    resistances: ['ice', 'physical'],
+    skills: ['sk_slime_splash', 'sk_enemy_heal'],
+    drops: [{ itemId: 'it_herb_medium', chance: 0.45 }],
+    charge: { skillId: 'sk_king_crash', openAfter: 1, cooldown: 3, poise: 46 },
+    aiRole: 'support',
+  },
+
+  bandit_scout: {
+    id: 'bandit_scout',
+    name: '붉은 송곳니 척후',
+    spriteId: 'bandit_scout',
+    width: 32,
+    height: 32,
+    isBoss: false,
+    level: 3,
+    hp: 112,
+    mp: 16,
+    atk: 21,
+    def: 12,
+    mag: 10,
+    defMag: 10,
+    spd: 15,
+    mov: 4,
+    rng: 1,
+    xp: 42,
+    gold: 55,
+    weaknesses: ['lightning'],
+    resistances: [],
+    skills: ['sk_goblin_ambush'],
+    drops: [{ itemId: 'it_herb_small', chance: 0.4 }],
+    aiRole: 'aggressive',
+  },
+
+  goblin_raider: {
+    id: 'goblin_raider',
+    name: '고블린 약탈자',
+    spriteId: 'goblin_raider',
+    width: 32,
+    height: 32,
+    isBoss: false,
+    level: 4,
+    hp: 150,
+    mp: 18,
+    atk: 26,
+    def: 13,
+    mag: 12,
+    defMag: 10,
+    spd: 17,
+    mov: 4,
+    rng: 1,
+    xp: 48,
+    gold: 62,
+    weaknesses: ['fire', 'holy'],
+    resistances: [],
+    skills: ['sk_goblin_ambush'],
+    drops: [{ itemId: 'it_panacea', chance: 0.25 }],
+    aiRole: 'flanker',
+  },
+
+  treant_wild: {
+    id: 'treant_wild',
+    name: '오염된 숲정령',
+    spriteId: 'treant_wild',
+    width: 32,
+    height: 32,
+    isBoss: false,
+    level: 5,
+    hp: 215,
+    mp: 30,
+    atk: 27,
+    def: 16,
+    mag: 20,
+    defMag: 14,
+    spd: 15,
+    mov: 3,
+    rng: 2,
+    xp: 70,
+    gold: 85,
+    weaknesses: ['fire'],
+    resistances: ['ice', 'lightning'],
+    skills: ['sk_treant_roots', 'sk_spore_cloud'],
+    drops: [{ itemId: 'it_herb_medium', chance: 0.4 }],
+    aiRole: 'bruiser',
+  },
+
+  skeleton_knight: {
+    id: 'skeleton_knight',
+    name: '잿빛 해골기사',
+    spriteId: 'skeleton_knight',
+    width: 32,
+    height: 32,
+    isBoss: false,
+    level: 7,
+    hp: 385,
+    mp: 20,
+    atk: 45,
+    def: 23,
+    mag: 16,
+    defMag: 16,
+    spd: 22,
+    mov: 3,
+    rng: 1,
+    xp: 110,
+    gold: 130,
+    weaknesses: ['holy', 'fire'],
+    resistances: ['dark', 'ice'],
+    skills: ['sk_stone_slam'],
+    drops: [{ itemId: 'it_herb_medium', chance: 0.35 }],
+    aiRole: 'aggressive',
+  },
+
+  cult_mage: {
+    id: 'cult_mage',
+    name: '성흔교단 암흑술사',
+    spriteId: 'cult_mage',
+    width: 32,
+    height: 32,
+    isBoss: false,
+    level: 8,
+    hp: 390,
+    mp: 75,
+    atk: 22,
+    def: 17,
+    mag: 50,
+    defMag: 24,
+    spd: 26,
+    mov: 3,
+    rng: 4,
+    xp: 125,
+    gold: 150,
+    weaknesses: ['holy', 'physical'],
+    resistances: ['dark'],
+    skills: ['sk_dark_lance', 'sk_enemy_heal'],
+    drops: [{ itemId: 'it_ether_small', chance: 0.45 }],
+    charge: { skillId: 'sk_umbral_storm', openAfter: 1, cooldown: 3, poise: 54 },
+    aiRole: 'caster',
+  },
+
+  stone_gargoyle: {
+    id: 'stone_gargoyle',
+    name: '유적의 석상 가고일',
+    spriteId: 'stone_gargoyle',
+    width: 32,
+    height: 32,
+    isBoss: false,
+    level: 8,
+    hp: 450,
+    mp: 24,
+    atk: 50,
+    def: 26,
+    mag: 22,
+    defMag: 20,
+    spd: 21,
+    mov: 4,
+    rng: 1,
+    xp: 140,
+    gold: 165,
+    weaknesses: ['lightning', 'holy'],
+    resistances: ['physical', 'fire'],
+    skills: ['sk_stone_slam'],
+    drops: [{ itemId: 'it_revive_leaf', chance: 0.25 }],
+    aiRole: 'bruiser',
+  },
+
+  cult_captain: {
+    id: 'cult_captain',
+    name: '성흔교단 수호대장 카르곤',
+    spriteId: 'cult_captain',
+    width: 32,
+    height: 32,
+    isBoss: true,
+    level: 9,
+    hp: 2100,
+    mp: 60,
+    atk: 62,
+    def: 27,
+    mag: 50,
+    defMag: 23,
+    spd: 31,
+    mov: 3,
+    rng: 2,
+    xp: 360,
+    gold: 520,
+    weaknesses: ['holy'],
+    resistances: ['dark', 'fire'],
+    skills: ['sk_stone_slam', 'sk_dark_lance', 'sk_crimson_stigma'],
+    drops: [{ itemId: 'it_herb_high', chance: 1.0 }],
+    charge: { skillId: 'sk_stigma_execution', openAfter: 1, cooldown: 3, poise: 88 },
+    aiRole: 'boss',
+  },
+
+  boss_corrupted_treant: {
+    id: 'boss_corrupted_treant',
+    name: '타락한 수호목 엘더브랜치',
+    spriteId: 'boss_corrupted_treant',
+    width: 48,
+    height: 64,
+    isBoss: true,
+    level: 6,
+    hp: 1700,
+    mp: 80,
+    atk: 45,
+    def: 21,
+    mag: 36,
+    defMag: 19,
+    spd: 22,
+    mov: 2,
+    rng: 3,
+    xp: 320,
+    gold: 450,
+    weaknesses: ['fire'],
+    resistances: ['ice', 'dark'],
+    skills: ['sk_treant_roots', 'sk_spore_cloud'],
+    drops: [{ itemId: 'key_sylph_crest', chance: 1.0 }],
+    charge: { skillId: 'sk_worldroot_burst', openAfter: 1, cooldown: 3, poise: 78 },
+    aiRole: 'boss',
+  },
+
+  cursed_sapling: {
+    id: 'cursed_sapling',
+    name: '저주받은 묘목',
+    spriteId: 'cursed_sapling',
+    width: 32,
+    height: 32,
+    isBoss: false,
+    level: 5,
+    hp: 120,
+    mp: 40,
+    atk: 20,
+    def: 10,
+    mag: 18,
+    defMag: 10,
+    spd: 20,
+    mov: 0,
+    rng: 1,
+    xp: 18,
+    gold: 12,
+    weaknesses: ['fire', 'physical'],
+    resistances: ['ice'],
+    skills: [],
+    drops: [],
+    aiRole: 'totem',
+    totem: { healRatio: 0.045, text: '수액 나눔' },
+  },
+
+  boss_valen: {
+    id: 'boss_valen',
+    name: '대사교 발렌',
+    spriteId: 'boss_valen',
+    width: 48,
+    height: 64,
+    isBoss: true,
+    level: 11,
+    hp: 3750,
+    mp: 180,
+    atk: 62,
+    def: 29,
+    mag: 61,
+    defMag: 27,
+    spd: 33,
+    mov: 3,
+    rng: 4,
+    xp: 900,
+    gold: 1500,
+    weaknesses: ['holy'],
+    resistances: ['dark', 'fire'],
+    skills: ['sk_dark_lance', 'sk_crimson_stigma', 'sk_abyssal_nova'],
+    hasPhase2: true,
+    phase2: {
+      triggerHpRatio: 0.45,
+      healRatio: 0.2,
+      dialogueId: 'dlg_valen_phase2',
+      name: '폭주한 성흔의 사도 발렌',
+      atkMult: 1.2,
+      magMult: 1.25,
+      spdBonus: 4,
+      unlockSkills: ['sk_abyssal_nova', 'sk_crimson_stigma'],
+    },
+    drops: [{ itemId: 'eq_crimson_pendant', chance: 1.0 }],
+    novaPoise: 118,
+    aiRole: 'boss',
+  },
+
+  abyssal_crystal: {
+    id: 'abyssal_crystal',
+    name: '심연의 수정',
+    spriteId: 'abyssal_crystal',
+    width: 32,
+    height: 32,
+    isBoss: false,
+    level: 10,
+    hp: 540,
+    mp: 100,
+    atk: 30,
+    def: 22,
+    mag: 50,
+    defMag: 21,
+    spd: 24,
+    mov: 0,
+    rng: 4,
+    xp: 160,
+    gold: 200,
+    weaknesses: ['holy', 'physical'],
+    resistances: ['dark', 'ice', 'lightning'],
+    skills: ['sk_dark_lance', 'sk_enemy_heal'],
+    drops: [{ itemId: 'it_ether_high', chance: 0.5 }],
+    aiRole: 'turret',
+  },
+};
+
+const mat = (itemId, chance) => ({ itemId, chance });
+/** v9: 재료 전리품, 정해진 장비, 도감의 한마디. */
+const EXTRAS = {
+  slime_azure: { drops: [mat('mat_slime_jelly', 0.35)], lore: '에스텔리아에서 가장 흔한 마물. 비 온 다음 날에는 두 배로 늘어난다.' },
+  wolf_wild: { drops: [mat('mat_beast_hide', 0.35), mat('mat_beast_fang', 0.25)], lore: '바람을 등지고 사냥한다. 그래서 늘 앞보다 뒤가 위험하다.' },
+  slime_king: { drops: [mat('mat_slime_jelly', 1), mat('mat_mana_shard', 0.2)], elite: true, lore: '작은 슬라임 백 마리가 우두머리를 뽑으면 이렇게 된다고 한다.' },
+  bandit_scout: { drops: [mat('mat_beast_hide', 0.25), mat('mat_iron_ore', 0.2)], lore: '붉은 송곳니 단의 눈. 겁이 많아 칼에 독을 바른다.' },
+  goblin_raider: { drops: [mat('mat_iron_ore', 0.3), mat('mat_beast_fang', 0.2)], lore: '상단의 깃발 색을 모두 외우고 있다.' },
+  treant_wild: { drops: [mat('mat_mana_shard', 0.25)], lore: '본래는 길 잃은 아이를 마을로 돌려보내던 정령이다.' },
+  skeleton_knight: { drops: [mat('mat_iron_ore', 0.45), mat('mat_mana_shard', 0.2)], lore: '이름은 잊었어도 맹세는 잊지 않았다.' },
+  cult_mage: { drops: [mat('mat_mana_shard', 0.4)], lore: '성흔을 구원이라 믿는 이들. 밤마다 제 손등을 들여다본다.' },
+  stone_gargoyle: { drops: [mat('mat_star_ore', 0.15), mat('mat_iron_ore', 0.4)], lore: '유적을 지은 이가 마지막에 세운 문지기.' },
+  cult_captain: { drops: [mat('mat_star_ore', 1), mat('mat_mana_shard', 1)], gearPool: ['eq_oathkeeper', 'eq_bastion_lance', 'eq_border_helm', 'eq_border_plate'], lore: '한때 변경 기사단의 창이었다. 무엇이 그를 돌려세웠는지는 발렌만이 안다.' },
+  boss_corrupted_treant: { drops: [mat('mat_tree_heart', 1)], gearPool: ['eq_worldtree_staff', 'eq_worldtree_bow', 'eq_worldtree_mail', 'eq_relic_seed'], lore: '숲의 기도를 삼백 년 동안 들어 온 나무. 저주도 기도처럼 들렸을 것이다.' },
+  cursed_sapling: { lore: '뽑아도 다시 돋는다. 어미가 살아 있는 동안은.' },
+  boss_valen: { drops: [mat('mat_abyss_crystal', 1)], gearPool: ['eq_dawnsword', 'eq_dawnstaff', 'eq_dawn_tiara', 'eq_dawn_raiment', 'eq_dawn_ring'], lore: '성흔 때문에 딸을 잃은 사제. 세상에서 성흔을 없애는 대신, 모두에게 나누기로 했다.' },
+  abyssal_crystal: { drops: [mat('mat_mana_shard', 1)], noLoot: true, lore: '깨진 조각에 다른 사람의 기억이 비친다.' },
+};
+for (const [id, extra] of Object.entries(EXTRAS)) {
+  const def = CLASSIC_ENEMIES[id];
+  CLASSIC_ENEMIES[id] = Object.freeze({ ...def, ...extra, drops: [...(def.drops || []), ...(extra.drops || [])] });
+}
+
+const ENEMIES = Object.freeze(Object.fromEntries(Object.entries({ ...CLASSIC_ENEMIES, ...WILD_ENEMIES }).map(([id, def]) => [id, tuneEnemy(def)])));
+
+const ENEMY_GROUPS = Object.freeze({
+  ...WILD_GROUPS,
+  grp_road_slimes: {
+    id: 'grp_road_slimes',
+    name: '바람결 가도의 슬라임 무리',
+    bgm: 'battle',
+    isBoss: false,
+    canFlee: true,
+    obstacles: [
+      { col: 4, row: 0, type: 'rock' },
+      { col: 5, row: 5, type: 'bush' },
+    ],
+    terrain: [
+      { col: 4, row: 2, type: 'high' },
+      { col: 5, row: 1, type: 'thicket' },
+      { col: 4, row: 4, type: 'thicket' },
+      { col: 6, row: 3, type: 'water' },
+      { col: 6, row: 2, type: 'water' },
+    ],
+    members: [
+      { enemyId: 'slime_azure', col: 7, row: 1 },
+      { enemyId: 'slime_azure', col: 8, row: 3 },
+      { enemyId: 'slime_azure', col: 7, row: 4 },
+    ],
+  },
+
+  grp_road_wolves: {
+    id: 'grp_road_wolves',
+    name: '가도의 사냥 늑대 떼',
+    bgm: 'battle',
+    isBoss: false,
+    canFlee: true,
+    obstacles: [
+      { col: 5, row: 0, type: 'rock' },
+      { col: 4, row: 5, type: 'rock' },
+      { col: 5, row: 3, type: 'bush' },
+    ],
+    terrain: [
+      { col: 3, row: 0, type: 'thicket' },
+      { col: 3, row: 5, type: 'thicket' },
+      { col: 5, row: 2, type: 'high' },
+      { col: 6, row: 3, type: 'thorn' },
+      { col: 4, row: 1, type: 'sigil' },
+    ],
+    members: [
+      { enemyId: 'wolf_wild', col: 7, row: 1 },
+      { enemyId: 'wolf_wild', col: 7, row: 4 },
+      { enemyId: 'slime_king', col: 8, row: 2 },
+    ],
+  },
+
+  grp_road_ambush: {
+    id: 'grp_road_ambush',
+    name: '가도 매복 도적단',
+    // 첫 10분 안에 성흔 오의를 한 번 써 보게 한다
+    awaken: { heroId: 'kaien', cp: 100, flag: 'stigmaAwakened' },
+    // 아직 일행은 아니지만 이 싸움부터 함께 싸운다. 정식 합류는 이긴 뒤의 대화에서
+    ally: { heroId: 'raven', level: 3 },
+    openingText: '레이븐이 함께 싸운다!',
+    bgm: 'battle',
+    isBoss: false,
+    canFlee: false,
+    obstacles: [
+      { col: 4, row: 1, type: 'crate' },
+      { col: 5, row: 4, type: 'barrel' },
+      { col: 5, row: 2, type: 'crate' },
+    ],
+    terrain: [
+      { col: 3, row: 1, type: 'cover' },
+      { col: 4, row: 4, type: 'cover' },
+      { col: 6, row: 0, type: 'high' },
+      { col: 6, row: 5, type: 'high' },
+      { col: 6, row: 3, type: 'ember' },
+    ],
+    members: [
+      { enemyId: 'bandit_scout', col: 7, row: 1 },
+      { enemyId: 'bandit_scout', col: 7, row: 4 },
+      { enemyId: 'goblin_raider', col: 8, row: 2 },
+      { enemyId: 'bandit_archer', col: 8, row: 3 },
+    ],
+  },
+
+  grp_woods_patrol: {
+    id: 'grp_woods_patrol',
+    name: '실피드 숲의 타락 정령',
+    bgm: 'battle',
+    isBoss: false,
+    canFlee: true,
+    obstacles: [
+      { col: 4, row: 0, type: 'rock' },
+      { col: 5, row: 5, type: 'rock' },
+    ],
+    terrain: [
+      { col: 3, row: 1, type: 'thicket' },
+      { col: 4, row: 1, type: 'thicket' },
+      { col: 4, row: 4, type: 'thicket' },
+      { col: 5, row: 3, type: 'high' },
+      { col: 6, row: 2, type: 'thorn' },
+      { col: 6, row: 5, type: 'water' },
+      { col: 4, row: 2, type: 'sigil' },
+    ],
+    members: [
+      { enemyId: 'treant_wild', col: 7, row: 1 },
+      { enemyId: 'goblin_raider', col: 8, row: 3 },
+      { enemyId: 'treant_wild', col: 7, row: 4 },
+    ],
+  },
+
+  grp_woods_treant: {
+    id: 'grp_woods_treant',
+    name: '타락한 수호목 엘더브랜치',
+    bgm: 'boss',
+    isBoss: true,
+    canFlee: false,
+    obstacles: [
+      { col: 5, row: 0, type: 'rock' },
+      { col: 4, row: 5, type: 'rock' },
+    ],
+    terrain: [
+      { col: 4, row: 1, type: 'thicket' },
+      { col: 4, row: 4, type: 'thicket' },
+      { col: 5, row: 2, type: 'high' },
+      { col: 7, row: 3, type: 'thorn' },
+      { col: 7, row: 2, type: 'thorn' },
+      { col: 3, row: 3, type: 'sigil' },
+      { col: 9, row: 0, type: 'water' },
+      { col: 9, row: 5, type: 'water' },
+    ],
+    members: [
+      { enemyId: 'treant_wild', col: 7, row: 1 },
+      { enemyId: 'boss_corrupted_treant', col: 8, row: 2 },
+      { enemyId: 'treant_wild', col: 7, row: 4 },
+    ],
+  },
+
+  grp_ruins_undead: {
+    id: 'grp_ruins_undead',
+    name: '잿빛 폐허의 수호병',
+    bgm: 'battle',
+    isBoss: false,
+    canFlee: true,
+    obstacles: [
+      { col: 4, row: 1, type: 'pillar_base' },
+      { col: 5, row: 4, type: 'pillar_base' },
+    ],
+    terrain: [
+      { col: 4, row: 2, type: 'cover' },
+      { col: 5, row: 3, type: 'cover' },
+      { col: 6, row: 0, type: 'high' },
+      { col: 3, row: 5, type: 'high' },
+      { col: 6, row: 2, type: 'ember' },
+      { col: 4, row: 4, type: 'sigil' },
+    ],
+    members: [
+      { enemyId: 'skeleton_knight', col: 7, row: 1 },
+      { enemyId: 'stone_gargoyle', col: 8, row: 3 },
+      { enemyId: 'skeleton_knight', col: 7, row: 4 },
+    ],
+  },
+
+  grp_ruins_cult: {
+    id: 'grp_ruins_cult',
+    name: '성흔교단 정찰대',
+    bgm: 'battle',
+    isBoss: false,
+    canFlee: true,
+    obstacles: [
+      { col: 4, row: 0, type: 'pillar_base' },
+      { col: 4, row: 5, type: 'pillar_base' },
+      { col: 5, row: 3, type: 'rock' },
+    ],
+    terrain: [
+      { col: 4, row: 1, type: 'cover' },
+      { col: 4, row: 4, type: 'cover' },
+      { col: 5, row: 2, type: 'sigil' },
+      { col: 7, row: 2, type: 'ember' },
+      { col: 7, row: 3, type: 'ember' },
+      { col: 7, row: 0, type: 'high' },
+    ],
+    members: [
+      { enemyId: 'skeleton_knight', col: 6, row: 2 },
+      { enemyId: 'cult_mage', col: 8, row: 1 },
+      { enemyId: 'cult_mage', col: 8, row: 4 },
+    ],
+  },
+
+  grp_sanctum_captain: {
+    id: 'grp_sanctum_captain',
+    name: '성흔교단 수호대장 카르곤',
+    bgm: 'boss',
+    isBoss: true,
+    canFlee: false,
+    obstacles: [
+      { col: 4, row: 0, type: 'pillar_base' },
+      { col: 4, row: 5, type: 'pillar_base' },
+    ],
+    terrain: [
+      { col: 4, row: 1, type: 'cover' },
+      { col: 4, row: 4, type: 'cover' },
+      { col: 5, row: 2, type: 'high' },
+      { col: 5, row: 3, type: 'sigil' },
+      { col: 7, row: 3, type: 'ember' },
+      { col: 9, row: 1, type: 'ember' },
+    ],
+    members: [
+      { enemyId: 'skeleton_knight', col: 6, row: 1 },
+      { enemyId: 'cult_captain', col: 8, row: 2 },
+      { enemyId: 'cult_mage', col: 8, row: 4 },
+    ],
+  },
+
+  grp_sanctum_valen: {
+    id: 'grp_sanctum_valen',
+    name: '대사교 발렌과 심연의 수정',
+    bgm: 'boss_final',
+    isBoss: true,
+    canFlee: false,
+    obstacles: [
+      { col: 5, row: 0, type: 'pillar_base' },
+      { col: 5, row: 5, type: 'pillar_base' },
+    ],
+    terrain: [
+      { col: 4, row: 1, type: 'cover' },
+      { col: 4, row: 4, type: 'cover' },
+      { col: 5, row: 2, type: 'sigil' },
+      { col: 5, row: 3, type: 'sigil' },
+      { col: 7, row: 1, type: 'ember' },
+      { col: 7, row: 4, type: 'ember' },
+      { col: 3, row: 0, type: 'high' },
+      { col: 3, row: 5, type: 'high' },
+    ],
+    members: [
+      { enemyId: 'abyssal_crystal', col: 8, row: 0 },
+      { enemyId: 'boss_valen', col: 8, row: 2 },
+      { enemyId: 'abyssal_crystal', col: 8, row: 5 },
+    ],
+  },
+});
+
+function getEnemyDef(id) {
+  return ENEMIES[id] || null;
+}
+
+function getEnemyGroup(id) {
+  return ENEMY_GROUPS[id] || getWildGroup(id);
+}
+
+__exports.ENEMIES = ENEMIES;
+__exports.ENEMY_GROUPS = ENEMY_GROUPS;
+__exports.getEnemyDef = getEnemyDef;
+__exports.getEnemyGroup = getEnemyGroup;
+
+  });
+
+  // --- src/data/campTalks.mjs ---
+  __define('src/data/campTalks.mjs', function(__require, __exports) {
+/**
+ * 모닥불 이야기. 인연 단계가 오를 때마다 한 토막씩 열린다.
+ * 줄은 '그 사람의 말' 또는 ['k', '카이엔의 말'] / ['n', '풍경 묘사'].
+ * ask는 카이엔의 대답. 첫 대답이 늘 정답은 아니며, bond가 클수록 그 사람의 마음에 닿은 말이다.
+ */
+const CAMP_TALKS = Object.freeze({
+  seria: [
+    {
+      lines: ['카이엔, 기억나요? 성당 종탑에 올라갔다가 둘이 같이 못 내려온 날.', ['k', '네가 먼저 올라가자고 했지.'], '…그랬나요? 저는 카이엔이 먼저였다고 기억하는데.'],
+      ask: [{ label: '맞아, 내가 먼저였어', reply: '거짓말. 귀가 빨개졌어요. …고마워요.', bond: 20 }, { label: '증인을 부르자', reply: '마르타 자매님이요? 안 돼요, 아직도 그 일로 놀리신단 말이에요.', bond: 12 }],
+    },
+    {
+      lines: ['치유술은요, 상처를 지우는 게 아니라 그 사람이 가진 힘을 앞당겨 빌려 오는 거예요.', '그래서 너무 많이 쓰면 빌려 올 것도 남지 않아요. 요즘 카이엔은 매일 빌리고 있어요.'],
+      ask: [{ label: '앞으로 덜 다칠게', reply: '그 말, 어제도 했어요. …그래도 들으니 좋네요.', bond: 14 }, { label: '네가 지칠까 봐 걱정이야', reply: '…아. 그건 생각 못 했어요. 그럼 우리 서로 덜 무리하기로 해요. 약속.', bond: 24 }],
+    },
+    {
+      lines: ['손등의 성흔이 처음 나타난 밤, 저는 무서워서 아무에게도 말하지 못했어요.', '그런데 다음 날 카이엔이 장갑을 건네줬죠. 아무것도 묻지 않고.', ['k', '추워 보여서.'], '한여름이었어요.'],
+      ask: [{ label: '…들켰네', reply: '네. 여섯 해 전에 들켰어요. 지금도 그 장갑, 갖고 있어요.', bond: 26 }, { label: '손이 찬 편이잖아', reply: '풋. 끝까지 그렇게 나올 거죠? 알았어요. 저도 끝까지 모른 척할게요.', bond: 22 }],
+    },
+  ],
+  raven: [
+    {
+      lines: ['활잡이는 말이야, 맞힌 화살은 잊고 빗나간 화살을 센다.', '나는 스물세 발. 전부 어디로 날아갔는지 기억해.'],
+      ask: [{ label: '스물네 번째는 내가 막아 주지', reply: '하, 기사님다운 소리네. 그럼 나도 마음 놓고 빗맞혀 볼까.', bond: 22 }, { label: '세는 걸 그만둬', reply: '그만두면 활도 그만두게 돼. 이건 내 식의 기도 같은 거야.', bond: 12 }],
+    },
+    {
+      lines: ['용병단에 있을 때 대장이 그랬어. "까마귀는 전쟁터에 제일 늦게 남는 새다."', '그래서 이름이 레이븐이야. 멋있어서 붙인 줄 알았지?', ['k', '늘 끝까지 남았다는 뜻인가.'], '다들 먼저 갔다는 뜻이지.'],
+      ask: [{ label: '이번엔 다 같이 남자', reply: '…그래. 그거 괜찮네. 까마귀도 떼로 다니면 덜 처량하지.', bond: 24 }, { label: '그 이름이 싫은가?', reply: '아니. 잊지 않으려고 쓰는 이름이야. 싫을 리가.', bond: 16 }],
+    },
+    {
+      lines: ['이 일 끝나면 뭐 할 거냐고 세리아가 묻더라. 대답을 못 했어.', '살아남는 건 잘하는데, 살아남은 다음은 배운 적이 없거든.'],
+      ask: [{ label: '엘름하트에 빈집이 있어', reply: '…낮잠 자기 좋은 지붕이면 생각해 보지. 남향으로.', bond: 26 }, { label: '나도 잘 몰라', reply: '하하! 기사님도? 그럼 둘이서 배우면 되겠네. 순서는 네가 먼저.', bond: 22 }],
+    },
+  ],
+  aira: [
+    {
+      lines: ['나무의 나이테에는 가뭄이 든 해가 좁게 남아요. 사람은 어디에 남을까요?'],
+      ask: [{ label: '눈가의 주름?', reply: '그럼 레이븐은 백 살이네요! …들었으려나?', bond: 18 }, { label: '손의 굳은살', reply: '와, 그거 좋아요. 카이엔의 손에는 검의 해가 가득하겠네요.', bond: 20 }],
+    },
+    {
+      lines: ['숲 마도사는 평생 한 그루를 정해서 말을 걸어요. 저는 엘더브랜치였어요.', '그래서 그날 불을 쏘는 게… 사실은 조금 아팠어요.', ['k', '네가 아니었으면 나무는 돌아오지 못했어.']],
+      ask: [{ label: '지금은 대답을 해?', reply: '네. 잎이 흔들리면 그게 대답이에요. 어제는 "밥은 먹었니"였어요.', bond: 24 }, { label: '불은 이제 쓰지 말까?', reply: '아뇨! 숲에는 불이 지나가야 싹트는 씨앗도 있어요. 쓸 거예요. 제대로.', bond: 18 }],
+    },
+    {
+      lines: ['저 사실 숲을 떠난 게 처음이에요. 바다도, 항구도, 도시도 전부 책으로만 봤어요.', '책에는 냄새가 없었어요. 모닥불 냄새, 귤 냄새, 카이엔 망토의 먼지 냄새….'],
+      ask: [{ label: '…빨아 둘게', reply: '아, 아뇨! 나쁜 냄새라는 게 아니라! …여행 냄새예요. 좋아해요, 저는.', bond: 26 }, { label: '다음엔 어디로 갈까?', reply: '전부요! 지도에 있는 데 전부, 다음에는 지도에 없는 데!', bond: 24 }],
+    },
+  ],
+  marco: [
+    {
+      lines: ['성문을 지킨 지 여섯 해. 하루에 사람이 서른아홉 명쯤 지나갑니다.', '그중 서른 명은 제 이름을 모릅니다. 괜찮습니다. 문에는 이름이 없어도 되니까요.'],
+      ask: [{ label: '나는 알고 있었어, 마르코', reply: '…예. 매번 불러 주셨지요. 그래서 따라왔습니다.', bond: 24 }, { label: '앞으로는 다들 알게 될 거야', reply: '그, 그건 좀 쑥스럽습니다. 모르는 편이 편합니다.', bond: 14 }],
+    },
+    {
+      lines: ['어머니가 편지를 보내셨습니다. 읽어 드릴까요? "밥은 먹었니. 창은 닦았니. 밥은 먹었니."', ['k', '같은 말이 두 번인데.'], '중요한 건 두 번 쓰시는 분입니다.'],
+      ask: [{ label: '답장은?', reply: '"예. 예. 예."라고 썼습니다. 사이에 하나를 더 넣었습니다. 잘 지낸다고.', bond: 20 }, { label: '같이 쓰자', reply: '기사님이 한 줄 써 주시면 액자에 넣으실 겁니다. …부탁드려도 되겠습니까?', bond: 24 }],
+    },
+    {
+      lines: ['저는 성문을 지킨 게 아니었습니다. 그 안의 저녁 냄새를 지킨 거였습니다.', '이렇게 멀리 와서야 알았습니다. 냄새는 문을 떠나도 따라오더군요.'],
+      ask: [{ label: '돌아가면 무엇이 하고 싶어?', reply: '성문 앞에 의자를 하나 놓겠습니다. 지나가는 사람이 쉬었다 가게.', bond: 26 }, { label: '우리도 네가 지키고 있어', reply: '…예. 이 문은 절대 안 뚫립니다.', bond: 26 }],
+    },
+  ],
+  ellen: [
+    {
+      lines: ['노래에는 듣는 사람 수만큼 다른 가사가 있어요. 부르는 사람만 그걸 몰라요.', '당신은 지난밤 노래를 어떻게 들었어요?'],
+      ask: [{ label: '그리운 노래였어', reply: '어머. 행진곡이었는데. …그래요, 행진은 원래 그리운 데로 가는 거죠.', bond: 22 }, { label: '졸았어', reply: '최고의 칭찬이네요! 자장가는 그렇게 듣는 거예요.', bond: 18 }],
+    },
+    {
+      lines: ['이 마지막 줄을 쓴 사람은 제 스승이에요. 완성하고 바로 떠났죠. 멀리.', '저는 그 줄을 읽기가 무서워서 일부러 잃어버린 건지도 몰라요.'],
+      ask: [{ label: '읽어 보니 어땠어?', reply: '"끝은 네가 불러라." …참 게으른 양반이죠. 덕분에 울지도 못했어요.', bond: 24 }, { label: '무서우면 안 읽어도 돼', reply: '친절하네요. 하지만 이제 괜찮아요. 옆에 관객이 있으니까.', bond: 20 }],
+    },
+    {
+      lines: ['당신들 이야기를 노래로 쓰고 있어요. 문제가 하나 있는데요.', '주인공이 자꾸 다른 사람을 앞에 세워요. 자기 이야기인데도.'],
+      ask: [{ label: '그게 맞는 노래 같은데', reply: '흠. …그러네요. 제목을 바꿔야겠어요. 《한 사람의 노래》에서 《다 같이》로.', bond: 26 }, { label: '주인공을 바꿔도 돼', reply: '안 돼요. 관객은 끝까지 당신이 나오길 기다릴 거예요. 저처럼.', bond: 24 }],
+    },
+  ],
+  bron: [
+    {
+      lines: ['무기가 부러지는 건 쇠 탓이 아니야. 쥔 놈이 잘못 썼거나, 두드린 놈이 딴생각을 했거나.'],
+      ask: [{ label: '내 검은 어떤가', reply: '…흠. 날 왼쪽이 더 닳았어. 겁먹은 동료 쪽으로 몸을 기울이는 버릇이야. 고치지 마.', bond: 24 }, { label: '딴생각을 한 적 있어?', reply: '한 번. 마누라 생일에. 그 식칼은 지금도 잘 부러져.', bond: 18 }],
+    },
+    {
+      lines: ['그 폐광 문을 잠근 건 우리 아버지다. 안에 골렘이 남은 걸 알면서.', '평생 그 열쇠를 안 버리셨어. 버리면 잊는 것 같다고.'],
+      ask: [{ label: '이제 열쇠는 어떻게 할 거야?', reply: '녹일까 했는데, 관뒀다. 토비 놈 첫 망치 손잡이에 박아 줄 생각이야.', bond: 24 }, { label: '아버지 잘못이 아니야', reply: '알아. …알지만, 남이 말해 주는 건 또 다르군.', bond: 20 }],
+    },
+    {
+      lines: ['내가 만든 것 중 제일 잘된 게 뭔지 아나. 검도 갑옷도 아니야. 냄비다.', '스무 해째 우리 집 저녁을 끓여. 전장에 나간 검은 그만큼 못 버텨.'],
+      ask: [{ label: '돌아가면 냄비를 하나 부탁해', reply: '하! 기사가 주문한 냄비라. 좋아. 손잡이는 검자루로 달아 주지.', bond: 28 }, { label: '이 검도 스무 해는 갈 거야', reply: '서른 해로 하지. 대신 매달 갈러 와. 술은 네가 사고.', bond: 24 }],
+    },
+  ],
+  garret: [
+    {
+      lines: ['도둑의 규칙. 하나, 밥은 훔치지 않는다. 둘, 아이 것은 훔치지 않는다. 셋.', ['k', '셋은?'], '아직 안 정했어. 네 지갑을 돌려준 뒤로 헷갈려서.'],
+      ask: [{ label: '셋, 동료 것은 훔치지 않는다', reply: '…촌스러워. 받아들이지.', bond: 24 }, { label: '셋은 비워 두자', reply: '좋네. 빈칸은 도둑이 제일 좋아하는 거야.', bond: 18 }],
+    },
+    {
+      lines: ['이 눈은 여동생을 찾다가 잃었어. 찾은 건 로켓뿐이었지.', '창고 애들을 먹인 건 착해서가 아니야. 하나쯤은 그 애일지도 모른다고, 매번 확인한 거지.'],
+      ask: [{ label: '그래도 아이들은 배불렀어', reply: '…하. 결과만 보는 건 도둑의 방식인데. 기사가 그러면 곤란해.', bond: 24 }, { label: '같이 찾자', reply: '벌써 십 년 전이야. …그래도 고맙다. 묻는 사람은 네가 처음이군.', bond: 22 }],
+    },
+    {
+      lines: ['로켓 안쪽을 다시 봤어. 그림 뒤에 글씨가 있더라. "오빠, 나 배 탔어. 기다리지 마."', '십 년을 헛짚었지. 그 애는 잡혀간 게 아니라 떠난 거였어. 자기 발로.'],
+      ask: [{ label: '바다 건너로 가 볼 거야?', reply: '언젠가. 선물을 하나 훔… 사서. 그래, 사서 가야지.', bond: 28 }, { label: '잘 지내고 있을 거야', reply: '그래. 도망치는 솜씨는 나를 닮았을 테니까. 분명히 잘 지내.', bond: 24 }],
+    },
+  ],
+  mongle: [
+    {
+      lines: ['뽀잉. (몽글이가 모닥불을 들여다보다가 몸속에 불빛을 담아 왔다.)', ['k', '예쁘네.'], '뽀잉! (칭찬받은 줄 안다. 맞다.)'],
+      ask: [{ label: '쓰다듬는다', reply: '뽀이잉~ (손이 반쯤 잠겼다. 따뜻하다.)', bond: 24 }, { label: '불 조심해', reply: '뽀잉? (불똥이 닿자 치익 소리가 났다. 본인은 재미있어한다.)', bond: 16 }],
+    },
+    {
+      lines: ['뽀잉, 뽀잉뽀잉. (바닥에 젤리로 그림을 그린다. 큰 동그라미 하나, 작은 동그라미 여럿.)', ['k', '이건… 너희 가족이야?'], '뽀. (작은 동그라미들 옆에, 칼을 든 동그라미를 하나 더 그린다.)'],
+      ask: [{ label: '나구나', reply: '뽀잉! (칼을 든 동그라미에 망토까지 그려 준다.)', bond: 26 }, { label: '모두를 그려 줘', reply: '뽀잉뽀잉뽀잉! (밤새 그렸다. 아침에 보니 바닥이 온통 끈적했다.)', bond: 26 }],
+    },
+    {
+      lines: ['…카이, 엔.', ['k', '…지금 말했어?'], '뽀잉? (시치미를 뗀다. 몸이 조금 빨개졌다.)'],
+      ask: [{ label: '한 번만 더 해 봐', reply: '…푸딩. (협상을 안다.)', bond: 28 }, { label: '못 들은 걸로 할게', reply: '뽀잉. (고마워하는 것 같다. 무릎 위에서 잠들었다.)', bond: 26 }],
+    },
+  ],
+});
+
+/** 새 이야기가 없을 때 건네는 한마디 */
+const CAMP_IDLE = Object.freeze({
+  seria: ['따뜻한 차를 끓였어요. 오늘은 조금 일찍 자요, 우리.', '별이 많네요. 세다가 잠들면 되겠어요.'],
+  raven: ['망은 내가 볼게. 낮에 잤거든. 마차에서.', '화살 손질 중이야. 말 걸어도 돼. 대답은 안 할 수도 있고.'],
+  aira: ['장작에게 고맙다고 했어요. 대답은 "탁"이었어요.', '이 풀, 먹을 수 있어요! …아마도요!'],
+  marco: ['교대 시간까지 세 시간 남았습니다. …아, 교대가 없군요.', '창은 닦았습니다. 밥도 먹었습니다.'],
+  ellen: ['한 곡 할까요? 신청곡도 받아요. 모르는 곡이면 지어낼게요.', '불꽃 튀는 소리에 박자가 있어요. 들려요?'],
+  bron: ['검 이리 줘. 쉬는 동안 날이나 세우자.', '이 냄비, 누가 만들었는지 형편없군. …내가 만든 거네.'],
+  garret: ['주머니 확인해 봐. 다 있지? 그래, 그게 우정이야.', '불 앞에선 그림자가 길어져. 마음에 들어.'],
+  mongle: ['뽀잉.', '뽀이잉… (졸고 있다.)'],
+});
+
+__exports.CAMP_TALKS = CAMP_TALKS;
+__exports.CAMP_IDLE = CAMP_IDLE;
+
+  });
+
+  // --- src/data/events.mjs ---
+  __define('src/data/events.mjs', function(__require, __exports) {
+/**
+ * 던전과 마을의 사건. 사건은 (상태, 상황) → 대화 단계 배열이며, 결과는 '효과 목록'으로 적는다.
+ * 누가 함께 있느냐에 따라 고를 수 있는 길이 달라진다. null을 돌려주면 평소 대화가 이어진다.
+ */
+const { josa } = __require('src/core/korean.mjs');
+const { CAMP_IDLE, CAMP_TALKS } = __require('src/data/campTalks.mjs');
+const { ITEMS } = __require('src/data/items.mjs');
+const { TOWER_PREFIX } = __require('src/data/wildlands.mjs');
+
+const WHO = {
+  k: ['카이엔', 'kaien'], seria: ['세리아', 'seria'], raven: ['레이븐', 'raven'], aira: ['아이라', 'aira'], marco: ['마르코', 'npc_guard'],
+  ellen: ['엘렌', 'npc_bard'], bron: ['브론', 'npc_smith'], garret: ['가렛', 'bandit_scout'], mongle: ['몽글이', 'slime_pudding'],
+};
+
+// ---------------------------------------------------------------------------
+// 대화 조각
+// ---------------------------------------------------------------------------
+const say = (who, text, emote) => {
+  const [speaker, portraitId] = WHO[who] || who;
+  return { speaker, portraitId, text, ...(emote ? { emote } : {}) };
+};
+const tell = (name, text) => ({ speaker: name, portraitId: null, text });
+const ask = (step, choices) => ({ ...step, choices: choices.filter(Boolean) });
+/** 고르면 효과를 먼저 치르고, 이어질 이야기가 있으면 들려준다. */
+const opt = (label, steps = null, effects = []) => ({
+  label, ...(effects.length ? { action: { type: 'effects', list: effects } } : {}), ...(steps?.length ? { nextDialogueId: steps } : { close: true }),
+});
+const leave = (label = '그만둔다') => ({ label, close: true, isCancel: true });
+/** 마지막 말을 넘기는 순간 효과를 치른다. */
+const then = (steps, effects) => steps.map((s, i) => (i === steps.length - 1 ? { ...s, action: { type: 'effects', list: effects } } : s));
+
+const has = (state, id) => state.party.some((h) => h.id === id && h.hp > 0);
+const owned = (state, id) => (state.inventory?.[id] || 0);
+const itemName = (id) => ITEMS[id]?.name || id;
+const got = (id, qty = 1) => `${itemName(id)}${qty > 1 ? ` ${qty}개` : ''}`;
+
+/** 같은 자리를 다시 쓰려면 그동안 싸움을 몇 번 치러야 한다. */
+function nodeRested(state, id, gap) {
+  const used = state.world.nodeUses?.[id];
+  return used === undefined || (state.stats?.battlesWon || 0) - used >= gap;
+}
+
+// ---------------------------------------------------------------------------
+// 쉼터: 여관, 모닥불, 벽난로
+// ---------------------------------------------------------------------------
+const inParty = (state) => state.party.filter((h) => h.id !== 'kaien');
+
+/** 지금 들을 수 있는 새 이야기의 번호. 없으면 -1. 인연 단계마다 하나씩 열린다. */
+function nextTalk(state, heroId, level) {
+  const heard = state.world.campTalks?.[heroId] || 0;
+  return heard < (CAMP_TALKS[heroId]?.length || 0) && heard < level ? heard : -1;
+}
+
+function campTalk(state, hero, ctx) {
+  const n = nextTalk(state, hero.id, ctx.bondLevel(hero.id));
+  if (n < 0) {
+    const lines = CAMP_IDLE[hero.id] || ['…'];
+    return [say(hero.id, lines[Math.floor(ctx.rng.next() * lines.length)])];
+  }
+  const scene = CAMP_TALKS[hero.id][n];
+  const steps = scene.lines.map((l) => (typeof l === 'string' ? say(hero.id, l) : l[0] === 'n' ? tell('모닥불', l[1]) : say(l[0], l[1])));
+  const last = steps.pop();
+  return [...steps, ask({ ...last, choiceTitle: '대답한다' }, scene.ask.map((a) => opt(a.label, [say(hero.id, a.reply, a.bond >= 22 ? 'heart' : undefined)], [{ campTalk: hero.id }, { bond: hero.id, amount: a.bond }])))];
+}
+
+const talkMenu = (state, ctx, name) => {
+  const mates = inParty(state);
+  if (mates.length === 0) return [tell(name, '불꽃이 조용히 흔들린다.')];
+  return [ask({ ...tell(name, '누구 곁에 앉을까?'), choiceTitle: '이야기 나누기' }, [
+    ...mates.slice(0, 5).map((h) => opt(`${h.name}${nextTalk(state, h.id, ctx.bondLevel(h.id)) >= 0 ? '  · 새 이야기' : ''}`, campTalk(state, h, ctx))), leave('혼자 불을 쬔다'),
+  ])];
+};
+
+const NIGHTS = [
+  ['raven', '새벽에 지붕에서 별똥별을 셋 봤어. 소원은 안 빌었다. 자고 있는 너희가 다 들어 있더라고.'],
+  ['aira', '베개에서 풀 냄새가 나요! …아, 제 머리카락이었어요.'],
+  ['seria', '다들 잘 잤나요? 저는 카이엔 코 고는 소리를 세다가 잠들었어요.'],
+  ['marco', '밤새 이상 없었습니다. …예, 여관에서도 보초를 섰습니다.'],
+  ['ellen', '꿈에서 새 노래를 들었어요. 깨자마자 잊었지만, 좋은 노래였다는 건 기억나요.'],
+  ['bron', '침대 다리가 삐걱대길래 고쳐 놨다. 숙박비 깎아 달라고 해.'],
+  ['garret', '여관에서 아무것도 안 훔치고 나오긴 처음이야. 기분이 묘하네.'],
+  ['mongle', '뽀잉! (베개가 조금 끈적하다.)'],
+];
+
+function innStay(state, ctx, keeper, price) {
+  const mates = NIGHTS.filter(([id]) => has(state, id));
+  const pick = mates[Math.floor(ctx.rng.next() * mates.length)] || ['k', '푹 잤다. 몸이 가볍다.'];
+  return [tell('하룻밤', '이불에서 햇볕 냄새가 난다. 눈을 감았다 뜨니, 벌써 아침이었다.'), { ...say(keeper, keeper === BARDO ? '잘 잤소? 아침 바람이 좋구려.' : '좋은 아침이에요. 잘 주무셨어요?'), onEnter: { type: 'effects', list: [{ rest: 1 }, { bond: 'all', amount: 5 }, { sfx: 'heal' }, { notice: '모두 기운을 되찾았다! (인연이 조금 깊어졌다)' }] } }, say(pick[0], pick[1])];
+}
+
+const ROSE = ['여관 주인 로즈', 'folk_innkeeper'];
+const BARDO = ['주인장 바르도', 'folk_barkeep'];
+
+function inn(state, ctx, keeper, hello, price, extra = []) {
+  const poor = state.gold < price;
+  return [ask(say(keeper, hello), [
+    { ...opt(`하룻밤 묵는다 (${price} G)`, innStay(state, ctx, keeper, price), [{ gold: -price }]), disabled: poor },
+    ...extra, leave('나중에 다시 온다'),
+  ])];
+}
+
+// ---------------------------------------------------------------------------
+// 욕심 시험: 광맥과 낚시
+// ---------------------------------------------------------------------------
+const ORE_RISK = [0, 0.2, 0.38, 0.55];
+const oreReward = (depth, rich, rng) => {
+  const list = [
+    [{ item: 'mat_iron_ore', qty: 1 + Math.floor(rng.next() * 2) }],
+    rng.chance(0.5) ? [{ item: 'mat_iron_ore', qty: 2 }] : [{ item: 'mat_mana_shard', qty: 1 }],
+    [{ item: 'mat_mana_shard', qty: 2 }, { gold: 60 }],
+    [{ item: 'mat_star_ore', qty: 1 }, { item: 'mat_mana_shard', qty: 1 }],
+    [{ item: 'mat_star_ore', qty: 2 }],
+  ];
+  return list[Math.min(list.length - 1, depth + (rich ? 1 : 0))];
+};
+const describe = (list) => list.map((e) => (e.item ? got(e.item, e.qty) : `${e.gold} G`)).join(', ');
+
+function digStep(state, ctx, depth) {
+  const { rng, node } = ctx;
+  const name = node?.name || '광맥';
+  const reward = oreReward(depth, node?.rich, rng);
+  const found = { ...tell(name, `깡! ${describe(reward)}${josa(describe(reward), '을', '를')} 캐냈다.`), onEnter: { type: 'effects', list: [...reward, { sfx: 'ult_hammer' }] } };
+  if (depth >= 3) return [found, tell(name, '광맥이 바닥났다. 돌가루만 손에 묻어난다.')];
+  const bron = has(state, 'bron');
+  const risk = Math.max(0, ORE_RISK[depth + 1] - (bron ? 0.16 : 0));
+  const heard = rng.chance(risk);
+  const warn = ['벽이 아직 단단하다. 더 팔 수 있을 것 같다.', '어디선가 발소리가 들린 것 같다….', '천장에서 흙이 떨어진다. 누군가 이쪽으로 오고 있다!'][depth];
+  const caught = has(state, 'raven')
+    ? then([say('raven', '쉿. 손님 왔다. 이쪽을 아직 못 봤어. 먼저 친다!', '!')], [{ battle: 'grp_mine_ambush', mode: 'preemptive' }])
+    : then([tell(name, '곡괭이 소리를 듣고 고블린들이 몰려왔다!')], [{ battle: 'grp_mine_ambush', mode: 'ambush' }]);
+  return [found, ask({ ...tell(name, warn), ...(bron ? { speaker: '브론', portraitId: 'npc_smith', text: ['벽 소리가 좋다. 한 번 더 쳐 봐.', '아직은 괜찮아. 한 번만 더.', '여기까지다. 더 파면 내가 장담 못 해.'][depth] } : {}) }, [
+    opt('더 깊이 판다', heard ? caught : digStep(state, ctx, depth + 1)), leave('여기서 멈춘다'),
+  ])];
+}
+
+const FISH = [
+  { name: '은빛 송사리', list: [{ item: 'it_grilled_fish', qty: 1 }] },
+  { name: '통통한 은어', list: [{ item: 'it_grilled_fish', qty: 2 }, { gold: 40 }] },
+  { name: '달무늬 잉어', list: [{ item: 'it_feast', qty: 1 }, { gold: 160 }] },
+];
+
+function fishStep(state, ctx, stage) {
+  const { rng } = ctx;
+  const bite = ['찌가 톡, 하고 움직였다.', '찌가 크게 기울었다!', '물 아래로 커다란 그림자가 지나간다…!'][stage];
+  const treasure = stage === 2 && rng.chance(0.3);
+  const prize = treasure ? { name: '묵직한 보물 상자', list: [rng.chance(0.5) ? { item: 'it_elixir', qty: 1 } : { item: 'mat_star_ore', qty: 1 }, { gold: 120 }] } : FISH[stage];
+  const hit = rng.chance([0.65, 0.8, 0.9][stage]);
+  const gone = rng.chance([0.28, 0.4, 1][stage]);
+  const win = [{ ...tell('낚시', `${prize.name}${josa(prize.name, '을', '를')} 낚아 올렸다! (${describe(prize.list)})`), onEnter: { type: 'effects', list: [...prize.list, { sfx: 'chest' }] } }];
+  if (has(state, 'mongle') && rng.chance(0.4)) win.push(say('mongle', '뽀잉? (미끼로 쓰려던 게 아니라고 설명해야 했다.)'));
+  return [ask({ ...tell('낚시', bite), choiceTitle: '낚싯대' }, [
+    opt('지금 챈다!', hit ? win : [tell('낚시', '빈 바늘만 올라왔다. 한발 빨랐다.')]),
+    stage < 2 && opt('조금 더 기다린다', gone ? [tell('낚시', '…잠잠하다. 미끼만 사라졌다.')] : fishStep(state, ctx, stage + 1)),
+  ])];
+}
+
+// ---------------------------------------------------------------------------
+// 수수께끼 카드
+// ---------------------------------------------------------------------------
+const RIDDLES = [
+  { q: '"적을 가장 아프게 하는 자리는 어디인가?"', a: ['정면', '옆', '등 뒤'], ok: 2, prize: [{ gold: 150 }] },
+  { q: '"물웅덩이에 선 적에게 던질 카드는?"', a: ['불꽃', '번개', '그림자'], ok: 1, prize: [{ item: 'it_thunder_bomb', qty: 2 }] },
+  { q: '"나눌수록 커지는 것은?"', a: ['빵', '금화', '웃음'], ok: 2, prize: [{ item: 'it_feast', qty: 2 }] },
+  { q: '"매일 죽고 매일 태어나지만 한 번도 묻힌 적이 없는 것은?"', a: ['해', '꽃', '소문'], ok: 0, prize: [{ item: 'eq_lucky_ribbon', qty: 1 }] },
+  { q: '"문을 잠근 사람이 평생 들고 다니는 것은?"', a: ['열쇠', '미련', '둘 다'], ok: 2, prize: [{ item: 'eq_gambler_knife', qty: 1 }] },
+];
+const GENT = ['카드 치는 신사', 'folk_captain'];
+
+// ---------------------------------------------------------------------------
+// 시련의 탑
+// ---------------------------------------------------------------------------
+const TOWER_FIRST_PRIZES = Object.freeze({ 5: 'eq_dawn_ring', 10: 'eq_dawn_tiara', 15: 'eq_dawn_raiment', 20: 'eq_dawnsword', 25: 'eq_dawnstaff', 30: 'eq_relic_abyss' });
+
+function getTower(state) {
+  if (!state.world.tower) state.world.tower = { best: 0, floor: 0, pot: { gold: 0, items: {} } };
+  return state.world.tower;
+}
+
+/** 한 층을 이기면 쌓이는 상. 내려가기로 정해야 손에 들어온다. */
+function towerFloorReward(floor) {
+  const items = {};
+  items[floor % 3 === 0 ? 'mat_star_ore' : floor % 2 ? 'mat_iron_ore' : 'mat_mana_shard'] = 1 + Math.floor(floor / 6);
+  if (floor % 5 === 0) {
+    items.mat_star_ore = (items.mat_star_ore || 0) + 2;
+    items.it_elixir = 1;
+  }
+  return { gold: 60 + floor * 22, items };
+}
+
+const climb = (floor) => ({ battle: `${TOWER_PREFIX}${floor}`, mode: 'normal', after: 'tower_next' });
+const potText = (pot) => {
+  const list = Object.entries(pot.items).map(([id, n]) => got(id, n));
+  return [`${pot.gold} G`, ...list].join(', ');
+};
+const STELE = '별의 제단';
+
+// ---------------------------------------------------------------------------
+// 사건 목록
+// ---------------------------------------------------------------------------
+const EVENTS = Object.freeze({
+  // ---- 엘름하트 ----
+  trainer() {
+    const H = ['훈련 교관 하겐', 'folk_captain'];
+    const topic = (label, ...lines) => opt(label, lines.map((l) => say(H, l)));
+    return [ask(say(H, '왔나. 오늘은 무엇이 궁금하지?'), [
+      topic('자리 싸움', '등 뒤를 잡으면 피해가 크게 뛴다. 마주 보고 힘자랑하는 건 멋이지 전술이 아니야.', '적을 사이에 두고 동료와 마주 서면 협공이 터진다. 밀쳐 내는 기술로 적을 동료 앞에 떨어뜨리는 것도 방법이지.'),
+      topic('영창 끊기', '보스 위에 막대가 차오르면 큰 게 온다는 뜻이다. 다 차기 전에 때려서 깎아 내면 놈이 휘청하고, 그때가 기회야.', '망치와 방패는 영창을 더 크게 흔든다. 브론 같은 친구가 있으면 편하지.'),
+      topic('땅과 속성', '물에 선 적에게는 번개와 얼음, 풀숲에는 불. 땅이 네 편이 되게 해라.', '바닥이 붉게 물들면 곧 터질 자리다. 욕심내지 말고 비켜서.'),
+      topic('장비 고르기', '같은 세트를 둘, 셋 모으면 숨은 힘이 깨어난다. 강적마다 품은 세트가 다르지.', '안 쓰는 건 대장간에서 녹여라. 재료가 되고, 재료는 강화가 된다.'),
+      leave('다음에 듣겠습니다'),
+    ])];
+  },
+
+  town_board(state) {
+    const f = state.flags;
+    const notes = [
+      !f.marcoJoined && '「경비대」 성문 근무자 마르코의 휴가 신청이 여섯 해째 반려됨. 사유: 본인이 거절.',
+      !f.bronJoined && (f.golemDefeated ? '「대장간」 주인장이 짐을 싸고 있다는 소문. 확인 바람.' : '「대장간」 폐광 안쪽 문 열쇠는 대장장이 집안에서 보관 중. 함부로 들어가지 말 것.'),
+      !f.ellenJoined && '「찾습니다」 노래의 마지막 줄이 적힌 악보. 바람에 날려 동쪽 가도의 폐광 쪽으로 감. — 엘렌',
+      !f.mongleJoined && '「목격담」 은월 호수 동쪽 갈대밭에서 분홍색 슬라임을 보았음! 푸딩 냄새를 좋아하는 듯. — 티나',
+      !f.garretJoined && '「리베른 소식」 항구에 외눈 소매치기가 나타남. 지갑을 조심할 것.',
+      !f.alphaDefeated && '「경고」 은월 호수 서쪽에 붉은 갈기의 늑대 우두머리가 출몰.',
+      !f.hagDefeated && '「경고」 실피드 숲 서쪽 길은 안개 늪으로 이어짐. 등불이 켜진 순서를 기억할 것.',
+      !f.cryptKingDefeated && f.treantDefeated && '「성당」 잿빛 유적 남서쪽 구석의 계단에서 찬 바람이 올라옴. 여분의 옷을 챙길 것.',
+      !f.starMapFound && '「리베른 등대」 별자리에 관심 있는 분, 차 한잔하러 오세요. 호수의 탑 이야기를 들려드립니다.',
+      '「길드」 강한 몬스터일수록 좋은 장비를 품고 있다. 몬스터 도감을 채워 보자.',
+    ].filter(Boolean);
+    return notes.slice(0, 5).map((t) => tell('마을 게시판', t));
+  },
+
+  inn_elm(state, ctx) {
+    const jelly = owned(state, 'mat_slime_jelly');
+    const wants = !state.flags.mongleJoined && !owned(state, 'key_pudding');
+    const pudding = opt(`특제 푸딩을 부탁한다 (말랑 젤리 ${Math.min(jelly, 3)}/3)`, [
+      say(ROSE, '어머, 신선한 젤리네! 잠깐만 기다려요. 우유를 데우고, 설탕을 태우고….'), say(ROSE, '자, 달빛 여관 특제 푸딩! 식기 전에… 아, 푸딩은 식혀야 맛있지. 호호.'),
+    ], [{ take: 'mat_slime_jelly', qty: 3 }, { item: 'key_pudding', qty: 1 }]);
+    return inn(state, ctx, ROSE, '달빛 여관에 어서 와요! 이불은 오늘 아침에 털었답니다.', 30, [
+      wants && { ...pudding, disabled: jelly < 3 },
+      opt('요즘 소식을 묻는다', [say(ROSE, state.flags.golemDefeated ? '폐광이 조용해졌다면서요? 광부들이 묵으러 올지도 모르겠네. 침대를 더 들여야겠어요.' : '남쪽 은월 호수에 밤마다 노랫소리가 들린대요. 우리 집 시인 말고요. 더 잘 부르는 쪽.'), say(ROSE, '동료가 많아지면 쉬는 사람도 생기죠? 걱정 말아요. 쉬는 동안에도 배우는 게 있답니다.')]),
+    ]);
+  },
+
+  inn_liberne(state, ctx) {
+    return inn(state, ctx, BARDO, '물고기 꼬리에 잘 왔소. 술은 안 파오, 손님들은 주스요.', 60, [
+      opt('떠도는 소문을 묻는다', [
+        say(BARDO, state.flags.garretJoined ? '외눈 친구가 일행이라고? 허, 그 녀석 외상값은 갚고 갔나 모르겠네.' : '창고에 외눈 사내가 산다오. 소매치기지. 그런데 이상하게 아무도 신고를 안 해.'),
+        say(BARDO, state.flags.lakeQueenDefeated ? '호수가 잔잔해졌다지? 뱃사람들이 당신들 이름으로 건배하더군. 주스로.' : '호수 한가운데 탑에 가려면 다리를 건너야 하는데, 다리에는 여왕이 산다오. 사랑이 많은 분이지. 무섭게.'),
+      ]),
+    ]);
+  },
+
+  hearth_talk: (state, ctx) => talkMenu(state, ctx, '벽난로'),
+
+  campfire(state, ctx) {
+    const { node } = ctx;
+    const ready = nodeRested(state, node.id, 3);
+    return [ask({ ...tell(node.name, ready ? '잔불이 남아 있다. 앉으면 몸이 조금 녹을 것 같다.' : '장작이 거의 다 탔다. 다시 불을 키우려면 시간이 걸리겠다.'), choiceTitle: '모닥불' }, [
+      { ...opt('쉬어 간다 (HP·MP 절반 회복)', [tell(node.name, '장작이 탁, 하고 튀었다. 모두의 어깨에서 힘이 빠진다.')], [{ rest: 0.5 }, { useNode: node.id }, { bond: 'all', amount: 3 }, { sfx: 'heal' }]), disabled: !ready },
+      opt('이야기를 나눈다', talkMenu(state, ctx, node.name)), leave('일어선다'),
+    ])];
+  },
+
+  // ---- 동료를 만나다 ----
+  marco_talk(state, ctx) {
+    if (!state.flags.ravenJoined || state.flags.marcoJoined) return null;
+    const M = 'marco';
+    return [
+      say(M, '기사님! 가도의 도적을 정리하셨다는 소식, 성문까지 들렸습니다.'), say(M, '실은 어머니께서 그러시더군요. "성문은 걸어서 도망가지 않는다"고.', '...'),
+      ask(say(M, '그래서… 저, 휴가를 내도 되겠습니까? 문 바깥을 지키는 휴가 말입니다.'), [
+        opt('함께 가자, 마르코', [say('k', '방패가 필요했어. 잘 부탁한다.'), say(M, '예! 휴가 중에도 근무는 철저히 하겠습니다!', '!')], [{ recruit: 'marco', level: 2 }, { flag: 'marcoJoined' }]),
+        opt('지금은 성문을 부탁해', [say(M, '알겠습니다! 언제든 불러 주십시오. 여기 있겠습니다. 늘 그랬듯이.')]),
+        ctx.defaultDialogueId && opt('다른 이야기를 한다', ctx.defaultLines),
+      ]),
+    ];
+  },
+
+  ellen_talk(state) {
+    if (state.flags.ellenJoined) return null;
+    const E = 'ellen';
+    if (owned(state, 'key_song_sheet')) {
+      return [
+        say('k', '혹시 이 종이, 당신 건가?'), say(E, '…바람이 돌려줬군요. 아니, 당신이. 어디 봐요, 마지막 줄이….', '!'),
+        say(E, '"끝은 네가 불러라." …하. 정말이지, 그 스승다워요.'),
+        ask(say(E, '끝을 부르려면 끝을 봐야겠죠. 당신들의 이야기, 옆에서 들어도 될까요?'), [
+          opt('노래가 있는 여행이라, 좋지', [say(E, '그럼 첫 소절은 발소리로 할게요. 자, 걸어요!', '♪')], [{ take: 'key_song_sheet', qty: 1 }, { recruit: 'ellen', level: 4 }, { flag: 'ellenJoined' }]),
+          opt('조금 더 생각해 볼게', [say(E, '천천히요. 쉼표도 노래의 일부니까.')]),
+        ]),
+      ];
+    }
+    if (!state.flags.ravenJoined || state.flags.ellenAsked) return null;
+    return then([say(E, '잠깐만요, 여행자님들. 동쪽 가도로 가시죠? 부탁이 하나 있어요.'), say(E, '악보 한 장을 바람에 놓쳤어요. 노래의 마지막 줄이 적힌 종이인데, 절벽 쪽 폐광으로 날아가 버렸죠.'), say(E, '혹시 보거든 주워 주세요. 끝이 없는 노래는… 밤에 잠이 안 오거든요.', '...')], [{ flag: 'ellenAsked' }]);
+  },
+
+  bron_talk(state) {
+    const f = state.flags;
+    if (f.bronJoined || !f.ravenJoined) return null;
+    const B = 'bron';
+    const shop = opt('물건부터 보자', null, [{ shop: 'weapon' }]);
+    if (f.golemDefeated) {
+      return [
+        say(B, '…골렘이 멈췄다고. 교대 종료, 라고 했단 말이지.', '...'), say(B, '아버지는 그놈이 사람을 업고 나오는 걸 봤어. 그래서 문을 잠그면서도 부수지는 못하셨지.'),
+        ask(say(B, '가게는 토비한테 맡기면 돼. 나도 한 번쯤, 내가 만든 물건이 어떻게 쓰이는지 봐야겠다. 데려가라.'), [
+          opt('망치 한 자루가 든든하군', [say(B, '검은 가끔 갈아야 하고 사람은 가끔 두드려야 한다. 각오해라, 하하!', '!')], [{ recruit: 'bron', level: 4 }, { flag: 'bronJoined' }]), shop, leave('나중에 이야기하자'),
+        ]),
+      ];
+    }
+    if (!f.mineKeyGiven) {
+      return [
+        say(B, '가도에 다녀왔다고? …그럼 북서쪽 폐광 입구도 봤겠군.'), say(B, '안쪽 문은 우리 아버지가 잠갔다. 안에 골렘이 하나 남아 있거든. 서른 해째 혼자 순찰을 돌아.'),
+        ask(say(B, '언젠가 누가 멈춰 줬으면 했다. 열쇠를 줄 테니, 갈 거면 단단히 준비하고 가라.'), [opt('열쇠를 받는다', [say(B, '광석은 캐는 대로 가져. 대신 욕심부리면 고블린이 몰려온다.')], [{ item: 'key_mine_key', qty: 1 }, { flag: 'mineKeyGiven' }]), shop, leave('아직은 이르다')]),
+      ];
+    }
+    return null;
+  },
+
+  mongle_meet(state) {
+    const M = 'mongle';
+    if (!owned(state, 'key_pudding')) {
+      return [tell('분홍 슬라임', '뽀잉? (분홍색 슬라임이 이쪽을 올려다본다. 배가 고픈 것 같다.)'), say('k', '…싸울 생각은 없어 보이는데.'), say('seria', '귀여워라! 뭔가 달콤한 걸 주면 친해질 수 있을까요? 여관의 로즈 아주머니라면 아실지도 몰라요.')];
+    }
+    return [
+      tell('분홍 슬라임', '뽀… 뽀잉!! (가방 쪽으로 온몸이 기울어진다.)'),
+      ask(say('seria', '푸딩 냄새를 맡았나 봐요! 어떡할까요?'), [
+        opt('푸딩을 건넨다', [
+          tell('분홍 슬라임', '(푸딩이 슬라임 안으로 사라졌다. 잠시 뒤, 온몸이 하트 모양으로 부르르 떨린다.)'), say('seria', '이름을 지어 줘야겠어요. 몽글몽글하니까… 몽글이!', 'heart'),
+          say(M, '뽀잉! (카이엔의 머리 위로 뛰어올랐다. 내려올 생각이 없다.)', '♪'),
+        ], [{ take: 'key_pudding', qty: 1 }, { recruit: 'mongle', level: 3 }, { flag: 'mongleJoined' }]),
+        leave('내가 먹는다 (…사실은 다음에 준다)'),
+      ]),
+    ];
+  },
+
+  garret_meet(state) {
+    if (state.flags.garretMet) return null;
+    const G = ['외눈의 사내', 'bandit_scout'];
+    const lost = Math.min(state.gold, 150);
+    return then([
+      say(G, '어이쿠! 미안, 미안. 앞을 반밖에 못 봐서 말이야.', 'sweat'), say('k', '괜찮아. 다친 데는….'), say(G, '없어, 없어. 좋은 하루 보내라고, 기사 나리!'),
+      ...(has(state, 'raven') ? [say('raven', '…카이엔. 주머니 확인해 봐.', '...')] : []), say('k', lost > 0 ? `지갑이… 가벼워졌다! (${lost} G를 잃었다)` : '지갑이…! 원래 비어 있었군.', '!'), say('seria', '저쪽이에요! 창고 쪽으로 달아났어요!'),
+    ], [{ gold: -lost }, { flag: 'garretMet' }, { flag: 'garretDebt', value: lost }]);
+  },
+
+  garret_ware(state) {
+    const f = state.flags;
+    const G = 'garret';
+    const debt = Number(f.garretDebt) || 0;
+    if (!f.garretBeaten) {
+      return [
+        say(G, '호오, 여기까지 따라왔어? 지갑 하나 때문에 이렇게 열심인 기사는 처음인데.'), ...(has(state, 'seria') ? [say('seria', '잠깐만요. 저 상자 뒤에… 아이들이 있어요.', '...')] : []),
+        ask(say(G, '돌려받고 싶으면 실력으로 가져가. 애들은 건드리지 말고.'), [
+          opt('그 조건이면 받아들이지', then([say(G, '좋아. 규칙이 있는 싸움은 오랜만이네!', '!')], [{ battle: 'grp_garret_duel', mode: 'normal', after: 'garret_after' }])), leave('지금은 물러난다'),
+        ]),
+      ];
+    }
+    if (owned(state, 'key_old_locket')) {
+      return [
+        say('k', '늪의 마녀가 이걸 갖고 있었어. 네 것인가?'), say(G, '…….', '...'), say(G, '…맞아. 뚜껑 안쪽, 왼쪽이 나고 오른쪽이 여동생이야. 십 년 만에 보는 얼굴이군.'),
+        ask(say(G, '창고 애들은 부두 사람들이 돌봐 주기로 했어. 나는 빚을 갚아야겠는데, 몸으로 때워도 되나?'), [
+          opt('지갑을 노리지 않는다면', [say(G, '약속하지. …네 지갑은 무게를 다 외워서 이제 재미도 없어.')], [{ take: 'key_old_locket', qty: 1 }, { gold: debt * 2 }, { recruit: 'garret', level: 5 }, { flag: 'garretJoined' }]), leave('조금 더 생각해 보지'),
+        ]),
+      ];
+    }
+    return [say(G, '또 왔어? 돈은 갚는다니까. 조금씩. 아주 조금씩.'), say(G, '늪의 마녀 그리멜다는 반짝이는 걸 모아. 내 로켓도 그 벽에 걸려 있을 거야. …찾아 달라는 말은 아니고.')];
+  },
+
+  garret_after(state) {
+    const G = 'garret';
+    return then([
+      say(G, '하아, 하아…. 졌다. 졌어. 그 검, 도둑 잡기엔 너무 아까운 거 아니야?', 'sweat'), say('k', '아이들 약값이었나.'), say(G, '…담요랑 빵도. 왜, 창피하게 만들 셈이야?'),
+      say(G, '나는 가렛. 십 년 전에 잃어버린 로켓을 찾고 있어. 늪의 마녀가 주워 갔다는 소문까지는 들었는데, 혼자서는 못 가겠더군.'),
+      ...(has(state, 'seria') ? [say('seria', '안개 늪이라면 실피드 숲 서쪽이에요. 카이엔, 우리….')] : []), say('k', '지나는 길이면 들러 보지.'),
+    ], [{ flag: 'garretBeaten' }, { bond: 'all', amount: 4 }]);
+  },
+
+  // ---- 리베른 ----
+  card_game(state) {
+    const n = Number(state.flags.riddles) || 0;
+    if (n >= RIDDLES.length) return [say(GENT, '카드를 다 뒤집으셨소. 이제 남은 건 하나, 삶이라는 수수께끼인데… 그건 나도 답을 모르오.')];
+    if (!nodeRested(state, 'card_game', 1)) return [say(GENT, '틀린 문제는 걸으면서 생각하는 법이오. 한바탕 싸우고 오시오.')];
+    const r = RIDDLES[n];
+    return [say(GENT, `내 카드에는 숫자 대신 수수께끼가 적혀 있소. 맞히면 상을 드리리다. (${n + 1}/${RIDDLES.length}장)`), ask({ ...say(GENT, r.q), choiceTitle: '카드를 고른다' }, r.a.map((label, i) => (i === r.ok
+      ? opt(label, [say(GENT, `정답이오! 약속대로 ${describe(r.prize)}${josa(describe(r.prize), '을', '를')} 드리지.`, '!')], [...r.prize, { flag: 'riddles', value: n + 1 }])
+      : opt(label, [say(GENT, '허허, 아깝소. 답은 늘 길 위에 있다오.')], [{ useNode: 'card_game' }])))) ];
+  },
+
+  stargazer(state) {
+    const OLD = ['별지기 노인', 'folk_keeper'];
+    if (state.flags.starMapFound) return [say(OLD, `탑은 잘 있던가? ${state.world.tower?.best ? `${state.world.tower.best}층까지 올랐다고 별들이 그러더군.` : '호수 한가운데, 다리 건너에 있네.'}`), say(OLD, '다섯 층마다 문지기가 바뀌지. 욕심은 배낭에 넣고, 겁은 주머니에 넣고 오르게. 겁은 꺼내 쓰기 쉬워야 하거든.')];
+    const right = ['배', '늑대', '왕관'];
+    const menu = (step, wrong) => {
+      const options = [['왕관', '배', '늑대'], ['늑대', '왕관', '배'], ['배', '왕관', '늑대']][step];
+      return [ask({ ...say(OLD, ['가장 먼저 떠오르는 별자리는?', '그다음은?', '새벽에 홀로 남는 것은?'][step]), choiceTitle: '별자리를 잇는다' }, options.map((label) => {
+        const ok = !wrong && label === right[step];
+        if (step < 2) return opt(label, menu(step + 1, !ok));
+        return ok
+          ? opt(label, [say(OLD, '…그래. 하늘을 읽을 줄 아는 눈이야. 이 지도를 가져가게. 탑의 문이 자네들을 알아볼 걸세.', '!')], [{ item: 'key_star_map', qty: 1 }, { flag: 'starMapFound' }])
+          : opt(label, [say(OLD, '차례가 틀렸네. 등대 선반에 내가 그린 그림을 다시 보고 오게.')]);
+      }))];
+    };
+    return [say(OLD, '호수 위의 탑이 보인다고? 요즘 젊은이치고 눈이 좋군.'), say(OLD, '탑의 문은 별자리가 떠오르는 차례를 아는 사람에게만 열린다네. 자네는 아는가?'), ...menu(0, false)];
+  },
+
+  fishing(state, ctx) {
+    if (!nodeRested(state, ctx.node.id, 2)) return [tell('낚시', '물결이 어지럽다. 조금 있다가 다시 오자.')];
+    const steps = fishStep(state, ctx, 0);
+    return [{ ...tell('낚시', '낚싯줄을 드리웠다. 물결이 잔잔하다….'), action: { type: 'effects', list: [{ useNode: ctx.node.id }] } }, ...steps];
+  },
+
+  // ---- 폐광 ----
+  ore_dig(state, ctx) {
+    if (!nodeRested(state, ctx.node.id, 4)) return [tell(ctx.node.name, '방금 캔 자리다. 벽이 다시 무르익으려면 시간이 걸리겠다.')];
+    const steps = digStep(state, ctx, 0);
+    return [{ ...tell(ctx.node.name, '벽에 붉은 결이 보인다. 곡괭이를 들었다.'), action: { type: 'effects', list: [{ useNode: ctx.node.id }] } }, ...steps];
+  },
+
+  mine_door(state) {
+    const name = '잠긴 안쪽 문';
+    if (!owned(state, 'key_mine_key')) return [tell(name, '녹슨 쇠문이 굳게 잠겨 있다. 문 너머에서 쿵, 쿵, 일정한 발소리가 들린다.'), say('k', '누군가 열쇠를 갖고 있을 텐데…. 마을 대장간에 물어보자.')];
+    return then([tell(name, '브론의 열쇠를 돌리자, 서른 해 묵은 빗장이 비명을 지르며 풀렸다.'), say('k', '발소리가 멈췄어. …우리가 온 걸 알아챘군.')], [{ flag: 'mineDoorOpen' }, { sfx: 'switch' }]);
+  },
+
+  song_sheet(state, ctx) {
+    return then([tell('바람에 날린 종이', '먼지 속에 악보 한 장이 떨어져 있다. 마지막 줄만 다른 사람의 글씨다.'), say('seria', '광장의 음유시인님이 찾던 게 이걸까요?')], [{ item: 'key_song_sheet', qty: 1 }, { doneNode: ctx.node.id }]);
+  },
+
+  mimic_chest(state, ctx) {
+    const { node } = ctx;
+    const fight = (mode) => [{ doneNode: node.id }, { battle: 'grp_mimic', mode }];
+    return [...(has(state, 'garret') ? [say('garret', '잠깐. 경첩이 숨을 쉬고 있어. 저건 상자가 아니야.', '!')] : []), ask(tell(node.name, '먼지 쌓인 상자가 덩그러니 놓여 있다. 왠지 주위에만 발자국이 없다.'), [
+      opt('그냥 연다', then([tell(node.name, '상자가 먼저 입을 열었다!')], fight('ambush'))),
+      opt('살짝 두드려 본다', [tell(node.name, '똑똑. …안에서 "없는데요" 하는 소리가 났다.'), ask(tell(node.name, '어떻게 할까?'), [opt('힘껏 걷어찬다', then([tell(node.name, '"아야!" 상자가 이빨을 드러냈다! 놀란 쪽은 저쪽이다.')], fight('preemptive'))), leave('예의 바르게 물러난다')])]),
+      has(state, 'garret') && opt('가렛에게 맡긴다', then([say('garret', '자물쇠 대신 턱을 따 주지. 하나, 둘….'), tell(node.name, '상자가 비명을 지르며 벌떡 일어섰다!')], fight('preemptive'))), leave('건드리지 않는다'),
+    ])];
+  },
+
+  // ---- 늪과 숲 ----
+  old_shrine(state, ctx) {
+    const { node, rng } = ctx;
+    const blood = ['eq_relic_lion', 'eq_relic_fang', 'eq_relic_wall'][Math.floor(rng.next() * 3)];
+    const done = { doneNode: node.id };
+    return [ask(tell(node.name, '이끼 낀 제단에 세 개의 그릇이 놓여 있다. 하나에는 동전이, 하나에는 마른 핏자국이, 하나에는 아무것도 없다.'), [
+      { ...opt('금화를 올린다 (200 G)', [tell(node.name, '금화가 물처럼 녹아 사라지고, 그릇에 맑은 영약이 고였다.')], [{ gold: -200 }, { item: 'it_elixir', qty: 1 }, { item: 'it_revive_leaf', qty: 1 }, done]), disabled: state.gold < 200 },
+      opt('피를 한 방울 떨어뜨린다 (전원 HP -35%)', [tell(node.name, `제단이 붉게 달아오르더니, ${itemName(blood)}${josa(itemName(blood), '이', '가')} 떠올랐다.`)], [{ hurt: 0.35 }, { item: blood, qty: 1 }, done]),
+      has(state, 'aira') && opt('아이라에게 문자를 읽어 달라 한다', [say('aira', '잠깐만요. "세 그릇은 하나다. 빈 그릇에 이름을 담아라." …이름? 아이라!'), tell(node.name, '빈 그릇에 별빛이 차올랐다. 제단이 만족한 듯 낮게 울린다.')], [{ rest: 1 }, { item: 'mat_star_ore', qty: 1 }, { bond: 'aira', amount: 12 }, done]),
+      opt('조용히 기도한다', [tell(node.name, '따뜻한 바람이 지나갔다. 모두의 상처가 아물었다.')], [{ rest: 1 }, { sfx: 'heal' }, done]), leave('그냥 지나간다'),
+    ])];
+  },
+
+  cursed_spring(state, ctx) {
+    const { node, rng } = ctx;
+    const good = rng.chance(0.55);
+    const coin = rng.pick([{ item: 'it_ether_high', qty: 1 }, { item: 'mat_mana_shard', qty: 2 }, { item: 'it_spirit_tonic', qty: 1 }]);
+    const done = { doneNode: node.id };
+    return [ask(tell(node.name, '물이 소리 없이 차오르고 있다. 바닥에 무언가 반짝인다. 냄새는… 나쁘지 않다.'), [
+      opt('마셔 본다', good ? [tell(node.name, '달다! 온몸에 힘이 돈다.')] : [tell(node.name, '…쓰다. 속이 뒤집힌다! 모두 잠시 주저앉았다.')], good ? [{ rest: 1 }, { item: 'it_ether_high', qty: 1 }, done] : [{ hurt: 0.3 }, done]),
+      opt('동전을 던진다 (10 G)', [tell(node.name, `퐁. 잠시 뒤 물속에서 ${describe([coin])}${josa(describe([coin]), '이', '가')} 떠올랐다. 거스름돈인 모양이다.`)], [{ gold: -10 }, coin, done]),
+      has(state, 'seria') && opt('세리아에게 정화를 부탁한다', [say('seria', '루미나시여, 이 물이 본래의 얼굴을 찾게 하소서.'), tell(node.name, '검은 기운이 걷히고, 바닥의 보물이 드러났다!')], [{ rest: 0.5 }, { item: 'it_elixir', qty: 1 }, { bond: 'seria', amount: 10 }, done]),
+      has(state, 'mongle') && opt('몽글이가 뛰어든다', [say('mongle', '뽀잉!! (물을 전부 마셔 버렸다. 바닥에 있던 것들이 몸속에서 짤랑거린다.)')], [{ gold: 260 }, { item: 'mat_mana_shard', qty: 2 }, { bond: 'mongle', amount: 12 }, done]), leave('물러선다'),
+    ])];
+  },
+
+  // ---- 묘역 ----
+  coffin(state, ctx) {
+    const { node, rng } = ctx;
+    const prize = rng.pick(['eq_skull_mask', 'eq_frost_glaive', 'eq_relic_gale']);
+    const done = { doneNode: node.id };
+    const angry = rng.chance(0.6);
+    return [ask(tell(node.name, '뚜껑 틈으로 찬 김이 새어 나온다. 안쪽에서 손톱으로 긁는 소리가 난다.'), [
+      opt('뚜껑을 연다', angry ? then([tell(node.name, '얼어붙은 근위병들이 일어섰다! "…교대 시간… 아니다…."')], [done, { item: prize, qty: 1 }, { battle: 'grp_crypt_guard', mode: 'normal' }]) : [tell(node.name, `안에는 아무도 없었다. 대신 ${itemName(prize)}${josa(itemName(prize), '이', '가')} 놓여 있다.`)], angry ? [] : [{ item: prize, qty: 1 }, done]),
+      has(state, 'ellen') && opt('엘렌이 노래를 불러 준다', [say('ellen', '긴 밤이었죠. 이 노래가 끝나면 아침이에요.', '♪'), tell(node.name, `긁는 소리가 멎었다. 뚜껑이 스스로 열리고, 잠든 기사가 ${itemName(prize)}${josa(itemName(prize), '을', '를')} 내밀고 있다.`)], [{ item: prize, qty: 1 }, { item: 'mat_mana_shard', qty: 2 }, { bond: 'ellen', amount: 12 }, done]),
+      has(state, 'marco') && opt('마르코가 경례한다', [say('marco', '엘름하트 경비대 마르코, 교대하러 왔습니다! 이제 쉬셔도 됩니다!'), tell(node.name, `안에서 딱, 하고 뒤꿈치 붙이는 소리가 났다. 뚜껑 위에 ${itemName(prize)}${josa(itemName(prize), '이', '가')} 놓였다.`)], [{ item: prize, qty: 1 }, { bond: 'marco', amount: 12 }, done]), leave('그냥 둔다'),
+    ])];
+  },
+
+  // ---- 시련의 탑 ----
+  tower_altar(state) {
+    const t = getTower(state);
+    const from = Math.floor(t.best / 5) * 5 + 1;
+    const start = (floor) => [{ tower: { floor, pot: { gold: 0, items: {} } } }, climb(floor)];
+    const prizes = Object.entries(TOWER_FIRST_PRIZES).map(([f, id]) => `${f}층 ${t.best >= Number(f) ? '(받음)' : itemName(id)}`).join(' · ');
+    return [ask({ ...tell(STELE, t.best ? `제단의 별이 ${Math.min(t.best, 30)}개 켜져 있다. 최고 기록은 ${t.best}층.` : '제단에 별 모양의 홈이 파여 있다. 손을 얹으면 계단이 나타날 것 같다.'), choiceTitle: '시련의 탑' }, [
+      opt('1층부터 도전한다', null, start(1)), from > 1 && opt(`${from}층부터 도전한다`, null, start(from)), opt('첫 돌파 선물을 본다', [tell(STELE, prizes)]), leave('돌아간다'),
+    ])];
+  },
+
+  tower_next(state) {
+    const t = getTower(state);
+    const floor = t.floor;
+    const reward = towerFloorReward(floor);
+    const first = floor > t.best ? TOWER_FIRST_PRIZES[floor] : null;
+    const items = { ...t.pot.items };
+    for (const [id, n] of Object.entries(reward.items)) items[id] = (items[id] || 0) + n;
+    const pot = { gold: t.pot.gold + reward.gold, items };
+    const gain = [{ tower: { best: Math.max(t.best, floor), pot } }, { rest: floor % 5 === 0 ? 1 : 0.2 }, ...(first ? [{ item: first, qty: 1, title: `${floor}층 첫 돌파!` }] : [])];
+    const claim = [{ gold: pot.gold }, ...Object.entries(items).map(([item, qty]) => ({ item, qty })), { tower: { floor: 0, pot: { gold: 0, items: {} } } }, { sfx: 'chest' }];
+    return [{ ...tell(`시련의 탑 ${floor}층 돌파`, floor % 5 === 0 ? '수문장이 빛으로 흩어졌다. 별빛이 모두의 상처를 씻어 준다.' : '계단 위에서 새로운 별이 켜졌다. 숨을 조금 고른다.'), onEnter: { type: 'effects', list: gain } },
+      ask({ ...tell(STELE, `지금까지 모은 것: ${potText(pot)}`), choiceTitle: floor % 5 === 4 ? '다음은 수문장이다' : '더 오를까?' }, [opt(`${floor + 1}층으로 오른다`, null, [{ tower: { floor: floor + 1 } }, climb(floor + 1)]), { ...opt('모은 것을 들고 내려간다', null, claim), isCancel: true }])];
+  },
+});
+
+const FRESH = {
+  marco_talk: (s) => s.flags.ravenJoined && !s.flags.marcoJoined,
+  ellen_talk: (s) => !s.flags.ellenJoined && (owned(s, 'key_song_sheet') > 0 || (s.flags.ravenJoined && !s.flags.ellenAsked)),
+  bron_talk: (s) => !s.flags.bronJoined && ((s.flags.ravenJoined && !s.flags.mineKeyGiven) || s.flags.golemDefeated),
+  garret_ware: (s) => !s.flags.garretBeaten || owned(s, 'key_old_locket') > 0,
+  mongle_meet: (s) => owned(s, 'key_pudding') > 0,
+  stargazer: (s) => !s.flags.starMapFound,
+  inn_elm: (s) => !s.flags.mongleJoined && !owned(s, 'key_pudding') && owned(s, 'mat_slime_jelly') >= 3,
+};
+
+/** 말을 걸면 새 일이 벌어지는 사람인지 (머리 위 말풍선 표시) */
+function isEventFresh(eventId, state) {
+  return Boolean(FRESH[eventId]?.(state));
+}
+
+function buildEvent(eventId, state, ctx) {
+  return EVENTS[eventId]?.(state, ctx) || null;
+}
+
+__exports.nodeRested = nodeRested;
+__exports.TOWER_FIRST_PRIZES = TOWER_FIRST_PRIZES;
+__exports.getTower = getTower;
+__exports.towerFloorReward = towerFloorReward;
+__exports.EVENTS = EVENTS;
+__exports.isEventFresh = isEventFresh;
+__exports.buildEvent = buildEvent;
+
+  });
+
   // --- src/data/mapKit.mjs ---
   __define('src/data/mapKit.mjs', function(__require, __exports) {
 /** 지도를 짓는 도구. 글자 지도(옛 방식)와 붓질(새 지도)이 같은 결과를 낸다. */
@@ -4240,13 +5885,221 @@ __exports.getMap = getMap;
 
   });
 
+  // --- src/data/quests.mjs ---
+  __define('src/data/quests.mjs', function(__require, __exports) {
+// Guild quest definitions for 《홍연의 성흔: 에스텔리아 연대기》
+//
+// where: 길 안내가 가리킬 곳. 앞에서부터 until 표시가 아직 서지 않은 첫 단계를 쓴다.
+//   maps     해결할 수 있는 지도들. 지금 있는 곳, 아니면 출구를 덜 지나는 곳을 고른다
+//   hunt     그 적이 든 무리(지도 위 몬스터)   nodes  조사 지점(다 쓴 곳은 건너뛴다)
+//   trigger  보스가 기다리는 자리. 자동 이동은 그 앞에서 멈춘다
+//   rest     다시 쓸 수 있는 지점이 쉬어야 하는 싸움 수   waitText  모두 쉬는 중일 때 문구
+//   keep     한 번 읽어도 계속 가리킨다(퍼즐의 실마리가 적힌 비석)
+
+const QUESTS = Object.freeze({
+  q_slime_hunt: {
+    id: 'q_slime_hunt',
+    title: '바람결 가도의 슬라임 토벌',
+    giverNpcId: 'npc_guild_greg',
+    client: '경비대원 마르코',
+    recommendedLevel: 1,
+    type: 'kill',
+    targetId: 'slime_azure',
+    requiredCount: 3,
+    rewardGold: 180,
+    rewardXp: 80,
+    rewardItems: [{ itemId: 'it_herb_medium', qty: 2 }],
+    where: [{ maps: ['windwhisper_road', 'moon_lake'], hunt: 'slime_azure', text: '바람결 가도의 푸른 슬라임을 잡자' }],
+    desc: '바람결 가도에 출몰하는 푸른 슬라임 3마리를 처치하고 길드장 그레그에게 보고하자.',
+  },
+
+  q_herb_gather: {
+    id: 'q_herb_gather',
+    title: '달빛약초 채집 의뢰',
+    giverNpcId: 'npc_guild_greg',
+    client: '도구상 마리나',
+    recommendedLevel: 2,
+    type: 'collect',
+    targetId: 'key_moon_herb',
+    requiredCount: 2,
+    rewardGold: 220,
+    rewardXp: 110,
+    rewardItems: [{ itemId: 'it_ether_small', qty: 3 }],
+    where: [{ maps: ['windwhisper_road'], nodes: ['node_herb_1', 'node_herb_2'], text: '바람결 가도 강가에서 달빛약초를 캐자' }],
+    desc: '바람결 가도 강가에서 자라는 달빛약초 2송이를 채집해 길드에 전달하자.',
+  },
+
+  q_lost_lockbox: {
+    id: 'q_lost_lockbox',
+    title: '실피드 숲의 분실된 보물함',
+    giverNpcId: 'npc_guild_greg',
+    client: '엘름하트 상단',
+    recommendedLevel: 4,
+    type: 'collect',
+    targetId: 'key_merchant_lockbox',
+    requiredCount: 1,
+    rewardGold: 420,
+    rewardXp: 190,
+    rewardItems: [{ itemId: 'eq_power_crest', qty: 1 }],
+    where: [{ maps: ['sylphid_woods'], nodes: ['node_lockbox'], text: '실피드 숲 동쪽 공터에서 보물함을 찾자' }],
+    desc: '실피드 정령의 숲 동쪽 공터에 떨어진 상단의 보물함을 회수해 오자.',
+  },
+
+  q_ancient_tablets: {
+    id: 'q_ancient_tablets',
+    title: '잿빛 유적의 고대 비문 조사',
+    giverNpcId: 'npc_guild_greg',
+    client: '성당 사제 알렌',
+    recommendedLevel: 7,
+    type: 'interact',
+    targetIds: ['node_tablet_1', 'node_tablet_2', 'node_tablet_3'],
+    requiredCount: 3,
+    rewardGold: 650,
+    rewardXp: 350,
+    rewardItems: [{ itemId: 'eq_crimson_pendant', qty: 1 }],
+    where: [{ maps: ['ashen_ruins'], nodes: ['node_tablet_1', 'node_tablet_2', 'node_tablet_3'], text: '잿빛 유적에 흩어진 고대 비문을 읽자' }],
+    desc: '잿빛 고대 유적에 흩어진 고대 비문 3기를 모두 조사해 성흔의 기록을 해독하자.',
+  },
+
+  // =======================================================================
+  // v9 의뢰. requires 표시가 켜지면 게시판에 붙는다.
+  //   collect + live  가방에 든 수를 그대로 센다 (팔거나 쓰면 줄어든다)
+  //   flag            이미 해낸 일이면 맡자마자 보고할 수 있다
+  //   tower           시련의 탑에서 오른 가장 높은 층
+  // =======================================================================
+  q_wolf_hides: {
+    id: 'q_wolf_hides', title: '겨울 외투가 모자라요', giverNpcId: 'npc_guild_greg', client: '빵집 주인 소피', recommendedLevel: 4, requires: 'ravenJoined',
+    type: 'collect', live: true, targetId: 'mat_beast_hide', requiredCount: 4,
+    rewardGold: 260, rewardXp: 130, rewardItems: [{ itemId: 'eq_swift_anklet', qty: 1 }],
+    where: [{ maps: ['moon_lake', 'windwhisper_road'], hunt: ['wolf_frost', 'wolf_wild'], text: '늑대를 잡아 질긴 가죽을 모으자' }],
+    desc: '올겨울은 유난히 길 거라고 한다. 은월 호수의 늑대에게서 질긴 가죽 4장을 모아 오자. 남는 털은 화덕 앞 고양이 몫이다.',
+  },
+  q_goblin_miners: {
+    id: 'q_goblin_miners', title: '밤마다 울리는 곡괭이', giverNpcId: 'npc_guild_greg', client: '장로 하워드', recommendedLevel: 4, requires: 'ravenJoined',
+    type: 'kill', targetId: 'goblin_miner', requiredCount: 5,
+    rewardGold: 320, rewardXp: 160, rewardItems: [{ itemId: 'it_thunder_bomb', qty: 3 }],
+    where: [{ maps: ['old_mine', 'old_mine_deep'], hunt: 'goblin_miner', text: '폐광의 고블린 광부를 몰아내자' }],
+    desc: '문 닫은 지 서른 해 된 폐광에서 밤마다 곡괭이 소리가 들린다. 고블린 광부 5마리를 몰아내고 마을이 잠들 수 있게 해 주자.',
+  },
+  q_iron_ore: {
+    id: 'q_iron_ore', title: '토비의 첫 작품', giverNpcId: 'npc_guild_greg', client: '견습 대장장이 토비', recommendedLevel: 4, requires: 'mineKeyGiven',
+    type: 'collect', live: true, targetId: 'mat_iron_ore', requiredCount: 6,
+    rewardGold: 280, rewardXp: 140, rewardItems: [{ itemId: 'eq_clear_orb', qty: 1 }],
+    where: [{ maps: ['old_mine', 'old_mine_deep'], nodes: ['ev_ore_1', 'ev_ore_2', 'ev_ore_3', 'ev_ore_4', 'ev_ore_5'], rest: 4, text: '폐광의 광맥에서 철광석을 캐자', waitText: '방금 캔 광맥이다. 싸움 몇 번 뒤에 다시 캐자' }],
+    desc: '스승 몰래 처음으로 제 검을 벼려 보려는 토비에게 철광석 6개가 필요하다. 폐광의 벽을 캐거나 고블린 광부에게서 얻을 수 있다.',
+  },
+  q_gold_slime: {
+    id: 'q_gold_slime', title: '반짝이는 소문', giverNpcId: 'npc_guild_greg', client: '떠돌이 상인 루포', recommendedLevel: 5, requires: 'ravenJoined',
+    type: 'kill', targetId: 'slime_gold', requiredCount: 1,
+    rewardGold: 500, rewardXp: 220, rewardItems: [{ itemId: 'eq_treasure_compass', qty: 1 }],
+    where: [{ maps: ['windwhisper_road', 'moon_lake', 'mist_swamp'], hunt: 'slime_gold', text: '반짝이는 황금 슬라임을 찾자' }],
+    desc: '바람결 가도 서쪽 풀밭에 이따금 황금 슬라임이 나타난다. 겁이 많아 두 번 움직이면 달아나니, 차례를 앞당겨 단번에 잡아야 한다.',
+  },
+  q_red_mane: {
+    id: 'q_red_mane', title: '붉은 갈기를 쫓아', giverNpcId: 'npc_guild_greg', client: '활을 내려놓은 사냥꾼', recommendedLevel: 6, requires: 'ravenJoined',
+    type: 'flag', flag: 'alphaDefeated', requiredCount: 1,
+    rewardGold: 480, rewardXp: 240, rewardItems: [{ itemId: 'eq_long_watch', qty: 1 }],
+    where: [{ maps: ['moon_lake'], hunt: 'wolf_alpha', text: '은월 호수 숲에서 붉은 갈기를 쫓자' }],
+    desc: '은월 호수의 깊은 숲에 늑대 무리의 우두머리가 산다. 사냥꾼 셋이 쫓다가 셋 다 활을 내려놓았다. 그들이 내려놓은 활이 이번 보상이다.',
+  },
+  q_mine_heart: {
+    id: 'q_mine_heart', title: '폐광의 마지막 교대', giverNpcId: 'npc_guild_greg', client: '대장장이 브론', recommendedLevel: 6, requires: 'mineKeyGiven',
+    type: 'flag', flag: 'golemDefeated', requiredCount: 1,
+    rewardGold: 560, rewardXp: 280, rewardItems: [{ itemId: 'eq_hourglass', qty: 1 }],
+    where: [
+      { until: 'mineDoorOpen', keep: true, maps: ['old_mine'], nodes: ['ev_mine_door'], text: '브론의 열쇠로 폐광 안쪽 쇠문을 열자' },
+      { maps: ['old_mine_deep'], trigger: 'trg_mine_golem', text: '수정 공동의 파수 골렘을 멈추자' },
+    ],
+    desc: '폐광 깊은 곳의 파수 골렘은 광부들이 모두 떠난 뒤에도 자리를 지킨다. 이제 쉬어도 된다고 알려 주자. 말로는 듣지 않을 것이다.',
+  },
+  q_lake_moon: {
+    id: 'q_lake_moon', title: '달을 먹는 여왕', giverNpcId: 'npc_guild_greg', client: '리베른 어부 조합', recommendedLevel: 6, requires: 'treantDefeated',
+    type: 'flag', flag: 'lakeQueenDefeated', requiredCount: 1,
+    rewardGold: 620, rewardXp: 320, rewardItems: [{ itemId: 'eq_relic_bond', qty: 1 }],
+    where: [{ maps: ['moon_lake'], trigger: 'trg_lake_queen', text: '호수 한가운데에서 여왕 멜루네를 만나자' }],
+    desc: '은월 호수에 비치던 달이 밤마다 한 조각씩 줄어든다. 달빛이 없으면 고기가 오르지 않는다. 호수 한가운데의 여왕을 만나 보자.',
+  },
+  q_swamp_hag: {
+    id: 'q_swamp_hag', title: '돌아오지 않는 물건들', giverNpcId: 'npc_guild_greg', client: '도구상 마리나', recommendedLevel: 7, requires: 'treantDefeated',
+    type: 'flag', flag: 'hagDefeated', requiredCount: 1,
+    rewardGold: 680, rewardXp: 340, rewardItems: [{ itemId: 'eq_relic_mirror', qty: 1 }],
+    where: [
+      { until: 'swampLanternsLit', keep: true, maps: ['mist_swamp'], nodes: ['node_swamp_grave'], text: '안개 늪의 묘비를 읽고 세 등불을 밝히자' },
+      { maps: ['mist_swamp'], trigger: 'trg_swamp_hag', text: '안개 늪 북서쪽, 마녀의 집으로 가자' },
+    ],
+    desc: '안개 늪을 지난 이들은 꼭 하나씩 물건을 잃어버린다. 등불 셋을 바른 차례로 켜면 마녀의 오두막으로 가는 길이 열린다고 한다.',
+  },
+  q_zealots: {
+    id: 'q_zealots', title: '제 손으로 새긴 흉터', giverNpcId: 'npc_guild_greg', client: '성당 사제 알렌', recommendedLevel: 8, requires: 'treantDefeated',
+    type: 'kill', targetId: 'cult_zealot', requiredCount: 6,
+    rewardGold: 800, rewardXp: 420, rewardItems: [{ itemId: 'mat_star_ore', qty: 3 }],
+    where: [{ maps: ['ashen_ruins', 'ashen_sanctum'], hunt: 'cult_zealot', text: '유적을 떠도는 광신도를 멈춰 세우자' }],
+    desc: '성흔교단의 광신도들이 유적 둘레를 떠돈다. 성흔을 흉내 낸 흉터가 그들을 태우고 있다. 6명을 멈춰 세워 더 다치지 않게 하자.',
+  },
+  q_crypt_king: {
+    id: 'q_crypt_king', title: '왕에게 전할 말', giverNpcId: 'npc_guild_greg', client: '이름 없는 편지', recommendedLevel: 9, requires: 'treantDefeated',
+    type: 'flag', flag: 'cryptKingDefeated', requiredCount: 1,
+    rewardGold: 1200, rewardXp: 620, rewardItems: [{ itemId: 'eq_sage_mitre', qty: 1 }],
+    where: [
+      { until: 'cryptRunesSolved', keep: true, maps: ['ashen_crypt'], nodes: ['node_crypt_poem'], text: '묘역에서 왕의 시를 읽고 네 룬을 깨우자' },
+      { maps: ['ashen_crypt'], trigger: 'trg_crypt_king', text: '묘역 가장 깊은 곳, 잠들지 못한 왕에게 가자' },
+    ],
+    desc: '“폐하, 저희는 모두 무사히 강을 건넜습니다. 이제 주무십시오.” 삼백 년 전의 편지가 이제야 도착했다. 잿빛 유적 아래 묘역의 왕에게 전하자.',
+  },
+  q_keeper_supper: {
+    id: 'q_keeper_supper', title: '별지기의 저녁', giverNpcId: 'npc_guild_greg', client: '등대의 별지기', recommendedLevel: 5, requires: 'treantDefeated',
+    type: 'collect', live: true, targetId: 'it_grilled_fish', requiredCount: 2,
+    rewardGold: 240, rewardXp: 180, rewardItems: [{ itemId: 'it_elixir', qty: 1 }],
+    where: [{ maps: ['moon_lake', 'liberne_harbor'], nodes: ['ev_lake_fish', 'ev_lib_fish'], rest: 2, text: '낚시 자리에서 물고기를 낚자', waitText: '물결이 어지럽다. 싸움 몇 번 뒤에 다시 낚자' }],
+    desc: '별만 보느라 끼니를 거르는 별지기에게 구운 물고기 2마리를 가져다주자. 호수나 항구의 낚시터에서 직접 낚으면 된다.',
+  },
+  q_tower_ten: {
+    id: 'q_tower_ten', title: '별에 닿는 계단', giverNpcId: 'npc_guild_greg', client: '등대의 별지기', recommendedLevel: 11, requires: 'starMapFound',
+    type: 'tower', requiredCount: 10,
+    rewardGold: 2000, rewardXp: 900, rewardItems: [{ itemId: 'eq_star_robe', qty: 1 }],
+    where: [{ maps: ['trial_tower'], nodes: ['ev_tower_altar'], text: '시련의 탑 10층까지 올라가자' }],
+    desc: '별자리 지도가 가리킨 시련의 탑. 10층에 올라 밤하늘이 어떻게 보이는지 들려주자. 별지기는 다리가 아파 3층까지밖에 못 가 봤다.',
+  },
+});
+
+function getQuest(id) {
+  return QUESTS[id] || null;
+}
+
+function getAllQuests() {
+  return Object.values(QUESTS);
+}
+
+/** 지금까지 해낸 만큼. 가방·표시·탑처럼 스스로 변하는 의뢰는 그때그때 센다. */
+function getQuestProgress(state, questOrId) {
+  const q = typeof questOrId === 'string' ? QUESTS[questOrId] : questOrId;
+  if (!q) return 0;
+  let n = state?.quests?.progress?.[q.id] || 0;
+  if (q.live) n = state?.inventory?.[q.targetId] || 0;
+  else if (q.type === 'flag') n = state?.flags?.[q.flag] ? q.requiredCount : 0;
+  else if (q.type === 'tower') n = state?.world?.tower?.best || 0;
+  return Math.min(q.requiredCount || 1, n);
+}
+
+__exports.QUESTS = QUESTS;
+__exports.getQuest = getQuest;
+__exports.getAllQuests = getAllQuests;
+__exports.getQuestProgress = getQuestProgress;
+
+  });
+
   // --- src/world/objective.mjs ---
   __define('src/world/objective.mjs', function(__require, __exports) {
 /**
  * 지금 무엇을 해야 하는지(목표)와 어디로 가면 되는지(안내 지점)를 한곳에서 계산한다.
- * 필드 HUD의 목표 문구, 나침반 바늘, 미니맵 표식이 모두 이 결과를 쓴다.
+ * 필드 HUD의 목표 문구, 나침반 바늘, 미니맵 표식, 자동 이동이 모두 이 결과를 쓴다.
+ * 길 안내를 켠 의뢰가 있으면 그 의뢰가 이야기 목표보다 앞선다.
  */
+const { TILE_SIZE } = __require('src/core/constants.mjs');
+const { getEnemyGroup } = __require('src/data/enemies.mjs');
+const { nodeRested } = __require('src/data/events.mjs');
 const { MAPS, getMap } = __require('src/data/maps.mjs');
+const { QUESTS, getQuestProgress } = __require('src/data/quests.mjs');
 
 function findById(list, id) {
   return (list || []).find((e) => e.id === id) || null;
@@ -4312,7 +6165,8 @@ function getObjective(state) {
     return at('lib_lighthouse', '리베른의 등대에서 별지기를 만나자', findById(MAPS.lib_lighthouse.npcs, 'npc_stargazer'));
   }
   const best = state?.world?.tower?.best || 0;
-  return at('trial_tower', best < 30 ? `시련의 탑을 올라 보자 (최고 ${best}층)` : '탑은 끝이 없다. 어디까지 오를 수 있을까', null);
+  const altar = findById(MAPS.trial_tower.nodes, 'ev_tower_altar');
+  return at('trial_tower', best < 30 ? `시련의 탑을 올라 보자 (최고 ${best}층)` : '탑은 끝이 없다. 어디까지 오를 수 있을까', altar);
 }
 
 /**
@@ -4375,52 +6229,277 @@ function getLocalObjective(state) {
   }
 }
 
-/** 필드 왼쪽 위에 보일 목표. 곁길에서는 그곳의 할 일을 먼저, 이야기 목표를 덧붙인다. */
-function getFieldObjective(state) {
-  const main = getObjective(state);
-  const local = getLocalObjective(state);
-  return local ? { ...local, main } : main;
+/** 이 출구로 지금 지나갈 수 있는지. state가 없으면 잠긴 문도 길로 친다. */
+function portalOpen(portal, state) {
+  return !state || !portal.requiresFlag || Boolean(state.flags?.[portal.requiresFlag]);
 }
 
-/** 현재 지도에서 목표 지도로 가려면 다음에 밟아야 할 포탈. */
-function findPortalToward(fromMapId, toMapId) {
-  if (!fromMapId || !toMapId || fromMapId === toMapId) return null;
-  const queue = [{ mapId: fromMapId, first: null }];
-  const seen = new Set([fromMapId]);
-  while (queue.length > 0) {
-    const { mapId, first } = queue.shift();
+/** 지도 사이 길. [출발, …,도착] 지도 id 목록. 갈 수 없으면 null. */
+function findRoute(fromMapId, toMapId, state = null) {
+  if (!fromMapId || !toMapId) return null;
+  if (fromMapId === toMapId) return [fromMapId];
+  const prev = new Map([[fromMapId, null]]);
+  const queue = [fromMapId];
+  for (let head = 0; head < queue.length; head += 1) {
+    const mapId = queue[head];
     for (const portal of getMap(mapId)?.portals || []) {
-      if (seen.has(portal.targetMap)) continue;
-      const step = first || portal;
-      if (portal.targetMap === toMapId) return step;
-      seen.add(portal.targetMap);
-      queue.push({ mapId: portal.targetMap, first: step });
+      if (prev.has(portal.targetMap) || !portalOpen(portal, state)) continue;
+      prev.set(portal.targetMap, { mapId, portal });
+      if (portal.targetMap === toMapId) {
+        const route = [toMapId];
+        for (let step = prev.get(toMapId); step; step = prev.get(step.mapId)) route.unshift(step.mapId);
+        return route;
+      }
+      queue.push(portal.targetMap);
     }
   }
   return null;
 }
 
+/** 현재 지도에서 목표 지도로 가려면 다음에 밟아야 할 포탈. state를 주면 잠긴 문은 건너뛴다. */
+function findPortalToward(fromMapId, toMapId, state = null) {
+  const route = findRoute(fromMapId, toMapId, state);
+  if (!route || route.length < 2) return null;
+  return (getMap(fromMapId)?.portals || []).find((p) => p.targetMap === route[1] && portalOpen(p, state)) || null;
+}
+
+// ---------------------------------------------------------------------------
+// 의뢰 길 안내
+// ---------------------------------------------------------------------------
+
+const REPORT_PLACE = Object.freeze({ maps: ['elmheart_town'], npc: 'npc_guild_greg', text: '엘름하트의 길드장 그레그에게 보고하자' });
+const HUNT_WAIT_TEXT = '지금은 보이지 않는다. 다른 곳에 들렀다 오면 다시 나타난다';
+const asList = (v) => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]);
+
+/** 지도 위 움직이는 것들의 지금 자리. 없으면 지도 자료의 처음 자리로 센다. */
+function guideLive(worldEngine, state) {
+  if (!worldEngine || !state) return null;
+  return {
+    symbols: worldEngine.getActiveSymbols?.(state) || [],
+    npcs: worldEngine.getActiveNpcs?.(state) || [],
+  };
+}
+
+function groupHasEnemy(groupId, enemyIds) {
+  return (getEnemyGroup(groupId)?.members || []).some((m) => enemyIds.includes(m.enemyId));
+}
+
+/** 이미 다 쓴 조사 지점. 숨은 지점도 건너뛴다. keep 단계(퍼즐의 실마리)는 몇 번이고 다시 가리킨다. */
+function nodeSpent(node, state, place) {
+  const flags = state?.flags || {};
+  if ((node.requireFlag && !flags[node.requireFlag]) || (node.hideFlag && flags[node.hideFlag])) return true;
+  if (node.repeat || place.keep) return false;
+  return Boolean(state?.world?.collectedNodes?.[node.id] || state?.world?.readTablets?.[node.id]);
+}
+
+/** 한 지도 안에서 그 단계를 해낼 수 있는 자리들. ready가 비면 쉬는 자리(rested)라도 돌려준다. */
+function placeSpots(place, mapId, state, live) {
+  const map = MAPS[mapId];
+  if (!map) return { ready: [], resting: [] };
+  const here = state?.world?.mapId === mapId;
+  const ready = [];
+  const resting = [];
+  for (const id of asList(place.npc)) {
+    const npc = findById(map.npcs, id);
+    if (!npc) continue;
+    const now = here ? (live?.npcs || []).find((n) => n.id === id) : null;
+    ready.push(now && Number.isFinite(now.px)
+      ? { x: Math.round(now.px / TILE_SIZE), y: Math.round(now.py / TILE_SIZE), kind: 'npc' }
+      : { x: npc.x, y: npc.y, kind: 'npc' });
+  }
+  for (const id of asList(place.nodes)) {
+    const node = findById(map.nodes, id) || findById(map.switches, id);
+    if (!node || nodeSpent(node, state, place)) continue;
+    const spot = { x: node.x, y: node.y, kind: 'node' };
+    if (place.rest && state?.world && !nodeRested(state, id, place.rest)) resting.push(spot);
+    else ready.push(spot);
+  }
+  if (place.trigger) {
+    const trg = findById(map.triggers, place.trigger);
+    if (trg && !(trg.onceFlag && state?.flags?.[trg.onceFlag])) {
+      ready.push({ ...zoneCenter(trg), kind: 'zone', zone: { x: trg.x, y: trg.y, w: trg.w || 1, h: trg.h || 1 } });
+    }
+  }
+  if (place.hunt) {
+    const enemyIds = asList(place.hunt);
+    // 드물게만 나타나는 무리(chance)는 뒤로 미룬다
+    const defs = (map.symbols || [])
+      .filter((sym) => groupHasEnemy(sym.groupId, enemyIds) && !(sym.requireFlag && !state?.flags?.[sym.requireFlag]))
+      .sort((a, b) => Number(a.chance !== undefined) - Number(b.chance !== undefined));
+    const ids = new Set(defs.map((d) => d.id));
+    if (here && live?.symbols) {
+      for (const sym of live.symbols) {
+        if (ids.has(sym.id)) ready.push({ x: Math.round(sym.x / TILE_SIZE), y: Math.round(sym.y / TILE_SIZE), kind: 'hunt' });
+      }
+    } else {
+      for (const sym of defs) {
+        if (!state?.world?.defeatedSymbols?.[sym.id]) ready.push({ x: sym.x, y: sym.y, kind: 'hunt' });
+      }
+    }
+    if (!ready.some((p) => p.kind === 'hunt')) for (const sym of defs) resting.push({ x: sym.x, y: sym.y, kind: 'hunt' });
+  }
+  return { ready, resting };
+}
+
+function nearestTo(spots, state) {
+  if (spots.length <= 1) return spots[0] || null;
+  const px = (state?.world?.x || 0) / TILE_SIZE;
+  const py = (state?.world?.y || 0) / TILE_SIZE;
+  return spots.reduce((best, s) => (Math.abs(s.x - px) + Math.abs(s.y - py) < Math.abs(best.x - px) + Math.abs(best.y - py) ? s : best));
+}
+
+/**
+ * 한 단계(place)를 어느 지도의 어느 자리에서 하면 되는지.
+ * 지금 있는 지도에 할 자리가 있으면 그곳, 아니면 출구를 가장 덜 지나는 지도.
+ */
+function resolvePlace(place, state, live = null) {
+  const here = state?.world?.mapId;
+  const maps = asList(place.maps || place.map).filter((id) => MAPS[id]);
+  if (maps.length === 0) return null;
+  const hops = (id) => (id === here ? 0 : (findRoute(here, id, state)?.length ?? Infinity));
+  const options = maps
+    .map((mapId, order) => ({ mapId, order, hops: hops(mapId), ...placeSpots(place, mapId, state, live) }))
+    .sort((a, b) => a.hops - b.hops || a.order - b.order);
+  const pick = options.find((o) => o.ready.length > 0) || options.find((o) => o.resting.length > 0) || options[0];
+  const waiting = pick.ready.length === 0;
+  const spot = pick.mapId === here ? nearestTo(waiting ? pick.resting : pick.ready, state) : (waiting ? pick.resting : pick.ready)[0];
+  return {
+    mapId: pick.mapId,
+    x: spot?.x ?? null,
+    y: spot?.y ?? null,
+    kind: spot?.kind || null,
+    zone: spot?.zone || null,
+    waiting: waiting && Boolean(spot),
+    reachable: pick.hops !== Infinity,
+  };
+}
+
+/** 의뢰의 지금 단계. 다 모았으면 길드에 보고하는 단계. */
+function getQuestStep(state, quest) {
+  if (!quest) return null;
+  const need = quest.requiredCount || 1;
+  if (getQuestProgress(state, quest) >= need && state?.quests?.active?.[quest.id]) return REPORT_PLACE;
+  return asList(quest.where).find((step) => !step.until || !state?.flags?.[step.until]) || null;
+}
+
+/** 길 안내를 켠 의뢰. 끝냈거나 맡지 않은 의뢰면 null. */
+function getTrackedQuestId(state) {
+  const id = state?.quests?.tracked;
+  if (!id || !QUESTS[id]) return null;
+  if (!state.quests.active?.[id] || state.quests.completed?.[id]) return null;
+  return id;
+}
+
+/** 길 안내를 이 의뢰로 바꾼다. null이면 이야기 목표로 돌아간다. 저장에는 quests.tracked 한 칸만 남는다. */
+function setTrackedQuest(state, questId) {
+  if (!state) return;
+  if (!state.quests) state.quests = { active: {}, progress: {}, completed: {} };
+  if (questId && QUESTS[questId]) state.quests.tracked = questId;
+  else delete state.quests.tracked;
+}
+
+/** 의뢰가 지금 가리키는 곳과 HUD에 쓸 문구. 맡은 의뢰만 계산한다. */
+function getQuestObjective(state, questOrId, live = null) {
+  const quest = typeof questOrId === 'string' ? QUESTS[questOrId] : questOrId;
+  if (!quest || !state?.quests?.active?.[quest.id] || state.quests.completed?.[quest.id]) return null;
+  const step = getQuestStep(state, quest);
+  if (!step) return null;
+  const spot = resolvePlace(step, state, live);
+  if (!spot) return null;
+  const need = quest.requiredCount || 1;
+  const report = step === REPORT_PLACE;
+  const prog = getQuestProgress(state, quest);
+  const count = report || need <= 1 ? '' : quest.type === 'tower' ? ` (최고 ${prog}층)` : ` (${prog}/${need})`;
+  return {
+    ...spot,
+    text: `${step.text}${count}`,
+    waitText: spot.waiting ? step.waitText || HUNT_WAIT_TEXT : null,
+    report,
+    quest: true,
+    questId: quest.id,
+    title: quest.title,
+  };
+}
+
+/** 의뢰 화면에 보일 장소와 가는 길. 맡기 전에도 보여 준다. */
+function describeQuestPlace(state, quest) {
+  const step = getQuestStep(state, quest) || asList(quest?.where)[0];
+  if (!step) return null;
+  const spot = resolvePlace(step, state);
+  if (!spot) return null;
+  const here = state?.world?.mapId;
+  const route = (findRoute(here, spot.mapId, state) || []).map((id) => MAPS[id]?.name || id);
+  return {
+    mapId: spot.mapId,
+    mapName: MAPS[spot.mapId]?.name || spot.mapId,
+    route,
+    report: step === REPORT_PLACE,
+    reachable: spot.reachable,
+  };
+}
+
+/** 지금 지도에서 그 목표로 가는 다음 지점(목표 자체, 아니면 다음 출구). */
+function pointToward(state, goal) {
+  if (!goal?.mapId) return null;
+  const here = state?.world?.mapId;
+  if (goal.mapId === here) {
+    if (goal.x === null || goal.x === undefined) return null;
+    return { x: goal.x, y: goal.y, viaPortal: false, text: goal.text, kind: goal.kind || null, zone: goal.zone || null };
+  }
+  const portal = findPortalToward(here, goal.mapId, state);
+  return portal ? { x: portal.x, y: portal.y, viaPortal: true, text: goal.text, kind: 'portal', zone: null, toMapId: goal.mapId } : null;
+}
+
+/** 필드 왼쪽 위에 보일 목표. 길 안내 중인 의뢰, 곁길의 할 일, 이야기 목표 차례로 앞선다. */
+function getFieldObjective(state, live = null) {
+  const main = getObjective(state);
+  const local = getLocalObjective(state);
+  const trackedId = getTrackedQuestId(state);
+  const quest = trackedId ? getQuestObjective(state, trackedId, live) : null;
+  if (quest) return { ...quest, main: local || main };
+  return local ? { ...local, main } : main;
+}
+
 /**
  * 지금 서 있는 지도에서 가리켜야 할 지점.
- * @returns {{x:number,y:number,viaPortal:boolean,text:string}|null} 타일 좌표
+ * @returns {{x:number,y:number,viaPortal:boolean,text:string,kind:string|null,zone:object|null}|null} 타일 좌표
  */
-function getGuidePoint(state) {
-  const local = getLocalObjective(state);
-  if (local && local.x !== null) return { x: local.x, y: local.y, viaPortal: false, text: local.text, local: true };
-  const objective = getObjective(state);
-  if (!objective.mapId || objective.x === null) return null;
-  const here = state?.world?.mapId;
-  if (objective.mapId === here) {
-    return { x: objective.x, y: objective.y, viaPortal: false, text: objective.text };
+function getGuidePoint(state, live = null) {
+  const trackedId = getTrackedQuestId(state);
+  if (trackedId) {
+    const guide = pointToward(state, getQuestObjective(state, trackedId, live));
+    if (guide) return { ...guide, quest: true, questId: trackedId };
   }
-  const portal = findPortalToward(here, objective.mapId);
-  return portal ? { x: portal.x, y: portal.y, viaPortal: true, text: objective.text } : null;
+  const local = getLocalObjective(state);
+  if (local && local.x !== null) return { x: local.x, y: local.y, viaPortal: false, text: local.text, kind: null, zone: null, local: true };
+  const objective = getObjective(state);
+  const zone = objective.mapId === state?.world?.mapId ? storyZone(objective) : null;
+  const guide = pointToward(state, objective);
+  return guide && zone && !guide.viaPortal ? { ...guide, kind: 'zone', zone } : guide;
+}
+
+/** 이야기 목표가 보스 자리(트리거)면 그 범위. 자동 이동이 그 앞에서 멈추는 데 쓴다. */
+function storyZone(objective) {
+  for (const trg of MAPS[objective.mapId]?.triggers || []) {
+    if (zoneCenter(trg)?.x === objective.x && zoneCenter(trg)?.y === objective.y) {
+      return { x: trg.x, y: trg.y, w: trg.w || 1, h: trg.h || 1 };
+    }
+  }
+  return null;
 }
 
 __exports.getObjective = getObjective;
 __exports.getLocalObjective = getLocalObjective;
-__exports.getFieldObjective = getFieldObjective;
+__exports.findRoute = findRoute;
 __exports.findPortalToward = findPortalToward;
+__exports.guideLive = guideLive;
+__exports.resolvePlace = resolvePlace;
+__exports.getQuestStep = getQuestStep;
+__exports.getTrackedQuestId = getTrackedQuestId;
+__exports.setTrackedQuest = setTrackedQuest;
+__exports.getQuestObjective = getQuestObjective;
+__exports.describeQuestPlace = describeQuestPlace;
+__exports.getFieldObjective = getFieldObjective;
 __exports.getGuidePoint = getGuidePoint;
 
   });
@@ -4931,7 +7010,7 @@ function parseSaveBackup(text, { checkState = null } = {}) {
   }
   let data;
   try {
-    // reviver(두 번째 인자)는 쓰지 않는다. Node 26.14(V8 14.6)는 한글이 든 글을 reviver와 함께 읽으면 죽는다
+    // reviver(두 번째 인자)는 쓰지 않는다. 개발 컴퓨터의 Node 26.14가 한때 한글이 든 글을 reviver와 함께 읽다 죽은 적이 있다
     data = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch {
     throw new SaveBackupError('not_json', '저장 백업 파일이 아닙니다. 내용을 읽을 수 없습니다.');
@@ -6609,924 +8688,6 @@ __exports.previewTotals = previewTotals;
 __exports.drawGearCard = drawGearCard;
 __exports.drawLootToast = drawLootToast;
 __exports.isDiscovered = isDiscovered;
-
-  });
-
-  // --- src/data/campTalks.mjs ---
-  __define('src/data/campTalks.mjs', function(__require, __exports) {
-/**
- * 모닥불 이야기. 인연 단계가 오를 때마다 한 토막씩 열린다.
- * 줄은 '그 사람의 말' 또는 ['k', '카이엔의 말'] / ['n', '풍경 묘사'].
- * ask는 카이엔의 대답. 첫 대답이 늘 정답은 아니며, bond가 클수록 그 사람의 마음에 닿은 말이다.
- */
-const CAMP_TALKS = Object.freeze({
-  seria: [
-    {
-      lines: ['카이엔, 기억나요? 성당 종탑에 올라갔다가 둘이 같이 못 내려온 날.', ['k', '네가 먼저 올라가자고 했지.'], '…그랬나요? 저는 카이엔이 먼저였다고 기억하는데.'],
-      ask: [{ label: '맞아, 내가 먼저였어', reply: '거짓말. 귀가 빨개졌어요. …고마워요.', bond: 20 }, { label: '증인을 부르자', reply: '마르타 자매님이요? 안 돼요, 아직도 그 일로 놀리신단 말이에요.', bond: 12 }],
-    },
-    {
-      lines: ['치유술은요, 상처를 지우는 게 아니라 그 사람이 가진 힘을 앞당겨 빌려 오는 거예요.', '그래서 너무 많이 쓰면 빌려 올 것도 남지 않아요. 요즘 카이엔은 매일 빌리고 있어요.'],
-      ask: [{ label: '앞으로 덜 다칠게', reply: '그 말, 어제도 했어요. …그래도 들으니 좋네요.', bond: 14 }, { label: '네가 지칠까 봐 걱정이야', reply: '…아. 그건 생각 못 했어요. 그럼 우리 서로 덜 무리하기로 해요. 약속.', bond: 24 }],
-    },
-    {
-      lines: ['손등의 성흔이 처음 나타난 밤, 저는 무서워서 아무에게도 말하지 못했어요.', '그런데 다음 날 카이엔이 장갑을 건네줬죠. 아무것도 묻지 않고.', ['k', '추워 보여서.'], '한여름이었어요.'],
-      ask: [{ label: '…들켰네', reply: '네. 여섯 해 전에 들켰어요. 지금도 그 장갑, 갖고 있어요.', bond: 26 }, { label: '손이 찬 편이잖아', reply: '풋. 끝까지 그렇게 나올 거죠? 알았어요. 저도 끝까지 모른 척할게요.', bond: 22 }],
-    },
-  ],
-  raven: [
-    {
-      lines: ['활잡이는 말이야, 맞힌 화살은 잊고 빗나간 화살을 센다.', '나는 스물세 발. 전부 어디로 날아갔는지 기억해.'],
-      ask: [{ label: '스물네 번째는 내가 막아 주지', reply: '하, 기사님다운 소리네. 그럼 나도 마음 놓고 빗맞혀 볼까.', bond: 22 }, { label: '세는 걸 그만둬', reply: '그만두면 활도 그만두게 돼. 이건 내 식의 기도 같은 거야.', bond: 12 }],
-    },
-    {
-      lines: ['용병단에 있을 때 대장이 그랬어. "까마귀는 전쟁터에 제일 늦게 남는 새다."', '그래서 이름이 레이븐이야. 멋있어서 붙인 줄 알았지?', ['k', '늘 끝까지 남았다는 뜻인가.'], '다들 먼저 갔다는 뜻이지.'],
-      ask: [{ label: '이번엔 다 같이 남자', reply: '…그래. 그거 괜찮네. 까마귀도 떼로 다니면 덜 처량하지.', bond: 24 }, { label: '그 이름이 싫은가?', reply: '아니. 잊지 않으려고 쓰는 이름이야. 싫을 리가.', bond: 16 }],
-    },
-    {
-      lines: ['이 일 끝나면 뭐 할 거냐고 세리아가 묻더라. 대답을 못 했어.', '살아남는 건 잘하는데, 살아남은 다음은 배운 적이 없거든.'],
-      ask: [{ label: '엘름하트에 빈집이 있어', reply: '…낮잠 자기 좋은 지붕이면 생각해 보지. 남향으로.', bond: 26 }, { label: '나도 잘 몰라', reply: '하하! 기사님도? 그럼 둘이서 배우면 되겠네. 순서는 네가 먼저.', bond: 22 }],
-    },
-  ],
-  aira: [
-    {
-      lines: ['나무의 나이테에는 가뭄이 든 해가 좁게 남아요. 사람은 어디에 남을까요?'],
-      ask: [{ label: '눈가의 주름?', reply: '그럼 레이븐은 백 살이네요! …들었으려나?', bond: 18 }, { label: '손의 굳은살', reply: '와, 그거 좋아요. 카이엔의 손에는 검의 해가 가득하겠네요.', bond: 20 }],
-    },
-    {
-      lines: ['숲 마도사는 평생 한 그루를 정해서 말을 걸어요. 저는 엘더브랜치였어요.', '그래서 그날 불을 쏘는 게… 사실은 조금 아팠어요.', ['k', '네가 아니었으면 나무는 돌아오지 못했어.']],
-      ask: [{ label: '지금은 대답을 해?', reply: '네. 잎이 흔들리면 그게 대답이에요. 어제는 "밥은 먹었니"였어요.', bond: 24 }, { label: '불은 이제 쓰지 말까?', reply: '아뇨! 숲에는 불이 지나가야 싹트는 씨앗도 있어요. 쓸 거예요. 제대로.', bond: 18 }],
-    },
-    {
-      lines: ['저 사실 숲을 떠난 게 처음이에요. 바다도, 항구도, 도시도 전부 책으로만 봤어요.', '책에는 냄새가 없었어요. 모닥불 냄새, 귤 냄새, 카이엔 망토의 먼지 냄새….'],
-      ask: [{ label: '…빨아 둘게', reply: '아, 아뇨! 나쁜 냄새라는 게 아니라! …여행 냄새예요. 좋아해요, 저는.', bond: 26 }, { label: '다음엔 어디로 갈까?', reply: '전부요! 지도에 있는 데 전부, 다음에는 지도에 없는 데!', bond: 24 }],
-    },
-  ],
-  marco: [
-    {
-      lines: ['성문을 지킨 지 여섯 해. 하루에 사람이 서른아홉 명쯤 지나갑니다.', '그중 서른 명은 제 이름을 모릅니다. 괜찮습니다. 문에는 이름이 없어도 되니까요.'],
-      ask: [{ label: '나는 알고 있었어, 마르코', reply: '…예. 매번 불러 주셨지요. 그래서 따라왔습니다.', bond: 24 }, { label: '앞으로는 다들 알게 될 거야', reply: '그, 그건 좀 쑥스럽습니다. 모르는 편이 편합니다.', bond: 14 }],
-    },
-    {
-      lines: ['어머니가 편지를 보내셨습니다. 읽어 드릴까요? "밥은 먹었니. 창은 닦았니. 밥은 먹었니."', ['k', '같은 말이 두 번인데.'], '중요한 건 두 번 쓰시는 분입니다.'],
-      ask: [{ label: '답장은?', reply: '"예. 예. 예."라고 썼습니다. 사이에 하나를 더 넣었습니다. 잘 지낸다고.', bond: 20 }, { label: '같이 쓰자', reply: '기사님이 한 줄 써 주시면 액자에 넣으실 겁니다. …부탁드려도 되겠습니까?', bond: 24 }],
-    },
-    {
-      lines: ['저는 성문을 지킨 게 아니었습니다. 그 안의 저녁 냄새를 지킨 거였습니다.', '이렇게 멀리 와서야 알았습니다. 냄새는 문을 떠나도 따라오더군요.'],
-      ask: [{ label: '돌아가면 무엇이 하고 싶어?', reply: '성문 앞에 의자를 하나 놓겠습니다. 지나가는 사람이 쉬었다 가게.', bond: 26 }, { label: '우리도 네가 지키고 있어', reply: '…예. 이 문은 절대 안 뚫립니다.', bond: 26 }],
-    },
-  ],
-  ellen: [
-    {
-      lines: ['노래에는 듣는 사람 수만큼 다른 가사가 있어요. 부르는 사람만 그걸 몰라요.', '당신은 지난밤 노래를 어떻게 들었어요?'],
-      ask: [{ label: '그리운 노래였어', reply: '어머. 행진곡이었는데. …그래요, 행진은 원래 그리운 데로 가는 거죠.', bond: 22 }, { label: '졸았어', reply: '최고의 칭찬이네요! 자장가는 그렇게 듣는 거예요.', bond: 18 }],
-    },
-    {
-      lines: ['이 마지막 줄을 쓴 사람은 제 스승이에요. 완성하고 바로 떠났죠. 멀리.', '저는 그 줄을 읽기가 무서워서 일부러 잃어버린 건지도 몰라요.'],
-      ask: [{ label: '읽어 보니 어땠어?', reply: '"끝은 네가 불러라." …참 게으른 양반이죠. 덕분에 울지도 못했어요.', bond: 24 }, { label: '무서우면 안 읽어도 돼', reply: '친절하네요. 하지만 이제 괜찮아요. 옆에 관객이 있으니까.', bond: 20 }],
-    },
-    {
-      lines: ['당신들 이야기를 노래로 쓰고 있어요. 문제가 하나 있는데요.', '주인공이 자꾸 다른 사람을 앞에 세워요. 자기 이야기인데도.'],
-      ask: [{ label: '그게 맞는 노래 같은데', reply: '흠. …그러네요. 제목을 바꿔야겠어요. 《한 사람의 노래》에서 《다 같이》로.', bond: 26 }, { label: '주인공을 바꿔도 돼', reply: '안 돼요. 관객은 끝까지 당신이 나오길 기다릴 거예요. 저처럼.', bond: 24 }],
-    },
-  ],
-  bron: [
-    {
-      lines: ['무기가 부러지는 건 쇠 탓이 아니야. 쥔 놈이 잘못 썼거나, 두드린 놈이 딴생각을 했거나.'],
-      ask: [{ label: '내 검은 어떤가', reply: '…흠. 날 왼쪽이 더 닳았어. 겁먹은 동료 쪽으로 몸을 기울이는 버릇이야. 고치지 마.', bond: 24 }, { label: '딴생각을 한 적 있어?', reply: '한 번. 마누라 생일에. 그 식칼은 지금도 잘 부러져.', bond: 18 }],
-    },
-    {
-      lines: ['그 폐광 문을 잠근 건 우리 아버지다. 안에 골렘이 남은 걸 알면서.', '평생 그 열쇠를 안 버리셨어. 버리면 잊는 것 같다고.'],
-      ask: [{ label: '이제 열쇠는 어떻게 할 거야?', reply: '녹일까 했는데, 관뒀다. 토비 놈 첫 망치 손잡이에 박아 줄 생각이야.', bond: 24 }, { label: '아버지 잘못이 아니야', reply: '알아. …알지만, 남이 말해 주는 건 또 다르군.', bond: 20 }],
-    },
-    {
-      lines: ['내가 만든 것 중 제일 잘된 게 뭔지 아나. 검도 갑옷도 아니야. 냄비다.', '스무 해째 우리 집 저녁을 끓여. 전장에 나간 검은 그만큼 못 버텨.'],
-      ask: [{ label: '돌아가면 냄비를 하나 부탁해', reply: '하! 기사가 주문한 냄비라. 좋아. 손잡이는 검자루로 달아 주지.', bond: 28 }, { label: '이 검도 스무 해는 갈 거야', reply: '서른 해로 하지. 대신 매달 갈러 와. 술은 네가 사고.', bond: 24 }],
-    },
-  ],
-  garret: [
-    {
-      lines: ['도둑의 규칙. 하나, 밥은 훔치지 않는다. 둘, 아이 것은 훔치지 않는다. 셋.', ['k', '셋은?'], '아직 안 정했어. 네 지갑을 돌려준 뒤로 헷갈려서.'],
-      ask: [{ label: '셋, 동료 것은 훔치지 않는다', reply: '…촌스러워. 받아들이지.', bond: 24 }, { label: '셋은 비워 두자', reply: '좋네. 빈칸은 도둑이 제일 좋아하는 거야.', bond: 18 }],
-    },
-    {
-      lines: ['이 눈은 여동생을 찾다가 잃었어. 찾은 건 로켓뿐이었지.', '창고 애들을 먹인 건 착해서가 아니야. 하나쯤은 그 애일지도 모른다고, 매번 확인한 거지.'],
-      ask: [{ label: '그래도 아이들은 배불렀어', reply: '…하. 결과만 보는 건 도둑의 방식인데. 기사가 그러면 곤란해.', bond: 24 }, { label: '같이 찾자', reply: '벌써 십 년 전이야. …그래도 고맙다. 묻는 사람은 네가 처음이군.', bond: 22 }],
-    },
-    {
-      lines: ['로켓 안쪽을 다시 봤어. 그림 뒤에 글씨가 있더라. "오빠, 나 배 탔어. 기다리지 마."', '십 년을 헛짚었지. 그 애는 잡혀간 게 아니라 떠난 거였어. 자기 발로.'],
-      ask: [{ label: '바다 건너로 가 볼 거야?', reply: '언젠가. 선물을 하나 훔… 사서. 그래, 사서 가야지.', bond: 28 }, { label: '잘 지내고 있을 거야', reply: '그래. 도망치는 솜씨는 나를 닮았을 테니까. 분명히 잘 지내.', bond: 24 }],
-    },
-  ],
-  mongle: [
-    {
-      lines: ['뽀잉. (몽글이가 모닥불을 들여다보다가 몸속에 불빛을 담아 왔다.)', ['k', '예쁘네.'], '뽀잉! (칭찬받은 줄 안다. 맞다.)'],
-      ask: [{ label: '쓰다듬는다', reply: '뽀이잉~ (손이 반쯤 잠겼다. 따뜻하다.)', bond: 24 }, { label: '불 조심해', reply: '뽀잉? (불똥이 닿자 치익 소리가 났다. 본인은 재미있어한다.)', bond: 16 }],
-    },
-    {
-      lines: ['뽀잉, 뽀잉뽀잉. (바닥에 젤리로 그림을 그린다. 큰 동그라미 하나, 작은 동그라미 여럿.)', ['k', '이건… 너희 가족이야?'], '뽀. (작은 동그라미들 옆에, 칼을 든 동그라미를 하나 더 그린다.)'],
-      ask: [{ label: '나구나', reply: '뽀잉! (칼을 든 동그라미에 망토까지 그려 준다.)', bond: 26 }, { label: '모두를 그려 줘', reply: '뽀잉뽀잉뽀잉! (밤새 그렸다. 아침에 보니 바닥이 온통 끈적했다.)', bond: 26 }],
-    },
-    {
-      lines: ['…카이, 엔.', ['k', '…지금 말했어?'], '뽀잉? (시치미를 뗀다. 몸이 조금 빨개졌다.)'],
-      ask: [{ label: '한 번만 더 해 봐', reply: '…푸딩. (협상을 안다.)', bond: 28 }, { label: '못 들은 걸로 할게', reply: '뽀잉. (고마워하는 것 같다. 무릎 위에서 잠들었다.)', bond: 26 }],
-    },
-  ],
-});
-
-/** 새 이야기가 없을 때 건네는 한마디 */
-const CAMP_IDLE = Object.freeze({
-  seria: ['따뜻한 차를 끓였어요. 오늘은 조금 일찍 자요, 우리.', '별이 많네요. 세다가 잠들면 되겠어요.'],
-  raven: ['망은 내가 볼게. 낮에 잤거든. 마차에서.', '화살 손질 중이야. 말 걸어도 돼. 대답은 안 할 수도 있고.'],
-  aira: ['장작에게 고맙다고 했어요. 대답은 "탁"이었어요.', '이 풀, 먹을 수 있어요! …아마도요!'],
-  marco: ['교대 시간까지 세 시간 남았습니다. …아, 교대가 없군요.', '창은 닦았습니다. 밥도 먹었습니다.'],
-  ellen: ['한 곡 할까요? 신청곡도 받아요. 모르는 곡이면 지어낼게요.', '불꽃 튀는 소리에 박자가 있어요. 들려요?'],
-  bron: ['검 이리 줘. 쉬는 동안 날이나 세우자.', '이 냄비, 누가 만들었는지 형편없군. …내가 만든 거네.'],
-  garret: ['주머니 확인해 봐. 다 있지? 그래, 그게 우정이야.', '불 앞에선 그림자가 길어져. 마음에 들어.'],
-  mongle: ['뽀잉.', '뽀이잉… (졸고 있다.)'],
-});
-
-__exports.CAMP_TALKS = CAMP_TALKS;
-__exports.CAMP_IDLE = CAMP_IDLE;
-
-  });
-
-  // --- src/data/wildlands.mjs ---
-  __define('src/data/wildlands.mjs', function(__require, __exports) {
-/**
- * 갈래길에서 만나는 것들: 폐광·은월 호수·안개 늪·지하 묘역·시련의 탑의 몬스터, 기술, 조우.
- * 그림은 spriteVariants가 원화를 다시 칠해 만든다.
- */
-
-// ---------------------------------------------------------------------------
-// 기술
-// ---------------------------------------------------------------------------
-const base = {
-  category: 'skill', element: 'physical', mpCost: 0, cpCost: 0, targetType: 'enemy', shape: 'single', range: 1, minRange: 1,
-  power: 1.2, healRatio: 0, isMagic: false, statusEffect: null, buffEffect: null, delayAction: 0, hits: 1, vfx: 'slash_red', sfx: 'slash',
-};
-const skill = (id, name, over, desc) => Object.freeze({ ...base, id, name, ...over, desc });
-const spell = { category: 'magic', isMagic: true, sfx: 'charge' };
-/** 영창: 위험 칸을 예고하고 다음 차례에 터진다. */
-const cast = { isCharge: true, shape: 'square3x3', range: 9, minRange: 0 };
-
-const SKILL_LIST = [
-  // 잡다한 적
-  skill('sk_moss_spit', '이끼 뱉기', { ...spell, element: 'dark', mpCost: 4, range: 2, power: 1.1, statusEffect: { id: 'poison', chance: 0.5, duration: 3 }, vfx: 'dark_mist', sfx: 'hit' }, '독이 밴 이끼 덩어리를 뱉는다.'),
-  skill('sk_ember_splash', '불씨 튀기기', { ...spell, element: 'fire', mpCost: 6, shape: 'cross', range: 2, power: 1.05, statusEffect: { id: 'burn', chance: 0.45, duration: 2 }, vfx: 'fire_burst', sfx: 'fire' }, '십자 범위로 뜨거운 방울을 튀긴다.'),
-  skill('sk_frost_fang', '서리 이빨', { element: 'ice', power: 1.35, statusEffect: { id: 'slow', chance: 0.5, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '차가운 이빨이 몸을 굳게 한다.'),
-  skill('sk_pack_rush', '무리 사냥', { ...cast, range: 6, power: 1.7, sfx: 'hit', castHint: '표시된 칸에서 벗어나라' }, '3×3 범위로 무리가 한꺼번에 덮친다.'),
-  skill('sk_rock_throw', '돌팔매', { range: 4, minRange: 2, power: 1.2, vfx: 'hit', sfx: 'hit' }, '멀리서 광석 덩어리를 던진다.'),
-  skill('sk_hex_bolt', '저주 화살', { ...spell, element: 'dark', mpCost: 5, range: 4, power: 1.15, statusEffect: { id: 'armor_break', chance: 0.4, duration: 2 }, vfx: 'dark_mist', sfx: 'charge' }, '갑옷을 무르게 하는 주문.'),
-  skill('sk_war_drum', '북 울리기', { ...spell, mpCost: 10, targetType: 'ally', shape: 'all_allies', range: 9, minRange: 0, power: 0, buffEffect: { id: 'atk_up', duration: 3, value: 0.25 }, vfx: 'buff_red', sfx: 'guard' }, '북소리로 무리의 사기를 끌어올린다.'),
-  skill('sk_bandit_volley', '몰래 쏘기', { range: 4, minRange: 2, power: 1.3, statusEffect: { id: 'poison', chance: 0.3, duration: 2 }, vfx: 'arrow_hit', sfx: 'bow' }, '풀숲에서 독화살을 쏜다.'),
-  skill('sk_mimic_bite', '덥석', { power: 1.75, statusEffect: { id: 'stun', chance: 0.3, duration: 1 }, sfx: 'hit' }, '상자 뚜껑이 커다란 입으로 변한다.'),
-  skill('sk_bog_curse', '늪의 저주', { ...spell, ...cast, element: 'dark', range: 6, power: 1.45, statusEffect: { id: 'poison', chance: 0.9, duration: 4 }, vfx: 'dark_mist', castHint: '초록 안개가 고인 칸을 비켜라' }, '3×3 범위를 독안개로 뒤덮는다.'),
-  skill('sk_frost_cleave', '서리 가르기', { element: 'ice', shape: 'line4', range: 1, power: 1.3, statusEffect: { id: 'slow', chance: 0.4, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '얼어붙은 칼로 길게 벤다.'),
-  skill('sk_zeal_slash', '광신의 일격', { element: 'fire', power: 1.45, statusEffect: { id: 'burn', chance: 0.5, duration: 2 }, vfx: 'fire_slash', sfx: 'fire' }, '제 몸까지 태우며 내리친다.'),
-  skill('sk_obsidian_dive', '흑요 강하', { ...cast, range: 6, power: 1.75, knockback: 1, sfx: 'ult_stone', castHint: '그림자 아래에서 비켜라' }, '높이 솟았다가 3×3 범위로 내리꽂힌다.'),
-  // 폐광의 파수 골렘
-  skill('sk_golem_quake', '갱도 울림', { ...cast, pattern: 'near', power: 1.75, poise: 84, statusEffect: { id: 'slow', chance: 0.6, duration: 2 }, vfx: 'earth', sfx: 'ult_stone', castHint: '골렘에게서 4칸 이상 떨어져라' }, '두 주먹으로 바닥을 내리쳐 둘레를 무너뜨린다.'),
-  skill('sk_rockfall', '천장 붕괴', { ...cast, pattern: 'marks', power: 1.5, poise: 80, vfx: 'earth', sfx: 'ult_stone', castHint: '서로 떨어져 서라' }, '각자의 머리 위로 바위가 쏟아진다.'),
-  skill('sk_golem_fist', '바위 주먹', { power: 1.4, range: 1, knockback: 1, vfx: 'hit', sfx: 'hit' }, '육중한 주먹으로 밀쳐 낸다.'),
-  // 은월 호수의 여왕
-  skill('sk_tidal_rows', '은빛 물마루', { ...cast, ...spell, element: 'ice', pattern: 'rows', power: 1.45, poise: 76, statusEffect: { id: 'slow', chance: 0.5, duration: 2 }, vfx: 'ice_shard', sfx: 'ice', castHint: '한 줄 옆으로 비켜라' }, '한 줄 걸러 거센 물결이 밀려온다.'),
-  skill('sk_moonlit_court', '달빛 무도회', { ...cast, ...spell, element: 'holy', pattern: 'checker', power: 1.5, poise: 82, vfx: 'holy_beam', castHint: '달빛이 비치지 않는 칸으로 한 걸음' }, '바둑판처럼 달빛이 내리꽂힌다.'),
-  skill('sk_moon_tide', '달물결', { ...spell, element: 'ice', mpCost: 8, shape: 'cross', range: 3, power: 0.9, statusEffect: { id: 'slow', chance: 0.35, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '달빛 어린 물결이 십자로 번진다.'),
-  skill('sk_queens_kiss', '여왕의 입맞춤', { ...spell, element: 'ice', mpCost: 8, range: 3, power: 1.4, healRatio: 0, statusEffect: { id: 'blind', chance: 0.4, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '차가운 물방울이 눈을 가린다.'),
-  // 잿빛 왕
-  skill('sk_kings_decree', '왕의 선고', { ...cast, pattern: 'marks', element: 'dark', power: 1.6, poise: 92, vfx: 'dark_mist', sfx: 'ult_ink', castHint: '서로 떨어져 서라' }, '지목된 자의 발밑에서 뼈창이 솟는다.'),
-  skill('sk_grave_tribute', '무덤의 공물', { ...cast, pattern: 'stack', element: 'dark', power: 4.2, poise: 96, vfx: 'dark_mist', sfx: 'ult_ink', castHint: '한곳에 모여 나눠 받아라' }, '한 사람이 감당할 수 없는 무게가 떨어진다.'),
-  skill('sk_kings_hall', '왕의 회랑', { ...cast, pattern: 'far', element: 'ice', power: 1.75, poise: 92, vfx: 'ice_shard', sfx: 'ice', castHint: '왕의 곁만이 안전하다' }, '왕좌에서 먼 곳부터 얼어붙는다.'),
-  skill('sk_crown_cleave', '왕관 베기', { element: 'dark', shape: 'line4', power: 1.5, statusEffect: { id: 'armor_break', chance: 0.5, duration: 2 }, sfx: 'slash' }, '대검으로 줄지어 선 이를 가른다.'),
-  // 그림자 영웅
-  skill('sk_shadow_dawn', '그림자의 여명', { ...cast, element: 'dark', power: 1.9, poise: 96, vfx: 'ult_abyss', sfx: 'ult_ink', castHint: '표시된 칸에서 벗어나라' }, '빛을 잃은 홍연이 3×3을 벤다.'),
-  skill('sk_shadow_slash', '뒤집힌 질풍참', { element: 'dark', power: 1.4, sfx: 'slash' }, '거울 속의 칼날.'),
-  skill('sk_shadow_arrow', '뒤집힌 화살', { element: 'dark', range: 5, minRange: 2, power: 1.35, vfx: 'arrow_hit', sfx: 'bow' }, '소리 없는 화살.'),
-  skill('sk_shadow_meteor', '검은 별', { ...cast, ...spell, element: 'dark', power: 1.7, poise: 70, vfx: 'dark_mist', sfx: 'ult_ink' }, '빛을 삼키는 별이 떨어진다.'),
-];
-const WILD_SKILLS = Object.freeze(Object.fromEntries(SKILL_LIST.map((s) => [s.id, s])));
-
-// ---------------------------------------------------------------------------
-// 몬스터
-// ---------------------------------------------------------------------------
-const drop = (itemId, chance) => ({ itemId, chance });
-/** st: [hp, mp, atk, def, mag, defMag, spd, mov, rng] */
-const foe = (id, name, level, st, over) => {
-  const [hp, mp, atk, def, mag, defMag, spd, mov, rng] = st;
-  return Object.freeze({
-    id, name, spriteId: id, width: 32, height: 32, isBoss: false, level, hp, mp, atk, def, mag, defMag, spd, mov, rng,
-    xp: Math.round(14 + level * level * 1.75), gold: Math.round(18 + level * 18), weaknesses: [], resistances: [], skills: [], drops: [], aiRole: 'aggressive', ...over,
-  });
-};
-
-const ENEMY_LIST = [
-  // 초원·호수
-  foe('slime_moss', '이끼 슬라임', 2, [118, 20, 19, 9, 17, 9, 11, 3, 1], { weaknesses: ['fire'], resistances: ['ice', 'dark'], skills: ['sk_moss_spit'], drops: [drop('mat_slime_jelly', 0.4), drop('it_panacea', 0.15)], lore: '오래된 연못가에서 겨울을 난 슬라임. 등에 핀 꽃으로 나이를 센다.' }),
-  foe('slime_ember', '불씨 슬라임', 4, [172, 30, 24, 12, 26, 13, 15, 3, 1], { weaknesses: ['ice'], resistances: ['fire'], skills: ['sk_ember_splash'], drops: [drop('mat_slime_jelly', 0.4), drop('it_fire_bomb', 0.3)], lore: '꺼진 화로에서 태어난다. 대장장이들은 재수가 좋다며 쫓지 않는다.' }),
-  foe('slime_gold', '황금 슬라임', 5, [64, 0, 12, 60, 10, 60, 34, 4, 1], { elite: true, eva: 0.3, xp: 190, gold: 520, fleeAfter: 2, drops: [drop('mat_star_ore', 0.5), drop('it_elixir', 0.12)], lore: '금화를 삼킨 슬라임. 겁이 많아 금세 달아난다. 만난 것만으로도 운이 좋다.' }),
-  foe('wolf_frost', '서리 늑대', 5, [196, 16, 33, 13, 14, 14, 24, 5, 1], { aiRole: 'flanker', weaknesses: ['fire'], resistances: ['ice'], skills: ['sk_frost_fang'], drops: [drop('mat_beast_hide', 0.4), drop('mat_beast_fang', 0.35)], lore: '달이 차면 호수로 내려온다. 발자국마다 서리가 남는다.' }),
-  foe('wolf_alpha', '붉은 갈기', 6, [620, 30, 41, 17, 16, 16, 26, 5, 1], { elite: true, weaknesses: ['fire', 'holy'], resistances: ['ice'], skills: ['sk_frost_fang', 'sk_enemy_bite'], charge: { skillId: 'sk_pack_rush', openAfter: 1, cooldown: 3, poise: 58 }, gearPool: ['eq_wolf_hood', 'eq_wolf_coat', 'eq_wolf_fang'], xp: 170, gold: 260, drops: [drop('mat_beast_hide', 1), drop('mat_beast_fang', 1)], lore: '사냥꾼 셋이 쫓다가 셋 다 돌아와 활을 내려놓았다.' }),
-  // 원거리 편성은 악몽에서도 지지 않았다. 슬라임 튀기기 대신 모여 선 이들을 함께 적시는 십자 주문(달물결)을 쓴다
-  foe('lake_queen', '호수의 여왕 멜루네', 6, [1500, 120, 34, 18, 45, 27, 23, 2, 3], { isBoss: true, width: 48, height: 48, weaknesses: ['lightning', 'fire'], resistances: ['ice'], skills: ['sk_queens_kiss', 'sk_moon_tide'], gearPool: ['eq_tidal_codex', 'eq_siren_harp', 'eq_moon_robe', 'eq_moon_pendant', 'eq_relic_tear'], xp: 360, gold: 620, drops: [drop('mat_moon_pearl', 1)], charge: { skillId: 'sk_tidal_rows', openAfter: 1, cooldown: 3, poise: 76 }, aiRole: 'boss', lore: '호수에 비친 달을 매일 밤 한 조각씩 먹고 자랐다.' }),
-  // 폐광
-  foe('goblin_miner', '고블린 광부', 4, [188, 12, 29, 16, 10, 11, 14, 3, 1], { weaknesses: ['holy', 'ice'], skills: ['sk_rock_throw'], drops: [drop('mat_iron_ore', 0.55)], lore: '광맥을 찾는 코만큼은 사람보다 낫다.' }),
-  foe('goblin_shaman', '고블린 주술사', 5, [160, 60, 18, 12, 31, 18, 18, 3, 3], { aiRole: 'support', weaknesses: ['holy', 'physical'], resistances: ['dark'], skills: ['sk_hex_bolt', 'sk_war_drum'], drops: [drop('mat_mana_shard', 0.4), drop('it_ether_small', 0.25)], lore: '북을 치는 동안에는 아무도 그보다 크지 않다.' }),
-  foe('crystal_shard', '깨어난 수정', 4, [150, 60, 18, 18, 30, 12, 16, 0, 4], { aiRole: 'turret', noLoot: true, weaknesses: ['physical'], resistances: ['ice', 'fire'], skills: ['sk_hex_bolt'], xp: 34, gold: 30, drops: [drop('mat_mana_shard', 0.5)], lore: '광부들의 노랫소리를 아직도 되풀이한다.' }),
-  foe('mimic', '미믹', 6, [470, 20, 44, 22, 18, 18, 20, 3, 1], { elite: true, sureLoot: true, weaknesses: ['lightning', 'fire'], resistances: ['physical'], skills: ['sk_mimic_bite'], xp: 170, gold: 700, drops: [drop('mat_mana_shard', 1), drop('it_tonic_power', 0.5)], lore: '욕심을 먹고 산다. 배 속에는 이전 손님의 보물이 들어 있다.' }),
-  foe('mine_golem', '폐광의 파수 골렘', 6, [1580, 30, 48, 31, 16, 14, 13, 2, 1], { isBoss: true, width: 48, height: 56, weaknesses: ['lightning', 'ice'], resistances: ['fire'], skills: ['sk_golem_fist', 'sk_stone_slam'], gearPool: ['eq_golem_fist', 'eq_golem_plate', 'eq_golem_core'], xp: 360, gold: 640, drops: [drop('mat_golem_heart', 1)], charge: { skillId: 'sk_golem_quake', openAfter: 1, cooldown: 3, poise: 84 }, aiRole: 'boss', lore: '마지막 명령은 "아무도 다치지 않게 하라"였다. 그래서 아무도 들이지 않는다.' }),
-  // 숲·늪
-  foe('bandit_archer', '붉은 송곳니 궁수', 4, [138, 14, 28, 11, 10, 11, 18, 3, 4], { aiRole: 'ranged', minRng: 2, weaknesses: ['lightning'], skills: ['sk_bandit_volley'], drops: [drop('it_herb_medium', 0.3), drop('mat_beast_hide', 0.2)], lore: '두목 몰래 자기 몫을 화살통에 숨긴다.' }),
-  foe('treant_bog', '늪에 잠긴 고목', 6, [320, 40, 35, 19, 28, 17, 15, 2, 2], { aiRole: 'bruiser', weaknesses: ['fire'], resistances: ['ice', 'dark'], skills: ['sk_treant_roots', 'sk_spore_cloud'], drops: [drop('it_panacea', 0.4), drop('mat_mana_shard', 0.2)], lore: '제 무게로 가라앉으면서도 지나가는 이에게 그늘을 내민다.' }),
-  foe('swamp_hag', '늪의 마녀 그리멜다', 7, [1050, 120, 24, 18, 48, 28, 27, 3, 4], { elite: true, aiRole: 'caster', weaknesses: ['holy', 'fire'], resistances: ['dark'], skills: ['sk_hex_bolt', 'sk_dark_lance', 'sk_enemy_heal'], charge: { skillId: 'sk_bog_curse', openAfter: 1, cooldown: 2, poise: 60 }, gearPool: ['eq_phantom_edge', 'eq_bandit_mask', 'eq_shadow_garb', 'eq_thief_gloves'], sureLoot: true, xp: 260, gold: 480, drops: [drop('mat_mana_shard', 1), drop('it_spirit_tonic', 0.7)], lore: '잃어버린 물건을 모은다. 돌려준 적은 한 번도 없다.' }),
-  // 묘역·성소
-  foe('skeleton_frost', '서리 맺힌 해골병', 8, [430, 24, 47, 24, 18, 18, 23, 3, 1], { weaknesses: ['fire', 'holy'], resistances: ['ice', 'dark'], skills: ['sk_frost_cleave'], drops: [drop('it_herb_medium', 0.35), drop('it_ice_bomb', 0.25)], lore: '왕의 마지막 겨울을 함께 난 근위병.' }),
-  foe('cult_zealot', '성흔교단 광신도', 8, [370, 30, 50, 18, 30, 20, 29, 4, 1], { aiRole: 'flanker', weaknesses: ['ice', 'holy'], resistances: ['fire'], skills: ['sk_zeal_slash'], drops: [drop('it_tonic_power', 0.2), drop('mat_mana_shard', 0.35)], lore: '성흔을 얻지 못한 이들이 제 손으로 흉내 낸 흉터를 지녔다.' }),
-  foe('gargoyle_obsidian', '흑요석 가고일', 9, [560, 30, 54, 29, 26, 24, 24, 4, 1], { aiRole: 'bruiser', weaknesses: ['lightning', 'holy'], resistances: ['physical', 'dark'], skills: ['sk_stone_slam'], charge: { skillId: 'sk_obsidian_dive', openAfter: 1, cooldown: 3, poise: 60 }, drops: [drop('mat_star_ore', 0.25), drop('it_revive_leaf', 0.25)], lore: '밤에만 난다. 낮에는 자기가 난다는 걸 잊는다.' }),
-  foe('skeleton_king', '잿빛 왕 오르덴', 9, [2350, 80, 60, 28, 46, 24, 27, 2, 1], { isBoss: true, width: 48, height: 56, weaknesses: ['holy', 'fire'], resistances: ['dark', 'ice'], skills: ['sk_crown_cleave', 'sk_dark_lance'], gearPool: ['eq_skull_mask', 'eq_bone_mail', 'eq_relic_crown'], xp: 620, gold: 1200, drops: [drop('mat_king_bone', 1), drop('mat_star_ore', 1)], charge: { skillId: 'sk_kings_decree', openAfter: 1, cooldown: 3, poise: 92 }, aiRole: 'boss', lore: '백성을 지키려 죽음을 거절한 왕. 이제 지킬 백성이 없다는 말을 아무도 전하지 못했다.' }),
-  // 시련의 탑
-  foe('shadow_knight', '그림자 기사', 10, [2150, 80, 64, 28, 34, 26, 31, 4, 1], { isBoss: true, weaknesses: ['holy'], resistances: ['dark'], skills: ['sk_shadow_slash'], xp: 520, gold: 900, drops: [drop('mat_abyss_crystal', 0.3), drop('mat_star_ore', 1)], charge: { skillId: 'sk_shadow_dawn', openAfter: 1, cooldown: 3, poise: 96 }, gearPool: ['eq_oathkeeper', 'eq_bastion_lance', 'eq_border_helm', 'eq_border_plate'], aiRole: 'boss', lore: '탑은 오르는 이의 가장 익숙한 얼굴을 빌린다.' }),
-  foe('shadow_archer', '그림자 궁수', 10, [900, 40, 58, 22, 24, 22, 34, 4, 5], { elite: true, aiRole: 'ranged', minRng: 2, weaknesses: ['holy'], resistances: ['dark'], skills: ['sk_shadow_arrow'], drops: [drop('mat_star_ore', 0.4)], lore: '농담을 하지 않는 레이븐만큼 무서운 것은 없다.' }),
-  foe('shadow_mage', '그림자 마도사', 10, [820, 160, 26, 19, 60, 30, 30, 3, 4], { elite: true, aiRole: 'caster', weaknesses: ['holy', 'physical'], resistances: ['dark', 'fire'], skills: ['sk_dark_lance', 'sk_hex_bolt'], charge: { skillId: 'sk_shadow_meteor', openAfter: 1, cooldown: 2, poise: 66 }, drops: [drop('mat_mana_shard', 1)], lore: '책의 글자가 모두 거꾸로 적혀 있다.' }),
-];
-const WILD_ENEMIES = Object.freeze(Object.fromEntries(ENEMY_LIST.map((e) => [e.id, e])));
-
-// ---------------------------------------------------------------------------
-// 조우
-// ---------------------------------------------------------------------------
-const cells = (type, text) => text.trim().split(/\s+/).map((p) => ({ col: Number(p[0]), row: Number(p[1]), type }));
-/** foes: '적번호@칸행' 목록, land: {지형: '칸행 칸행'}, rocks: {장애물: '칸행'} */
-const group = (id, name, backdrop, foes, land = {}, rocks = {}, over = {}) => Object.freeze({
-  id, name, backdrop, bgm: over.isBoss ? 'boss_wild' : 'battle', isBoss: false, canFlee: !over.isBoss,
-  members: foes.split(/\s+/).map((f) => {
-    const [enemyId, at] = f.split('@');
-    return { enemyId, col: Number(at[0]), row: Number(at[1]) };
-  }),
-  terrain: Object.entries(land).flatMap(([t, c]) => cells(t, c)),
-  obstacles: Object.entries(rocks).flatMap(([t, c]) => cells(t, c)),
-  ...over,
-});
-
-const GROUP_LIST = [
-  group('grp_road_gold', '반짝이는 무언가', 'road', 'slime_gold@82 slime_azure@71 slime_moss@74', { thicket: '41 44 53', high: '62' }, { bush: '50' }),
-  group('grp_road_bandits', '송곳니 단의 잔당', 'road', 'bandit_scout@71 bandit_archer@83 bandit_scout@74', { cover: '31 44', high: '62', thorn: '53' }, { crate: '41', barrel: '54' }),
-  // 은월 호수
-  group('grp_lake_slimes', '물가의 슬라임', 'lake', 'slime_moss@71 slime_azure@82 slime_moss@74 slime_azure@85', { water: '52 53 62 63 92', thicket: '41 44' }, { rock: '50' }),
-  group('grp_lake_wolves', '달을 쫓는 늑대', 'lake', 'wolf_frost@71 wolf_frost@74 slime_moss@83', { water: '60 65 90', high: '52', thicket: '33 43' }, { rock: '45' }),
-  group('grp_lake_alpha', '붉은 갈기의 사냥터', 'lake', 'wolf_frost@61 wolf_alpha@82 wolf_frost@64', { high: '42 53', thicket: '31 34', water: '90 95' }, { rock: '50 55' }, { canFlee: false, bgm: 'boss_wild' }),
-  group('grp_lake_queen', '호수의 여왕 멜루네', 'lake', 'slime_moss@71 lake_queen@82 slime_moss@74', { water: '60 61 64 65 90 95', sigil: '32 43', high: '52' }, {}, { isBoss: true }),
-  // 폐광
-  group('grp_mine_goblins', '갱도의 고블린', 'mine', 'goblin_miner@71 goblin_shaman@83 goblin_miner@74', { cover: '42 43', high: '61', ember: '54' }, { crate: '40', barrel: '55' }),
-  group('grp_mine_embers', '화로에서 태어난 것', 'mine', 'slime_ember@71 slime_ember@82 goblin_miner@64 slime_ember@75', { ember: '52 63 44', cover: '31 34', high: '60' }, { rock: '41' }),
-  group('grp_mine_crystals', '노래하는 수정', 'mine', 'crystal_shard@80 crystal_shard@85 goblin_miner@62 goblin_shaman@73', { high: '42 53', cover: '31 34', sigil: '44' }, { rock: '50 55' }),
-  group('grp_mine_golem', '폐광의 파수 골렘', 'mine', 'crystal_shard@70 mine_golem@82 crystal_shard@75', { high: '51 54', cover: '31 34', sigil: '42' }, { rock: '40 45' }, { isBoss: true }),
-  // 숲·늪
-  group('grp_woods_bandits', '숲에 숨은 도적', 'woods', 'bandit_archer@81 bandit_scout@62 bandit_archer@84', { thicket: '41 44 53', high: '80', thorn: '63' }, { bush: '50 55' }),
-  group('grp_swamp_bog', '가라앉는 숲', 'swamp', 'treant_bog@71 slime_moss@63 treant_bog@74', { water: '51 54 62 65', thorn: '43', thicket: '31 34', sigil: '42' }, { rock: '50' }),
-  group('grp_swamp_wisps', '안개 속의 이빨', 'swamp', 'wolf_frost@61 slime_moss@82 slime_moss@83 wolf_frost@64', { water: '52 53 90 95', thicket: '41 44', high: '33' }, { rock: '55' }),
-  group('grp_swamp_hag', '늪의 마녀 그리멜다', 'swamp', 'slime_moss@61 swamp_hag@82 treant_bog@74', { water: '50 55 63', thorn: '52', sigil: '41 34', high: '43' }, { rock: '60' }, { canFlee: false, bgm: 'boss_wild' }),
-  // 유적·묘역·성소
-  group('grp_ruins_zealots', '교단의 광신도', 'ruins', 'cult_zealot@61 cult_mage@82 cult_zealot@64', { cover: '41 44', ember: '62 63', high: '30 35', sigil: '52' }, { pillar_base: '50 55' }),
-  group('grp_crypt_guard', '얼어붙은 근위대', 'crypt', 'skeleton_frost@71 skeleton_frost@63 skeleton_knight@74', { cover: '42 43', high: '61 64', sigil: '31' }, { pillar_base: '50 55' }),
-  group('grp_crypt_wings', '낮은 천장의 날개', 'crypt', 'gargoyle_obsidian@72 skeleton_frost@64 cult_mage@83', { cover: '31 34', high: '52', ember: '63' }, { pillar_base: '41 44' }),
-  group('grp_crypt_king', '잿빛 왕 오르덴', 'crypt', 'skeleton_frost@61 skeleton_king@82 skeleton_frost@64', { sigil: '32 43', high: '51 54', cover: '41 44' }, { pillar_base: '50 55' }, { isBoss: true }),
-  group('grp_sanctum_zealots', '성소의 불침번', 'sanctum', 'cult_zealot@61 cult_mage@82 gargoyle_obsidian@73 cult_zealot@65', { cover: '41 44', ember: '62 63', sigil: '52', high: '30 35' }, { pillar_base: '50' }),
-  group('grp_mimic', '수상한 보물상자', 'ruins', 'mimic@72', { high: '52', cover: '41 44', sigil: '43' }, { rock: '50' }, { canFlee: false }),
-  group('grp_mine_ambush', '광맥의 주인', 'mine', 'goblin_miner@61 slime_ember@72 goblin_miner@64', { cover: '42 33', high: '53', ember: '62' }, { rock: '40' }, { canFlee: false }),
-  group('grp_garret_duel', '창고의 그림자', 'road', 'bandit_scout@61 bandit_archer@83 bandit_scout@64', { cover: '41 44', high: '52' }, { crate: '50 53', barrel: '55' }, { canFlee: false }),
-];
-
-// ---------------------------------------------------------------------------
-// 시련의 탑: 층마다 다른 적. 끝없이 이어지며 다섯 층마다 강적이 지킨다.
-// ---------------------------------------------------------------------------
-const TOWER_POOLS = [
-  ['slime_ember@71 wolf_frost@62 goblin_shaman@83 wolf_frost@64', 'bandit_archer@81 goblin_miner@62 goblin_miner@63 bandit_archer@84', 'treant_bog@71 slime_moss@82 treant_bog@74'],
-  ['skeleton_knight@61 cult_mage@82 skeleton_knight@64', 'stone_gargoyle@71 goblin_shaman@83 stone_gargoyle@74', 'wolf_alpha@72 wolf_frost@61 wolf_frost@64'],
-  ['skeleton_frost@61 skeleton_frost@64 gargoyle_obsidian@72 cult_mage@83', 'cult_zealot@61 cult_zealot@64 cult_mage@81 cult_mage@84', 'mimic@71 mimic@74 slime_gold@82'],
-];
-const TOWER_BOSSES = ['mine_golem@82 crystal_shard@70 crystal_shard@75', 'shadow_knight@72 shadow_archer@81 shadow_mage@84', 'skeleton_king@82 skeleton_frost@61 skeleton_frost@64', 'lake_queen@82 slime_ember@71 slime_ember@74'];
-const TOWER_LANDS = [
-  { high: '42 53', cover: '31 34', sigil: '44' }, { water: '52 62', high: '43', thicket: '31 34' }, { ember: '52 63', cover: '41 44', sigil: '32' },
-  { thorn: '53 62', high: '41 44', sigil: '42' }, { cover: '42 43', high: '61 64', ember: '50 55' },
-];
-const TOWER_PREFIX = 'grp_tower_';
-/** 층마다 목표 레벨이 오른다. 10층은 발렌에게 도전할 무렵, 그 위로는 갈 데까지. */
-const getTowerLevel = (floor) => 5 + Math.floor(floor * 0.55);
-
-const towerCache = new Map();
-function getTowerGroup(floor) {
-  const f = Math.max(1, Math.floor(floor));
-  if (towerCache.has(f)) return towerCache.get(f);
-  const boss = f % 5 === 0;
-  const pool = TOWER_POOLS[Math.min(2, Math.floor((f - 1) / 5))];
-  const foes = boss ? TOWER_BOSSES[(f / 5 - 1) % TOWER_BOSSES.length] : pool[(f * 7 + Math.floor(f / 5)) % pool.length];
-  const made = group(`${TOWER_PREFIX}${f}`, `시련의 탑 ${f}층`, 'tower', foes, TOWER_LANDS[(f * 3) % TOWER_LANDS.length], f % 2 ? { pillar_base: '50 55' } : { pillar_base: '40' }, {
-    isBoss: boss, canFlee: false, towerFloor: f, targetLevel: getTowerLevel(f), bgm: boss ? 'boss_wild' : 'battle',
-  });
-  towerCache.set(f, made);
-  return made;
-}
-
-const WILD_GROUPS = Object.freeze(Object.fromEntries(GROUP_LIST.map((g) => [g.id, g])));
-
-function getWildGroup(id) {
-  const key = String(id || '');
-  if (key.startsWith(TOWER_PREFIX)) return getTowerGroup(Number(key.slice(TOWER_PREFIX.length)));
-  return WILD_GROUPS[key] || null;
-}
-
-/** 정해진 레벨에 맞춰 적을 키우거나 줄인다. 탑의 층과 다시 찾은 지역이 쓴다. */
-function scaleEnemyDef(def, targetLevel) {
-  const gap = targetLevel - def.level;
-  if (!gap) return def;
-  const body = gap > 0 ? 1.13 ** gap : 0.9 ** -gap;
-  const might = gap > 0 ? 1.075 ** gap : 0.93 ** -gap;
-  const num = (v, k) => Math.max(1, Math.round(v * k));
-  return {
-    ...def, level: targetLevel, hp: num(def.hp, body), atk: num(def.atk, might), mag: num(def.mag, might), def: num(def.def, might), defMag: num(def.defMag, might),
-    spd: num(def.spd, 1 + gap * 0.03), xp: num(def.xp, 1 + Math.max(-0.6, gap * 0.16)), gold: num(def.gold, 1 + Math.max(-0.6, gap * 0.12)),
-  };
-}
-
-/** 보스 대본. 규칙은 bossScripts.mjs와 같다. */
-const WILD_SCRIPTS = Object.freeze({
-  mine_golem: {
-    title: '꺼지지 않는 명령',
-    tagline: '"출입… 금지… 위험…"',
-    phases: [
-      { name: '파수꾼', rotation: ['strike', 'cast:sk_golem_quake', 'strike', 'cast:sk_rockfall'] },
-      { at: 0.62, name: '수정 갑옷', text: '골렘이 수정을 두른다!', subtext: '수정을 먼저 부수거나, 주문으로 안쪽을 노려라', buff: { id: 'def_up', duration: 4, value: 0.35 }, rotation: ['summon:crystal_shard:2', 'cast:sk_rockfall', 'strike', 'cast:sk_golem_quake', 'strike'] },
-      { at: 0.28, name: '마지막 교대', text: '심장석이 붉게 달아오른다!', subtext: '가까이 있으면 휘말린다', mult: { atk: 1.15, spd: 1.4 }, terrain: { type: 'ember', count: 3, turns: 8 }, rotation: ['cast:sk_golem_quake', 'strike', 'cast:sk_rockfall', 'strike'] },
-    ],
-  },
-  lake_queen: {
-    title: '은월 호수의 주인',
-    tagline: '"달은 하나뿐이란다. 내 거야."',
-    phases: [
-      { name: '잔물결', rotation: ['strike', 'cast:sk_tidal_rows', 'strike', 'strike'] },
-      { at: 0.66, name: '달빛 무도회', text: '호수 위로 달빛이 쏟아진다!', subtext: '빛나는 칸과 어두운 칸이 번갈아 온다', terrain: { type: 'water', count: 5, turns: 10 }, rotation: ['cast:sk_moonlit_court', 'strike', 'cast:sk_tidal_rows', 'summon:slime_azure:2', 'strike'] },
-      { at: 0.3, name: '만월', text: '여왕이 달을 삼켰다!', subtext: '물 위에 서 있으면 번개에 크게 다친다 — 여왕도 마찬가지다', mult: { mag: 1.15, spd: 1.15 }, rotation: ['cast:sk_moonlit_court', 'cast:sk_tidal_rows', 'strike'] },
-    ],
-  },
-  skeleton_king: {
-    title: '죽음을 거절한 왕',
-    tagline: '"짐의 백성은… 아직 잠들어 있는가?"',
-    phases: [
-      { name: '옥좌의 왕', rotation: ['strike', 'cast:sk_kings_decree', 'strike', 'cast:sk_grave_tribute'] },
-      { at: 0.65, name: '근위대 소집', text: '왕이 칼을 바닥에 꽂는다!', subtext: '무게를 나눠 질 동료 곁에 서라', rotation: ['summon:skeleton_frost:1', 'cast:sk_grave_tribute', 'strike', 'cast:sk_kings_decree', 'strike'] },
-      { at: 0.32, name: '끝나지 않는 겨울', text: '옥좌에서 냉기가 번진다!', subtext: '멀리 달아날수록 깊이 얼어붙는다', mult: { atk: 1.12, spd: 1.15 }, rotation: ['cast:sk_kings_hall', 'strike', 'cast:sk_grave_tribute', 'strike', 'cast:sk_kings_decree'] },
-    ],
-  },
-  shadow_knight: {
-    title: '탑이 빌린 얼굴',
-    tagline: '"…"',
-    phases: [
-      { name: '거울', rotation: ['strike', 'cast:sk_shadow_dawn', 'strike'] },
-      { at: 0.5, name: '깨진 거울', text: '그림자가 주인을 앞지른다!', subtext: '성흔 오의로 영창을 끊어라', mult: { atk: 1.12, spd: 1.2 }, rotation: ['cast:sk_shadow_dawn', 'strike', 'cast:sk_shadow_lattice', 'strike'] },
-    ],
-  },
-});
-
-__exports.WILD_SKILLS = WILD_SKILLS;
-__exports.WILD_ENEMIES = WILD_ENEMIES;
-__exports.TOWER_PREFIX = TOWER_PREFIX;
-__exports.getTowerLevel = getTowerLevel;
-__exports.getTowerGroup = getTowerGroup;
-__exports.WILD_GROUPS = WILD_GROUPS;
-__exports.getWildGroup = getWildGroup;
-__exports.scaleEnemyDef = scaleEnemyDef;
-__exports.WILD_SCRIPTS = WILD_SCRIPTS;
-
-  });
-
-  // --- src/data/events.mjs ---
-  __define('src/data/events.mjs', function(__require, __exports) {
-/**
- * 던전과 마을의 사건. 사건은 (상태, 상황) → 대화 단계 배열이며, 결과는 '효과 목록'으로 적는다.
- * 누가 함께 있느냐에 따라 고를 수 있는 길이 달라진다. null을 돌려주면 평소 대화가 이어진다.
- */
-const { josa } = __require('src/core/korean.mjs');
-const { CAMP_IDLE, CAMP_TALKS } = __require('src/data/campTalks.mjs');
-const { ITEMS } = __require('src/data/items.mjs');
-const { TOWER_PREFIX } = __require('src/data/wildlands.mjs');
-
-const WHO = {
-  k: ['카이엔', 'kaien'], seria: ['세리아', 'seria'], raven: ['레이븐', 'raven'], aira: ['아이라', 'aira'], marco: ['마르코', 'npc_guard'],
-  ellen: ['엘렌', 'npc_bard'], bron: ['브론', 'npc_smith'], garret: ['가렛', 'bandit_scout'], mongle: ['몽글이', 'slime_pudding'],
-};
-
-// ---------------------------------------------------------------------------
-// 대화 조각
-// ---------------------------------------------------------------------------
-const say = (who, text, emote) => {
-  const [speaker, portraitId] = WHO[who] || who;
-  return { speaker, portraitId, text, ...(emote ? { emote } : {}) };
-};
-const tell = (name, text) => ({ speaker: name, portraitId: null, text });
-const ask = (step, choices) => ({ ...step, choices: choices.filter(Boolean) });
-/** 고르면 효과를 먼저 치르고, 이어질 이야기가 있으면 들려준다. */
-const opt = (label, steps = null, effects = []) => ({
-  label, ...(effects.length ? { action: { type: 'effects', list: effects } } : {}), ...(steps?.length ? { nextDialogueId: steps } : { close: true }),
-});
-const leave = (label = '그만둔다') => ({ label, close: true, isCancel: true });
-/** 마지막 말을 넘기는 순간 효과를 치른다. */
-const then = (steps, effects) => steps.map((s, i) => (i === steps.length - 1 ? { ...s, action: { type: 'effects', list: effects } } : s));
-
-const has = (state, id) => state.party.some((h) => h.id === id && h.hp > 0);
-const owned = (state, id) => (state.inventory?.[id] || 0);
-const itemName = (id) => ITEMS[id]?.name || id;
-const got = (id, qty = 1) => `${itemName(id)}${qty > 1 ? ` ${qty}개` : ''}`;
-
-/** 같은 자리를 다시 쓰려면 그동안 싸움을 몇 번 치러야 한다. */
-function nodeRested(state, id, gap) {
-  const used = state.world.nodeUses?.[id];
-  return used === undefined || (state.stats?.battlesWon || 0) - used >= gap;
-}
-
-// ---------------------------------------------------------------------------
-// 쉼터: 여관, 모닥불, 벽난로
-// ---------------------------------------------------------------------------
-const inParty = (state) => state.party.filter((h) => h.id !== 'kaien');
-
-/** 지금 들을 수 있는 새 이야기의 번호. 없으면 -1. 인연 단계마다 하나씩 열린다. */
-function nextTalk(state, heroId, level) {
-  const heard = state.world.campTalks?.[heroId] || 0;
-  return heard < (CAMP_TALKS[heroId]?.length || 0) && heard < level ? heard : -1;
-}
-
-function campTalk(state, hero, ctx) {
-  const n = nextTalk(state, hero.id, ctx.bondLevel(hero.id));
-  if (n < 0) {
-    const lines = CAMP_IDLE[hero.id] || ['…'];
-    return [say(hero.id, lines[Math.floor(ctx.rng.next() * lines.length)])];
-  }
-  const scene = CAMP_TALKS[hero.id][n];
-  const steps = scene.lines.map((l) => (typeof l === 'string' ? say(hero.id, l) : l[0] === 'n' ? tell('모닥불', l[1]) : say(l[0], l[1])));
-  const last = steps.pop();
-  return [...steps, ask({ ...last, choiceTitle: '대답한다' }, scene.ask.map((a) => opt(a.label, [say(hero.id, a.reply, a.bond >= 22 ? 'heart' : undefined)], [{ campTalk: hero.id }, { bond: hero.id, amount: a.bond }])))];
-}
-
-const talkMenu = (state, ctx, name) => {
-  const mates = inParty(state);
-  if (mates.length === 0) return [tell(name, '불꽃이 조용히 흔들린다.')];
-  return [ask({ ...tell(name, '누구 곁에 앉을까?'), choiceTitle: '이야기 나누기' }, [
-    ...mates.slice(0, 5).map((h) => opt(`${h.name}${nextTalk(state, h.id, ctx.bondLevel(h.id)) >= 0 ? '  · 새 이야기' : ''}`, campTalk(state, h, ctx))), leave('혼자 불을 쬔다'),
-  ])];
-};
-
-const NIGHTS = [
-  ['raven', '새벽에 지붕에서 별똥별을 셋 봤어. 소원은 안 빌었다. 자고 있는 너희가 다 들어 있더라고.'],
-  ['aira', '베개에서 풀 냄새가 나요! …아, 제 머리카락이었어요.'],
-  ['seria', '다들 잘 잤나요? 저는 카이엔 코 고는 소리를 세다가 잠들었어요.'],
-  ['marco', '밤새 이상 없었습니다. …예, 여관에서도 보초를 섰습니다.'],
-  ['ellen', '꿈에서 새 노래를 들었어요. 깨자마자 잊었지만, 좋은 노래였다는 건 기억나요.'],
-  ['bron', '침대 다리가 삐걱대길래 고쳐 놨다. 숙박비 깎아 달라고 해.'],
-  ['garret', '여관에서 아무것도 안 훔치고 나오긴 처음이야. 기분이 묘하네.'],
-  ['mongle', '뽀잉! (베개가 조금 끈적하다.)'],
-];
-
-function innStay(state, ctx, keeper, price) {
-  const mates = NIGHTS.filter(([id]) => has(state, id));
-  const pick = mates[Math.floor(ctx.rng.next() * mates.length)] || ['k', '푹 잤다. 몸이 가볍다.'];
-  return [tell('하룻밤', '이불에서 햇볕 냄새가 난다. 눈을 감았다 뜨니, 벌써 아침이었다.'), { ...say(keeper, keeper === BARDO ? '잘 잤소? 아침 바람이 좋구려.' : '좋은 아침이에요. 잘 주무셨어요?'), onEnter: { type: 'effects', list: [{ rest: 1 }, { bond: 'all', amount: 5 }, { sfx: 'heal' }, { notice: '모두 기운을 되찾았다! (인연이 조금 깊어졌다)' }] } }, say(pick[0], pick[1])];
-}
-
-const ROSE = ['여관 주인 로즈', 'folk_innkeeper'];
-const BARDO = ['주인장 바르도', 'folk_barkeep'];
-
-function inn(state, ctx, keeper, hello, price, extra = []) {
-  const poor = state.gold < price;
-  return [ask(say(keeper, hello), [
-    { ...opt(`하룻밤 묵는다 (${price} G)`, innStay(state, ctx, keeper, price), [{ gold: -price }]), disabled: poor },
-    ...extra, leave('나중에 다시 온다'),
-  ])];
-}
-
-// ---------------------------------------------------------------------------
-// 욕심 시험: 광맥과 낚시
-// ---------------------------------------------------------------------------
-const ORE_RISK = [0, 0.2, 0.38, 0.55];
-const oreReward = (depth, rich, rng) => {
-  const list = [
-    [{ item: 'mat_iron_ore', qty: 1 + Math.floor(rng.next() * 2) }],
-    rng.chance(0.5) ? [{ item: 'mat_iron_ore', qty: 2 }] : [{ item: 'mat_mana_shard', qty: 1 }],
-    [{ item: 'mat_mana_shard', qty: 2 }, { gold: 60 }],
-    [{ item: 'mat_star_ore', qty: 1 }, { item: 'mat_mana_shard', qty: 1 }],
-    [{ item: 'mat_star_ore', qty: 2 }],
-  ];
-  return list[Math.min(list.length - 1, depth + (rich ? 1 : 0))];
-};
-const describe = (list) => list.map((e) => (e.item ? got(e.item, e.qty) : `${e.gold} G`)).join(', ');
-
-function digStep(state, ctx, depth) {
-  const { rng, node } = ctx;
-  const name = node?.name || '광맥';
-  const reward = oreReward(depth, node?.rich, rng);
-  const found = { ...tell(name, `깡! ${describe(reward)}${josa(describe(reward), '을', '를')} 캐냈다.`), onEnter: { type: 'effects', list: [...reward, { sfx: 'ult_hammer' }] } };
-  if (depth >= 3) return [found, tell(name, '광맥이 바닥났다. 돌가루만 손에 묻어난다.')];
-  const bron = has(state, 'bron');
-  const risk = Math.max(0, ORE_RISK[depth + 1] - (bron ? 0.16 : 0));
-  const heard = rng.chance(risk);
-  const warn = ['벽이 아직 단단하다. 더 팔 수 있을 것 같다.', '어디선가 발소리가 들린 것 같다….', '천장에서 흙이 떨어진다. 누군가 이쪽으로 오고 있다!'][depth];
-  const caught = has(state, 'raven')
-    ? then([say('raven', '쉿. 손님 왔다. 이쪽을 아직 못 봤어. 먼저 친다!', '!')], [{ battle: 'grp_mine_ambush', mode: 'preemptive' }])
-    : then([tell(name, '곡괭이 소리를 듣고 고블린들이 몰려왔다!')], [{ battle: 'grp_mine_ambush', mode: 'ambush' }]);
-  return [found, ask({ ...tell(name, warn), ...(bron ? { speaker: '브론', portraitId: 'npc_smith', text: ['벽 소리가 좋다. 한 번 더 쳐 봐.', '아직은 괜찮아. 한 번만 더.', '여기까지다. 더 파면 내가 장담 못 해.'][depth] } : {}) }, [
-    opt('더 깊이 판다', heard ? caught : digStep(state, ctx, depth + 1)), leave('여기서 멈춘다'),
-  ])];
-}
-
-const FISH = [
-  { name: '은빛 송사리', list: [{ item: 'it_grilled_fish', qty: 1 }] },
-  { name: '통통한 은어', list: [{ item: 'it_grilled_fish', qty: 2 }, { gold: 40 }] },
-  { name: '달무늬 잉어', list: [{ item: 'it_feast', qty: 1 }, { gold: 160 }] },
-];
-
-function fishStep(state, ctx, stage) {
-  const { rng } = ctx;
-  const bite = ['찌가 톡, 하고 움직였다.', '찌가 크게 기울었다!', '물 아래로 커다란 그림자가 지나간다…!'][stage];
-  const treasure = stage === 2 && rng.chance(0.3);
-  const prize = treasure ? { name: '묵직한 보물 상자', list: [rng.chance(0.5) ? { item: 'it_elixir', qty: 1 } : { item: 'mat_star_ore', qty: 1 }, { gold: 120 }] } : FISH[stage];
-  const hit = rng.chance([0.65, 0.8, 0.9][stage]);
-  const gone = rng.chance([0.28, 0.4, 1][stage]);
-  const win = [{ ...tell('낚시', `${prize.name}${josa(prize.name, '을', '를')} 낚아 올렸다! (${describe(prize.list)})`), onEnter: { type: 'effects', list: [...prize.list, { sfx: 'chest' }] } }];
-  if (has(state, 'mongle') && rng.chance(0.4)) win.push(say('mongle', '뽀잉? (미끼로 쓰려던 게 아니라고 설명해야 했다.)'));
-  return [ask({ ...tell('낚시', bite), choiceTitle: '낚싯대' }, [
-    opt('지금 챈다!', hit ? win : [tell('낚시', '빈 바늘만 올라왔다. 한발 빨랐다.')]),
-    stage < 2 && opt('조금 더 기다린다', gone ? [tell('낚시', '…잠잠하다. 미끼만 사라졌다.')] : fishStep(state, ctx, stage + 1)),
-  ])];
-}
-
-// ---------------------------------------------------------------------------
-// 수수께끼 카드
-// ---------------------------------------------------------------------------
-const RIDDLES = [
-  { q: '"적을 가장 아프게 하는 자리는 어디인가?"', a: ['정면', '옆', '등 뒤'], ok: 2, prize: [{ gold: 150 }] },
-  { q: '"물웅덩이에 선 적에게 던질 카드는?"', a: ['불꽃', '번개', '그림자'], ok: 1, prize: [{ item: 'it_thunder_bomb', qty: 2 }] },
-  { q: '"나눌수록 커지는 것은?"', a: ['빵', '금화', '웃음'], ok: 2, prize: [{ item: 'it_feast', qty: 2 }] },
-  { q: '"매일 죽고 매일 태어나지만 한 번도 묻힌 적이 없는 것은?"', a: ['해', '꽃', '소문'], ok: 0, prize: [{ item: 'eq_lucky_ribbon', qty: 1 }] },
-  { q: '"문을 잠근 사람이 평생 들고 다니는 것은?"', a: ['열쇠', '미련', '둘 다'], ok: 2, prize: [{ item: 'eq_gambler_knife', qty: 1 }] },
-];
-const GENT = ['카드 치는 신사', 'folk_captain'];
-
-// ---------------------------------------------------------------------------
-// 시련의 탑
-// ---------------------------------------------------------------------------
-const TOWER_FIRST_PRIZES = Object.freeze({ 5: 'eq_dawn_ring', 10: 'eq_dawn_tiara', 15: 'eq_dawn_raiment', 20: 'eq_dawnsword', 25: 'eq_dawnstaff', 30: 'eq_relic_abyss' });
-
-function getTower(state) {
-  if (!state.world.tower) state.world.tower = { best: 0, floor: 0, pot: { gold: 0, items: {} } };
-  return state.world.tower;
-}
-
-/** 한 층을 이기면 쌓이는 상. 내려가기로 정해야 손에 들어온다. */
-function towerFloorReward(floor) {
-  const items = {};
-  items[floor % 3 === 0 ? 'mat_star_ore' : floor % 2 ? 'mat_iron_ore' : 'mat_mana_shard'] = 1 + Math.floor(floor / 6);
-  if (floor % 5 === 0) {
-    items.mat_star_ore = (items.mat_star_ore || 0) + 2;
-    items.it_elixir = 1;
-  }
-  return { gold: 60 + floor * 22, items };
-}
-
-const climb = (floor) => ({ battle: `${TOWER_PREFIX}${floor}`, mode: 'normal', after: 'tower_next' });
-const potText = (pot) => {
-  const list = Object.entries(pot.items).map(([id, n]) => got(id, n));
-  return [`${pot.gold} G`, ...list].join(', ');
-};
-const STELE = '별의 제단';
-
-// ---------------------------------------------------------------------------
-// 사건 목록
-// ---------------------------------------------------------------------------
-const EVENTS = Object.freeze({
-  // ---- 엘름하트 ----
-  trainer() {
-    const H = ['훈련 교관 하겐', 'folk_captain'];
-    const topic = (label, ...lines) => opt(label, lines.map((l) => say(H, l)));
-    return [ask(say(H, '왔나. 오늘은 무엇이 궁금하지?'), [
-      topic('자리 싸움', '등 뒤를 잡으면 피해가 크게 뛴다. 마주 보고 힘자랑하는 건 멋이지 전술이 아니야.', '적을 사이에 두고 동료와 마주 서면 협공이 터진다. 밀쳐 내는 기술로 적을 동료 앞에 떨어뜨리는 것도 방법이지.'),
-      topic('영창 끊기', '보스 위에 막대가 차오르면 큰 게 온다는 뜻이다. 다 차기 전에 때려서 깎아 내면 놈이 휘청하고, 그때가 기회야.', '망치와 방패는 영창을 더 크게 흔든다. 브론 같은 친구가 있으면 편하지.'),
-      topic('땅과 속성', '물에 선 적에게는 번개와 얼음, 풀숲에는 불. 땅이 네 편이 되게 해라.', '바닥이 붉게 물들면 곧 터질 자리다. 욕심내지 말고 비켜서.'),
-      topic('장비 고르기', '같은 세트를 둘, 셋 모으면 숨은 힘이 깨어난다. 강적마다 품은 세트가 다르지.', '안 쓰는 건 대장간에서 녹여라. 재료가 되고, 재료는 강화가 된다.'),
-      leave('다음에 듣겠습니다'),
-    ])];
-  },
-
-  town_board(state) {
-    const f = state.flags;
-    const notes = [
-      !f.marcoJoined && '「경비대」 성문 근무자 마르코의 휴가 신청이 여섯 해째 반려됨. 사유: 본인이 거절.',
-      !f.bronJoined && (f.golemDefeated ? '「대장간」 주인장이 짐을 싸고 있다는 소문. 확인 바람.' : '「대장간」 폐광 안쪽 문 열쇠는 대장장이 집안에서 보관 중. 함부로 들어가지 말 것.'),
-      !f.ellenJoined && '「찾습니다」 노래의 마지막 줄이 적힌 악보. 바람에 날려 동쪽 가도의 폐광 쪽으로 감. — 엘렌',
-      !f.mongleJoined && '「목격담」 은월 호수 동쪽 갈대밭에서 분홍색 슬라임을 보았음! 푸딩 냄새를 좋아하는 듯. — 티나',
-      !f.garretJoined && '「리베른 소식」 항구에 외눈 소매치기가 나타남. 지갑을 조심할 것.',
-      !f.alphaDefeated && '「경고」 은월 호수 서쪽에 붉은 갈기의 늑대 우두머리가 출몰.',
-      !f.hagDefeated && '「경고」 실피드 숲 서쪽 길은 안개 늪으로 이어짐. 등불이 켜진 순서를 기억할 것.',
-      !f.cryptKingDefeated && f.treantDefeated && '「성당」 잿빛 유적 남서쪽 구석의 계단에서 찬 바람이 올라옴. 여분의 옷을 챙길 것.',
-      !f.starMapFound && '「리베른 등대」 별자리에 관심 있는 분, 차 한잔하러 오세요. 호수의 탑 이야기를 들려드립니다.',
-      '「길드」 강한 몬스터일수록 좋은 장비를 품고 있다. 몬스터 도감을 채워 보자.',
-    ].filter(Boolean);
-    return notes.slice(0, 5).map((t) => tell('마을 게시판', t));
-  },
-
-  inn_elm(state, ctx) {
-    const jelly = owned(state, 'mat_slime_jelly');
-    const wants = !state.flags.mongleJoined && !owned(state, 'key_pudding');
-    const pudding = opt(`특제 푸딩을 부탁한다 (말랑 젤리 ${Math.min(jelly, 3)}/3)`, [
-      say(ROSE, '어머, 신선한 젤리네! 잠깐만 기다려요. 우유를 데우고, 설탕을 태우고….'), say(ROSE, '자, 달빛 여관 특제 푸딩! 식기 전에… 아, 푸딩은 식혀야 맛있지. 호호.'),
-    ], [{ take: 'mat_slime_jelly', qty: 3 }, { item: 'key_pudding', qty: 1 }]);
-    return inn(state, ctx, ROSE, '달빛 여관에 어서 와요! 이불은 오늘 아침에 털었답니다.', 30, [
-      wants && { ...pudding, disabled: jelly < 3 },
-      opt('요즘 소식을 묻는다', [say(ROSE, state.flags.golemDefeated ? '폐광이 조용해졌다면서요? 광부들이 묵으러 올지도 모르겠네. 침대를 더 들여야겠어요.' : '남쪽 은월 호수에 밤마다 노랫소리가 들린대요. 우리 집 시인 말고요. 더 잘 부르는 쪽.'), say(ROSE, '동료가 많아지면 쉬는 사람도 생기죠? 걱정 말아요. 쉬는 동안에도 배우는 게 있답니다.')]),
-    ]);
-  },
-
-  inn_liberne(state, ctx) {
-    return inn(state, ctx, BARDO, '물고기 꼬리에 잘 왔소. 술은 안 파오, 손님들은 주스요.', 60, [
-      opt('떠도는 소문을 묻는다', [
-        say(BARDO, state.flags.garretJoined ? '외눈 친구가 일행이라고? 허, 그 녀석 외상값은 갚고 갔나 모르겠네.' : '창고에 외눈 사내가 산다오. 소매치기지. 그런데 이상하게 아무도 신고를 안 해.'),
-        say(BARDO, state.flags.lakeQueenDefeated ? '호수가 잔잔해졌다지? 뱃사람들이 당신들 이름으로 건배하더군. 주스로.' : '호수 한가운데 탑에 가려면 다리를 건너야 하는데, 다리에는 여왕이 산다오. 사랑이 많은 분이지. 무섭게.'),
-      ]),
-    ]);
-  },
-
-  hearth_talk: (state, ctx) => talkMenu(state, ctx, '벽난로'),
-
-  campfire(state, ctx) {
-    const { node } = ctx;
-    const ready = nodeRested(state, node.id, 3);
-    return [ask({ ...tell(node.name, ready ? '잔불이 남아 있다. 앉으면 몸이 조금 녹을 것 같다.' : '장작이 거의 다 탔다. 다시 불을 키우려면 시간이 걸리겠다.'), choiceTitle: '모닥불' }, [
-      { ...opt('쉬어 간다 (HP·MP 절반 회복)', [tell(node.name, '장작이 탁, 하고 튀었다. 모두의 어깨에서 힘이 빠진다.')], [{ rest: 0.5 }, { useNode: node.id }, { bond: 'all', amount: 3 }, { sfx: 'heal' }]), disabled: !ready },
-      opt('이야기를 나눈다', talkMenu(state, ctx, node.name)), leave('일어선다'),
-    ])];
-  },
-
-  // ---- 동료를 만나다 ----
-  marco_talk(state, ctx) {
-    if (!state.flags.ravenJoined || state.flags.marcoJoined) return null;
-    const M = 'marco';
-    return [
-      say(M, '기사님! 가도의 도적을 정리하셨다는 소식, 성문까지 들렸습니다.'), say(M, '실은 어머니께서 그러시더군요. "성문은 걸어서 도망가지 않는다"고.', '...'),
-      ask(say(M, '그래서… 저, 휴가를 내도 되겠습니까? 문 바깥을 지키는 휴가 말입니다.'), [
-        opt('함께 가자, 마르코', [say('k', '방패가 필요했어. 잘 부탁한다.'), say(M, '예! 휴가 중에도 근무는 철저히 하겠습니다!', '!')], [{ recruit: 'marco', level: 2 }, { flag: 'marcoJoined' }]),
-        opt('지금은 성문을 부탁해', [say(M, '알겠습니다! 언제든 불러 주십시오. 여기 있겠습니다. 늘 그랬듯이.')]),
-        ctx.defaultDialogueId && opt('다른 이야기를 한다', ctx.defaultLines),
-      ]),
-    ];
-  },
-
-  ellen_talk(state) {
-    if (state.flags.ellenJoined) return null;
-    const E = 'ellen';
-    if (owned(state, 'key_song_sheet')) {
-      return [
-        say('k', '혹시 이 종이, 당신 건가?'), say(E, '…바람이 돌려줬군요. 아니, 당신이. 어디 봐요, 마지막 줄이….', '!'),
-        say(E, '"끝은 네가 불러라." …하. 정말이지, 그 스승다워요.'),
-        ask(say(E, '끝을 부르려면 끝을 봐야겠죠. 당신들의 이야기, 옆에서 들어도 될까요?'), [
-          opt('노래가 있는 여행이라, 좋지', [say(E, '그럼 첫 소절은 발소리로 할게요. 자, 걸어요!', '♪')], [{ take: 'key_song_sheet', qty: 1 }, { recruit: 'ellen', level: 4 }, { flag: 'ellenJoined' }]),
-          opt('조금 더 생각해 볼게', [say(E, '천천히요. 쉼표도 노래의 일부니까.')]),
-        ]),
-      ];
-    }
-    if (!state.flags.ravenJoined || state.flags.ellenAsked) return null;
-    return then([say(E, '잠깐만요, 여행자님들. 동쪽 가도로 가시죠? 부탁이 하나 있어요.'), say(E, '악보 한 장을 바람에 놓쳤어요. 노래의 마지막 줄이 적힌 종이인데, 절벽 쪽 폐광으로 날아가 버렸죠.'), say(E, '혹시 보거든 주워 주세요. 끝이 없는 노래는… 밤에 잠이 안 오거든요.', '...')], [{ flag: 'ellenAsked' }]);
-  },
-
-  bron_talk(state) {
-    const f = state.flags;
-    if (f.bronJoined || !f.ravenJoined) return null;
-    const B = 'bron';
-    const shop = opt('물건부터 보자', null, [{ shop: 'weapon' }]);
-    if (f.golemDefeated) {
-      return [
-        say(B, '…골렘이 멈췄다고. 교대 종료, 라고 했단 말이지.', '...'), say(B, '아버지는 그놈이 사람을 업고 나오는 걸 봤어. 그래서 문을 잠그면서도 부수지는 못하셨지.'),
-        ask(say(B, '가게는 토비한테 맡기면 돼. 나도 한 번쯤, 내가 만든 물건이 어떻게 쓰이는지 봐야겠다. 데려가라.'), [
-          opt('망치 한 자루가 든든하군', [say(B, '검은 가끔 갈아야 하고 사람은 가끔 두드려야 한다. 각오해라, 하하!', '!')], [{ recruit: 'bron', level: 4 }, { flag: 'bronJoined' }]), shop, leave('나중에 이야기하자'),
-        ]),
-      ];
-    }
-    if (!f.mineKeyGiven) {
-      return [
-        say(B, '가도에 다녀왔다고? …그럼 북서쪽 폐광 입구도 봤겠군.'), say(B, '안쪽 문은 우리 아버지가 잠갔다. 안에 골렘이 하나 남아 있거든. 서른 해째 혼자 순찰을 돌아.'),
-        ask(say(B, '언젠가 누가 멈춰 줬으면 했다. 열쇠를 줄 테니, 갈 거면 단단히 준비하고 가라.'), [opt('열쇠를 받는다', [say(B, '광석은 캐는 대로 가져. 대신 욕심부리면 고블린이 몰려온다.')], [{ item: 'key_mine_key', qty: 1 }, { flag: 'mineKeyGiven' }]), shop, leave('아직은 이르다')]),
-      ];
-    }
-    return null;
-  },
-
-  mongle_meet(state) {
-    const M = 'mongle';
-    if (!owned(state, 'key_pudding')) {
-      return [tell('분홍 슬라임', '뽀잉? (분홍색 슬라임이 이쪽을 올려다본다. 배가 고픈 것 같다.)'), say('k', '…싸울 생각은 없어 보이는데.'), say('seria', '귀여워라! 뭔가 달콤한 걸 주면 친해질 수 있을까요? 여관의 로즈 아주머니라면 아실지도 몰라요.')];
-    }
-    return [
-      tell('분홍 슬라임', '뽀… 뽀잉!! (가방 쪽으로 온몸이 기울어진다.)'),
-      ask(say('seria', '푸딩 냄새를 맡았나 봐요! 어떡할까요?'), [
-        opt('푸딩을 건넨다', [
-          tell('분홍 슬라임', '(푸딩이 슬라임 안으로 사라졌다. 잠시 뒤, 온몸이 하트 모양으로 부르르 떨린다.)'), say('seria', '이름을 지어 줘야겠어요. 몽글몽글하니까… 몽글이!', 'heart'),
-          say(M, '뽀잉! (카이엔의 머리 위로 뛰어올랐다. 내려올 생각이 없다.)', '♪'),
-        ], [{ take: 'key_pudding', qty: 1 }, { recruit: 'mongle', level: 3 }, { flag: 'mongleJoined' }]),
-        leave('내가 먹는다 (…사실은 다음에 준다)'),
-      ]),
-    ];
-  },
-
-  garret_meet(state) {
-    if (state.flags.garretMet) return null;
-    const G = ['외눈의 사내', 'bandit_scout'];
-    const lost = Math.min(state.gold, 150);
-    return then([
-      say(G, '어이쿠! 미안, 미안. 앞을 반밖에 못 봐서 말이야.', 'sweat'), say('k', '괜찮아. 다친 데는….'), say(G, '없어, 없어. 좋은 하루 보내라고, 기사 나리!'),
-      ...(has(state, 'raven') ? [say('raven', '…카이엔. 주머니 확인해 봐.', '...')] : []), say('k', lost > 0 ? `지갑이… 가벼워졌다! (${lost} G를 잃었다)` : '지갑이…! 원래 비어 있었군.', '!'), say('seria', '저쪽이에요! 창고 쪽으로 달아났어요!'),
-    ], [{ gold: -lost }, { flag: 'garretMet' }, { flag: 'garretDebt', value: lost }]);
-  },
-
-  garret_ware(state) {
-    const f = state.flags;
-    const G = 'garret';
-    const debt = Number(f.garretDebt) || 0;
-    if (!f.garretBeaten) {
-      return [
-        say(G, '호오, 여기까지 따라왔어? 지갑 하나 때문에 이렇게 열심인 기사는 처음인데.'), ...(has(state, 'seria') ? [say('seria', '잠깐만요. 저 상자 뒤에… 아이들이 있어요.', '...')] : []),
-        ask(say(G, '돌려받고 싶으면 실력으로 가져가. 애들은 건드리지 말고.'), [
-          opt('그 조건이면 받아들이지', then([say(G, '좋아. 규칙이 있는 싸움은 오랜만이네!', '!')], [{ battle: 'grp_garret_duel', mode: 'normal', after: 'garret_after' }])), leave('지금은 물러난다'),
-        ]),
-      ];
-    }
-    if (owned(state, 'key_old_locket')) {
-      return [
-        say('k', '늪의 마녀가 이걸 갖고 있었어. 네 것인가?'), say(G, '…….', '...'), say(G, '…맞아. 뚜껑 안쪽, 왼쪽이 나고 오른쪽이 여동생이야. 십 년 만에 보는 얼굴이군.'),
-        ask(say(G, '창고 애들은 부두 사람들이 돌봐 주기로 했어. 나는 빚을 갚아야겠는데, 몸으로 때워도 되나?'), [
-          opt('지갑을 노리지 않는다면', [say(G, '약속하지. …네 지갑은 무게를 다 외워서 이제 재미도 없어.')], [{ take: 'key_old_locket', qty: 1 }, { gold: debt * 2 }, { recruit: 'garret', level: 5 }, { flag: 'garretJoined' }]), leave('조금 더 생각해 보지'),
-        ]),
-      ];
-    }
-    return [say(G, '또 왔어? 돈은 갚는다니까. 조금씩. 아주 조금씩.'), say(G, '늪의 마녀 그리멜다는 반짝이는 걸 모아. 내 로켓도 그 벽에 걸려 있을 거야. …찾아 달라는 말은 아니고.')];
-  },
-
-  garret_after(state) {
-    const G = 'garret';
-    return then([
-      say(G, '하아, 하아…. 졌다. 졌어. 그 검, 도둑 잡기엔 너무 아까운 거 아니야?', 'sweat'), say('k', '아이들 약값이었나.'), say(G, '…담요랑 빵도. 왜, 창피하게 만들 셈이야?'),
-      say(G, '나는 가렛. 십 년 전에 잃어버린 로켓을 찾고 있어. 늪의 마녀가 주워 갔다는 소문까지는 들었는데, 혼자서는 못 가겠더군.'),
-      ...(has(state, 'seria') ? [say('seria', '안개 늪이라면 실피드 숲 서쪽이에요. 카이엔, 우리….')] : []), say('k', '지나는 길이면 들러 보지.'),
-    ], [{ flag: 'garretBeaten' }, { bond: 'all', amount: 4 }]);
-  },
-
-  // ---- 리베른 ----
-  card_game(state) {
-    const n = Number(state.flags.riddles) || 0;
-    if (n >= RIDDLES.length) return [say(GENT, '카드를 다 뒤집으셨소. 이제 남은 건 하나, 삶이라는 수수께끼인데… 그건 나도 답을 모르오.')];
-    if (!nodeRested(state, 'card_game', 1)) return [say(GENT, '틀린 문제는 걸으면서 생각하는 법이오. 한바탕 싸우고 오시오.')];
-    const r = RIDDLES[n];
-    return [say(GENT, `내 카드에는 숫자 대신 수수께끼가 적혀 있소. 맞히면 상을 드리리다. (${n + 1}/${RIDDLES.length}장)`), ask({ ...say(GENT, r.q), choiceTitle: '카드를 고른다' }, r.a.map((label, i) => (i === r.ok
-      ? opt(label, [say(GENT, `정답이오! 약속대로 ${describe(r.prize)}${josa(describe(r.prize), '을', '를')} 드리지.`, '!')], [...r.prize, { flag: 'riddles', value: n + 1 }])
-      : opt(label, [say(GENT, '허허, 아깝소. 답은 늘 길 위에 있다오.')], [{ useNode: 'card_game' }])))) ];
-  },
-
-  stargazer(state) {
-    const OLD = ['별지기 노인', 'folk_keeper'];
-    if (state.flags.starMapFound) return [say(OLD, `탑은 잘 있던가? ${state.world.tower?.best ? `${state.world.tower.best}층까지 올랐다고 별들이 그러더군.` : '호수 한가운데, 다리 건너에 있네.'}`), say(OLD, '다섯 층마다 문지기가 바뀌지. 욕심은 배낭에 넣고, 겁은 주머니에 넣고 오르게. 겁은 꺼내 쓰기 쉬워야 하거든.')];
-    const right = ['배', '늑대', '왕관'];
-    const menu = (step, wrong) => {
-      const options = [['왕관', '배', '늑대'], ['늑대', '왕관', '배'], ['배', '왕관', '늑대']][step];
-      return [ask({ ...say(OLD, ['가장 먼저 떠오르는 별자리는?', '그다음은?', '새벽에 홀로 남는 것은?'][step]), choiceTitle: '별자리를 잇는다' }, options.map((label) => {
-        const ok = !wrong && label === right[step];
-        if (step < 2) return opt(label, menu(step + 1, !ok));
-        return ok
-          ? opt(label, [say(OLD, '…그래. 하늘을 읽을 줄 아는 눈이야. 이 지도를 가져가게. 탑의 문이 자네들을 알아볼 걸세.', '!')], [{ item: 'key_star_map', qty: 1 }, { flag: 'starMapFound' }])
-          : opt(label, [say(OLD, '차례가 틀렸네. 등대 선반에 내가 그린 그림을 다시 보고 오게.')]);
-      }))];
-    };
-    return [say(OLD, '호수 위의 탑이 보인다고? 요즘 젊은이치고 눈이 좋군.'), say(OLD, '탑의 문은 별자리가 떠오르는 차례를 아는 사람에게만 열린다네. 자네는 아는가?'), ...menu(0, false)];
-  },
-
-  fishing(state, ctx) {
-    if (!nodeRested(state, ctx.node.id, 2)) return [tell('낚시', '물결이 어지럽다. 조금 있다가 다시 오자.')];
-    const steps = fishStep(state, ctx, 0);
-    return [{ ...tell('낚시', '낚싯줄을 드리웠다. 물결이 잔잔하다….'), action: { type: 'effects', list: [{ useNode: ctx.node.id }] } }, ...steps];
-  },
-
-  // ---- 폐광 ----
-  ore_dig(state, ctx) {
-    if (!nodeRested(state, ctx.node.id, 4)) return [tell(ctx.node.name, '방금 캔 자리다. 벽이 다시 무르익으려면 시간이 걸리겠다.')];
-    const steps = digStep(state, ctx, 0);
-    return [{ ...tell(ctx.node.name, '벽에 붉은 결이 보인다. 곡괭이를 들었다.'), action: { type: 'effects', list: [{ useNode: ctx.node.id }] } }, ...steps];
-  },
-
-  mine_door(state) {
-    const name = '잠긴 안쪽 문';
-    if (!owned(state, 'key_mine_key')) return [tell(name, '녹슨 쇠문이 굳게 잠겨 있다. 문 너머에서 쿵, 쿵, 일정한 발소리가 들린다.'), say('k', '누군가 열쇠를 갖고 있을 텐데…. 마을 대장간에 물어보자.')];
-    return then([tell(name, '브론의 열쇠를 돌리자, 서른 해 묵은 빗장이 비명을 지르며 풀렸다.'), say('k', '발소리가 멈췄어. …우리가 온 걸 알아챘군.')], [{ flag: 'mineDoorOpen' }, { sfx: 'switch' }]);
-  },
-
-  song_sheet(state, ctx) {
-    return then([tell('바람에 날린 종이', '먼지 속에 악보 한 장이 떨어져 있다. 마지막 줄만 다른 사람의 글씨다.'), say('seria', '광장의 음유시인님이 찾던 게 이걸까요?')], [{ item: 'key_song_sheet', qty: 1 }, { doneNode: ctx.node.id }]);
-  },
-
-  mimic_chest(state, ctx) {
-    const { node } = ctx;
-    const fight = (mode) => [{ doneNode: node.id }, { battle: 'grp_mimic', mode }];
-    return [...(has(state, 'garret') ? [say('garret', '잠깐. 경첩이 숨을 쉬고 있어. 저건 상자가 아니야.', '!')] : []), ask(tell(node.name, '먼지 쌓인 상자가 덩그러니 놓여 있다. 왠지 주위에만 발자국이 없다.'), [
-      opt('그냥 연다', then([tell(node.name, '상자가 먼저 입을 열었다!')], fight('ambush'))),
-      opt('살짝 두드려 본다', [tell(node.name, '똑똑. …안에서 "없는데요" 하는 소리가 났다.'), ask(tell(node.name, '어떻게 할까?'), [opt('힘껏 걷어찬다', then([tell(node.name, '"아야!" 상자가 이빨을 드러냈다! 놀란 쪽은 저쪽이다.')], fight('preemptive'))), leave('예의 바르게 물러난다')])]),
-      has(state, 'garret') && opt('가렛에게 맡긴다', then([say('garret', '자물쇠 대신 턱을 따 주지. 하나, 둘….'), tell(node.name, '상자가 비명을 지르며 벌떡 일어섰다!')], fight('preemptive'))), leave('건드리지 않는다'),
-    ])];
-  },
-
-  // ---- 늪과 숲 ----
-  old_shrine(state, ctx) {
-    const { node, rng } = ctx;
-    const blood = ['eq_relic_lion', 'eq_relic_fang', 'eq_relic_wall'][Math.floor(rng.next() * 3)];
-    const done = { doneNode: node.id };
-    return [ask(tell(node.name, '이끼 낀 제단에 세 개의 그릇이 놓여 있다. 하나에는 동전이, 하나에는 마른 핏자국이, 하나에는 아무것도 없다.'), [
-      { ...opt('금화를 올린다 (200 G)', [tell(node.name, '금화가 물처럼 녹아 사라지고, 그릇에 맑은 영약이 고였다.')], [{ gold: -200 }, { item: 'it_elixir', qty: 1 }, { item: 'it_revive_leaf', qty: 1 }, done]), disabled: state.gold < 200 },
-      opt('피를 한 방울 떨어뜨린다 (전원 HP -35%)', [tell(node.name, `제단이 붉게 달아오르더니, ${itemName(blood)}${josa(itemName(blood), '이', '가')} 떠올랐다.`)], [{ hurt: 0.35 }, { item: blood, qty: 1 }, done]),
-      has(state, 'aira') && opt('아이라에게 문자를 읽어 달라 한다', [say('aira', '잠깐만요. "세 그릇은 하나다. 빈 그릇에 이름을 담아라." …이름? 아이라!'), tell(node.name, '빈 그릇에 별빛이 차올랐다. 제단이 만족한 듯 낮게 울린다.')], [{ rest: 1 }, { item: 'mat_star_ore', qty: 1 }, { bond: 'aira', amount: 12 }, done]),
-      opt('조용히 기도한다', [tell(node.name, '따뜻한 바람이 지나갔다. 모두의 상처가 아물었다.')], [{ rest: 1 }, { sfx: 'heal' }, done]), leave('그냥 지나간다'),
-    ])];
-  },
-
-  cursed_spring(state, ctx) {
-    const { node, rng } = ctx;
-    const good = rng.chance(0.55);
-    const coin = rng.pick([{ item: 'it_ether_high', qty: 1 }, { item: 'mat_mana_shard', qty: 2 }, { item: 'it_spirit_tonic', qty: 1 }]);
-    const done = { doneNode: node.id };
-    return [ask(tell(node.name, '물이 소리 없이 차오르고 있다. 바닥에 무언가 반짝인다. 냄새는… 나쁘지 않다.'), [
-      opt('마셔 본다', good ? [tell(node.name, '달다! 온몸에 힘이 돈다.')] : [tell(node.name, '…쓰다. 속이 뒤집힌다! 모두 잠시 주저앉았다.')], good ? [{ rest: 1 }, { item: 'it_ether_high', qty: 1 }, done] : [{ hurt: 0.3 }, done]),
-      opt('동전을 던진다 (10 G)', [tell(node.name, `퐁. 잠시 뒤 물속에서 ${describe([coin])}${josa(describe([coin]), '이', '가')} 떠올랐다. 거스름돈인 모양이다.`)], [{ gold: -10 }, coin, done]),
-      has(state, 'seria') && opt('세리아에게 정화를 부탁한다', [say('seria', '루미나시여, 이 물이 본래의 얼굴을 찾게 하소서.'), tell(node.name, '검은 기운이 걷히고, 바닥의 보물이 드러났다!')], [{ rest: 0.5 }, { item: 'it_elixir', qty: 1 }, { bond: 'seria', amount: 10 }, done]),
-      has(state, 'mongle') && opt('몽글이가 뛰어든다', [say('mongle', '뽀잉!! (물을 전부 마셔 버렸다. 바닥에 있던 것들이 몸속에서 짤랑거린다.)')], [{ gold: 260 }, { item: 'mat_mana_shard', qty: 2 }, { bond: 'mongle', amount: 12 }, done]), leave('물러선다'),
-    ])];
-  },
-
-  // ---- 묘역 ----
-  coffin(state, ctx) {
-    const { node, rng } = ctx;
-    const prize = rng.pick(['eq_skull_mask', 'eq_frost_glaive', 'eq_relic_gale']);
-    const done = { doneNode: node.id };
-    const angry = rng.chance(0.6);
-    return [ask(tell(node.name, '뚜껑 틈으로 찬 김이 새어 나온다. 안쪽에서 손톱으로 긁는 소리가 난다.'), [
-      opt('뚜껑을 연다', angry ? then([tell(node.name, '얼어붙은 근위병들이 일어섰다! "…교대 시간… 아니다…."')], [done, { item: prize, qty: 1 }, { battle: 'grp_crypt_guard', mode: 'normal' }]) : [tell(node.name, `안에는 아무도 없었다. 대신 ${itemName(prize)}${josa(itemName(prize), '이', '가')} 놓여 있다.`)], angry ? [] : [{ item: prize, qty: 1 }, done]),
-      has(state, 'ellen') && opt('엘렌이 노래를 불러 준다', [say('ellen', '긴 밤이었죠. 이 노래가 끝나면 아침이에요.', '♪'), tell(node.name, `긁는 소리가 멎었다. 뚜껑이 스스로 열리고, 잠든 기사가 ${itemName(prize)}${josa(itemName(prize), '을', '를')} 내밀고 있다.`)], [{ item: prize, qty: 1 }, { item: 'mat_mana_shard', qty: 2 }, { bond: 'ellen', amount: 12 }, done]),
-      has(state, 'marco') && opt('마르코가 경례한다', [say('marco', '엘름하트 경비대 마르코, 교대하러 왔습니다! 이제 쉬셔도 됩니다!'), tell(node.name, `안에서 딱, 하고 뒤꿈치 붙이는 소리가 났다. 뚜껑 위에 ${itemName(prize)}${josa(itemName(prize), '이', '가')} 놓였다.`)], [{ item: prize, qty: 1 }, { bond: 'marco', amount: 12 }, done]), leave('그냥 둔다'),
-    ])];
-  },
-
-  // ---- 시련의 탑 ----
-  tower_altar(state) {
-    const t = getTower(state);
-    const from = Math.floor(t.best / 5) * 5 + 1;
-    const start = (floor) => [{ tower: { floor, pot: { gold: 0, items: {} } } }, climb(floor)];
-    const prizes = Object.entries(TOWER_FIRST_PRIZES).map(([f, id]) => `${f}층 ${t.best >= Number(f) ? '(받음)' : itemName(id)}`).join(' · ');
-    return [ask({ ...tell(STELE, t.best ? `제단의 별이 ${Math.min(t.best, 30)}개 켜져 있다. 최고 기록은 ${t.best}층.` : '제단에 별 모양의 홈이 파여 있다. 손을 얹으면 계단이 나타날 것 같다.'), choiceTitle: '시련의 탑' }, [
-      opt('1층부터 도전한다', null, start(1)), from > 1 && opt(`${from}층부터 도전한다`, null, start(from)), opt('첫 돌파 선물을 본다', [tell(STELE, prizes)]), leave('돌아간다'),
-    ])];
-  },
-
-  tower_next(state) {
-    const t = getTower(state);
-    const floor = t.floor;
-    const reward = towerFloorReward(floor);
-    const first = floor > t.best ? TOWER_FIRST_PRIZES[floor] : null;
-    const items = { ...t.pot.items };
-    for (const [id, n] of Object.entries(reward.items)) items[id] = (items[id] || 0) + n;
-    const pot = { gold: t.pot.gold + reward.gold, items };
-    const gain = [{ tower: { best: Math.max(t.best, floor), pot } }, { rest: floor % 5 === 0 ? 1 : 0.2 }, ...(first ? [{ item: first, qty: 1, title: `${floor}층 첫 돌파!` }] : [])];
-    const claim = [{ gold: pot.gold }, ...Object.entries(items).map(([item, qty]) => ({ item, qty })), { tower: { floor: 0, pot: { gold: 0, items: {} } } }, { sfx: 'chest' }];
-    return [{ ...tell(`시련의 탑 ${floor}층 돌파`, floor % 5 === 0 ? '수문장이 빛으로 흩어졌다. 별빛이 모두의 상처를 씻어 준다.' : '계단 위에서 새로운 별이 켜졌다. 숨을 조금 고른다.'), onEnter: { type: 'effects', list: gain } },
-      ask({ ...tell(STELE, `지금까지 모은 것: ${potText(pot)}`), choiceTitle: floor % 5 === 4 ? '다음은 수문장이다' : '더 오를까?' }, [opt(`${floor + 1}층으로 오른다`, null, [{ tower: { floor: floor + 1 } }, climb(floor + 1)]), { ...opt('모은 것을 들고 내려간다', null, claim), isCancel: true }])];
-  },
-});
-
-const FRESH = {
-  marco_talk: (s) => s.flags.ravenJoined && !s.flags.marcoJoined,
-  ellen_talk: (s) => !s.flags.ellenJoined && (owned(s, 'key_song_sheet') > 0 || (s.flags.ravenJoined && !s.flags.ellenAsked)),
-  bron_talk: (s) => !s.flags.bronJoined && ((s.flags.ravenJoined && !s.flags.mineKeyGiven) || s.flags.golemDefeated),
-  garret_ware: (s) => !s.flags.garretBeaten || owned(s, 'key_old_locket') > 0,
-  mongle_meet: (s) => owned(s, 'key_pudding') > 0,
-  stargazer: (s) => !s.flags.starMapFound,
-  inn_elm: (s) => !s.flags.mongleJoined && !owned(s, 'key_pudding') && owned(s, 'mat_slime_jelly') >= 3,
-};
-
-/** 말을 걸면 새 일이 벌어지는 사람인지 (머리 위 말풍선 표시) */
-function isEventFresh(eventId, state) {
-  return Boolean(FRESH[eventId]?.(state));
-}
-
-function buildEvent(eventId, state, ctx) {
-  return EVENTS[eventId]?.(state, ctx) || null;
-}
-
-__exports.nodeRested = nodeRested;
-__exports.TOWER_FIRST_PRIZES = TOWER_FIRST_PRIZES;
-__exports.getTower = getTower;
-__exports.towerFloorReward = towerFloorReward;
-__exports.EVENTS = EVENTS;
-__exports.isEventFresh = isEventFresh;
-__exports.buildEvent = buildEvent;
 
   });
 
@@ -9896,6 +11057,34 @@ function drawGuideMarker(ctx, sx, sy, time, lift = 0) {
   }
 }
 
+/**
+ * 목표가 화면 밖에 있을 때 주인공 둘레에서 그쪽을 가리키는 금빛 갈매기표.
+ * 미니맵을 열지 않아도 어느 쪽으로 걸으면 되는지 보이게 한다.
+ */
+function drawGuidePointer(ctx, cx, cy, angle, time) {
+  const radius = 30 + Math.sin(time * 4) * 2;
+  const x = cx + Math.cos(angle) * radius;
+  const y = cy + Math.sin(angle) * radius;
+  if (typeof ctx.translate !== 'function' || typeof ctx.rotate !== 'function' || typeof ctx.beginPath !== 'function') return;
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.rotate(angle);
+  ctx.globalAlpha = 0.78 + 0.22 * Math.sin(time * 4);
+  ctx.beginPath();
+  ctx.moveTo(7, 0);
+  ctx.lineTo(-5, -6);
+  ctx.lineTo(-2, 0);
+  ctx.lineTo(-5, 6);
+  ctx.closePath();
+  ctx.fillStyle = '#4a2a0c';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#4a2a0c';
+  ctx.stroke();
+  ctx.fillStyle = '#ffc94a';
+  ctx.fill();
+  ctx.restore();
+}
+
 /** 새 이야기가 있는 주민 머리 위의 작은 말풍선. */
 function drawTalkBubble(ctx, cx, y, time) {
   const bob = Math.round(Math.sin(time * 2.6 + cx) * 2) / 2;
@@ -9941,6 +11130,7 @@ __exports.drawDarkness = drawDarkness;
 __exports.drawGlow = drawGlow;
 __exports.drawMoveMarker = drawMoveMarker;
 __exports.drawGuideMarker = drawGuideMarker;
+__exports.drawGuidePointer = drawGuidePointer;
 __exports.drawTalkBubble = drawTalkBubble;
 
   });
@@ -15973,177 +17163,6 @@ __exports.getDefeatAlpha = getDefeatAlpha;
 
   });
 
-  // --- src/data/quests.mjs ---
-  __define('src/data/quests.mjs', function(__require, __exports) {
-// Guild quest definitions for 《홍연의 성흔: 에스텔리아 연대기》
-
-const QUESTS = Object.freeze({
-  q_slime_hunt: {
-    id: 'q_slime_hunt',
-    title: '바람결 가도의 슬라임 토벌',
-    giverNpcId: 'npc_guild_greg',
-    client: '경비대원 마르코',
-    recommendedLevel: 1,
-    type: 'kill',
-    targetId: 'slime_azure',
-    requiredCount: 3,
-    rewardGold: 180,
-    rewardXp: 80,
-    rewardItems: [{ itemId: 'it_herb_medium', qty: 2 }],
-    desc: '바람결 가도에 출몰하는 푸른 슬라임 3마리를 처치하고 길드장 그레그에게 보고하자.',
-  },
-
-  q_herb_gather: {
-    id: 'q_herb_gather',
-    title: '달빛약초 채집 의뢰',
-    giverNpcId: 'npc_guild_greg',
-    client: '도구상 마리나',
-    recommendedLevel: 2,
-    type: 'collect',
-    targetId: 'key_moon_herb',
-    requiredCount: 2,
-    rewardGold: 220,
-    rewardXp: 110,
-    rewardItems: [{ itemId: 'it_ether_small', qty: 3 }],
-    desc: '바람결 가도 강가에서 자라는 달빛약초 2송이를 채집해 길드에 전달하자.',
-  },
-
-  q_lost_lockbox: {
-    id: 'q_lost_lockbox',
-    title: '실피드 숲의 분실된 보물함',
-    giverNpcId: 'npc_guild_greg',
-    client: '엘름하트 상단',
-    recommendedLevel: 4,
-    type: 'collect',
-    targetId: 'key_merchant_lockbox',
-    requiredCount: 1,
-    rewardGold: 420,
-    rewardXp: 190,
-    rewardItems: [{ itemId: 'eq_power_crest', qty: 1 }],
-    desc: '실피드 정령의 숲 동쪽 공터에 떨어진 상단의 보물함을 회수해 오자.',
-  },
-
-  q_ancient_tablets: {
-    id: 'q_ancient_tablets',
-    title: '잿빛 유적의 고대 비문 조사',
-    giverNpcId: 'npc_guild_greg',
-    client: '성당 사제 알렌',
-    recommendedLevel: 7,
-    type: 'interact',
-    targetIds: ['node_tablet_1', 'node_tablet_2', 'node_tablet_3'],
-    requiredCount: 3,
-    rewardGold: 650,
-    rewardXp: 350,
-    rewardItems: [{ itemId: 'eq_crimson_pendant', qty: 1 }],
-    desc: '잿빛 고대 유적에 흩어진 고대 비문 3기를 모두 조사해 성흔의 기록을 해독하자.',
-  },
-
-  // =======================================================================
-  // v9 의뢰. requires 표시가 켜지면 게시판에 붙는다.
-  //   collect + live  가방에 든 수를 그대로 센다 (팔거나 쓰면 줄어든다)
-  //   flag            이미 해낸 일이면 맡자마자 보고할 수 있다
-  //   tower           시련의 탑에서 오른 가장 높은 층
-  // =======================================================================
-  q_wolf_hides: {
-    id: 'q_wolf_hides', title: '겨울 외투가 모자라요', giverNpcId: 'npc_guild_greg', client: '빵집 주인 소피', recommendedLevel: 4, requires: 'ravenJoined',
-    type: 'collect', live: true, targetId: 'mat_beast_hide', requiredCount: 4,
-    rewardGold: 260, rewardXp: 130, rewardItems: [{ itemId: 'eq_swift_anklet', qty: 1 }],
-    desc: '올겨울은 유난히 길 거라고 한다. 은월 호수의 늑대에게서 질긴 가죽 4장을 모아 오자. 남는 털은 화덕 앞 고양이 몫이다.',
-  },
-  q_goblin_miners: {
-    id: 'q_goblin_miners', title: '밤마다 울리는 곡괭이', giverNpcId: 'npc_guild_greg', client: '장로 하워드', recommendedLevel: 4, requires: 'ravenJoined',
-    type: 'kill', targetId: 'goblin_miner', requiredCount: 5,
-    rewardGold: 320, rewardXp: 160, rewardItems: [{ itemId: 'it_thunder_bomb', qty: 3 }],
-    desc: '문 닫은 지 서른 해 된 폐광에서 밤마다 곡괭이 소리가 들린다. 고블린 광부 5마리를 몰아내고 마을이 잠들 수 있게 해 주자.',
-  },
-  q_iron_ore: {
-    id: 'q_iron_ore', title: '토비의 첫 작품', giverNpcId: 'npc_guild_greg', client: '견습 대장장이 토비', recommendedLevel: 4, requires: 'mineKeyGiven',
-    type: 'collect', live: true, targetId: 'mat_iron_ore', requiredCount: 6,
-    rewardGold: 280, rewardXp: 140, rewardItems: [{ itemId: 'eq_clear_orb', qty: 1 }],
-    desc: '스승 몰래 처음으로 제 검을 벼려 보려는 토비에게 철광석 6개가 필요하다. 폐광의 벽을 캐거나 고블린 광부에게서 얻을 수 있다.',
-  },
-  q_gold_slime: {
-    id: 'q_gold_slime', title: '반짝이는 소문', giverNpcId: 'npc_guild_greg', client: '떠돌이 상인 루포', recommendedLevel: 5, requires: 'ravenJoined',
-    type: 'kill', targetId: 'slime_gold', requiredCount: 1,
-    rewardGold: 500, rewardXp: 220, rewardItems: [{ itemId: 'eq_treasure_compass', qty: 1 }],
-    desc: '바람결 가도 서쪽 풀밭에 이따금 황금 슬라임이 나타난다. 겁이 많아 두 번 움직이면 달아나니, 차례를 앞당겨 단번에 잡아야 한다.',
-  },
-  q_red_mane: {
-    id: 'q_red_mane', title: '붉은 갈기를 쫓아', giverNpcId: 'npc_guild_greg', client: '활을 내려놓은 사냥꾼', recommendedLevel: 6, requires: 'ravenJoined',
-    type: 'flag', flag: 'alphaDefeated', requiredCount: 1,
-    rewardGold: 480, rewardXp: 240, rewardItems: [{ itemId: 'eq_long_watch', qty: 1 }],
-    desc: '은월 호수의 깊은 숲에 늑대 무리의 우두머리가 산다. 사냥꾼 셋이 쫓다가 셋 다 활을 내려놓았다. 그들이 내려놓은 활이 이번 보상이다.',
-  },
-  q_mine_heart: {
-    id: 'q_mine_heart', title: '폐광의 마지막 교대', giverNpcId: 'npc_guild_greg', client: '대장장이 브론', recommendedLevel: 6, requires: 'mineKeyGiven',
-    type: 'flag', flag: 'golemDefeated', requiredCount: 1,
-    rewardGold: 560, rewardXp: 280, rewardItems: [{ itemId: 'eq_hourglass', qty: 1 }],
-    desc: '폐광 깊은 곳의 파수 골렘은 광부들이 모두 떠난 뒤에도 자리를 지킨다. 이제 쉬어도 된다고 알려 주자. 말로는 듣지 않을 것이다.',
-  },
-  q_lake_moon: {
-    id: 'q_lake_moon', title: '달을 먹는 여왕', giverNpcId: 'npc_guild_greg', client: '리베른 어부 조합', recommendedLevel: 6, requires: 'treantDefeated',
-    type: 'flag', flag: 'lakeQueenDefeated', requiredCount: 1,
-    rewardGold: 620, rewardXp: 320, rewardItems: [{ itemId: 'eq_relic_bond', qty: 1 }],
-    desc: '은월 호수에 비치던 달이 밤마다 한 조각씩 줄어든다. 달빛이 없으면 고기가 오르지 않는다. 호수 한가운데의 여왕을 만나 보자.',
-  },
-  q_swamp_hag: {
-    id: 'q_swamp_hag', title: '돌아오지 않는 물건들', giverNpcId: 'npc_guild_greg', client: '도구상 마리나', recommendedLevel: 7, requires: 'treantDefeated',
-    type: 'flag', flag: 'hagDefeated', requiredCount: 1,
-    rewardGold: 680, rewardXp: 340, rewardItems: [{ itemId: 'eq_relic_mirror', qty: 1 }],
-    desc: '안개 늪을 지난 이들은 꼭 하나씩 물건을 잃어버린다. 등불 셋을 바른 차례로 켜면 마녀의 오두막으로 가는 길이 열린다고 한다.',
-  },
-  q_zealots: {
-    id: 'q_zealots', title: '제 손으로 새긴 흉터', giverNpcId: 'npc_guild_greg', client: '성당 사제 알렌', recommendedLevel: 8, requires: 'treantDefeated',
-    type: 'kill', targetId: 'cult_zealot', requiredCount: 6,
-    rewardGold: 800, rewardXp: 420, rewardItems: [{ itemId: 'mat_star_ore', qty: 3 }],
-    desc: '성흔교단의 광신도들이 유적 둘레를 떠돈다. 성흔을 흉내 낸 흉터가 그들을 태우고 있다. 6명을 멈춰 세워 더 다치지 않게 하자.',
-  },
-  q_crypt_king: {
-    id: 'q_crypt_king', title: '왕에게 전할 말', giverNpcId: 'npc_guild_greg', client: '이름 없는 편지', recommendedLevel: 9, requires: 'treantDefeated',
-    type: 'flag', flag: 'cryptKingDefeated', requiredCount: 1,
-    rewardGold: 1200, rewardXp: 620, rewardItems: [{ itemId: 'eq_sage_mitre', qty: 1 }],
-    desc: '“폐하, 저희는 모두 무사히 강을 건넜습니다. 이제 주무십시오.” 삼백 년 전의 편지가 이제야 도착했다. 잿빛 유적 아래 묘역의 왕에게 전하자.',
-  },
-  q_keeper_supper: {
-    id: 'q_keeper_supper', title: '별지기의 저녁', giverNpcId: 'npc_guild_greg', client: '등대의 별지기', recommendedLevel: 5, requires: 'treantDefeated',
-    type: 'collect', live: true, targetId: 'it_grilled_fish', requiredCount: 2,
-    rewardGold: 240, rewardXp: 180, rewardItems: [{ itemId: 'it_elixir', qty: 1 }],
-    desc: '별만 보느라 끼니를 거르는 별지기에게 구운 물고기 2마리를 가져다주자. 호수나 항구의 낚시터에서 직접 낚으면 된다.',
-  },
-  q_tower_ten: {
-    id: 'q_tower_ten', title: '별에 닿는 계단', giverNpcId: 'npc_guild_greg', client: '등대의 별지기', recommendedLevel: 11, requires: 'starMapFound',
-    type: 'tower', requiredCount: 10,
-    rewardGold: 2000, rewardXp: 900, rewardItems: [{ itemId: 'eq_star_robe', qty: 1 }],
-    desc: '별자리 지도가 가리킨 시련의 탑. 10층에 올라 밤하늘이 어떻게 보이는지 들려주자. 별지기는 다리가 아파 3층까지밖에 못 가 봤다.',
-  },
-});
-
-function getQuest(id) {
-  return QUESTS[id] || null;
-}
-
-function getAllQuests() {
-  return Object.values(QUESTS);
-}
-
-/** 지금까지 해낸 만큼. 가방·표시·탑처럼 스스로 변하는 의뢰는 그때그때 센다. */
-function getQuestProgress(state, questOrId) {
-  const q = typeof questOrId === 'string' ? QUESTS[questOrId] : questOrId;
-  if (!q) return 0;
-  let n = state?.quests?.progress?.[q.id] || 0;
-  if (q.live) n = state?.inventory?.[q.targetId] || 0;
-  else if (q.type === 'flag') n = state?.flags?.[q.flag] ? q.requiredCount : 0;
-  else if (q.type === 'tower') n = state?.world?.tower?.best || 0;
-  return Math.min(q.requiredCount || 1, n);
-}
-
-__exports.QUESTS = QUESTS;
-__exports.getQuest = getQuest;
-__exports.getAllQuests = getAllQuests;
-__exports.getQuestProgress = getQuestProgress;
-
-  });
-
   // --- src/data/shops.mjs ---
   __define('src/data/shops.mjs', function(__require, __exports) {
 /** 가게마다의 이름과 물건. 이야기가 나아갈수록 좋은 물건이 들어온다. */
@@ -16251,6 +17270,8 @@ class WorldEngine {
     this._stepAccum = 0;
     /** 클릭 이동: { path:[{x,y}], goal:{x,y}, face:{x,y}|null, stuck:number } */
     this.moveTarget = null;
+    /** 마지막 클릭 이동이 끝난 까닭: arrived(도착) input(손으로 움직임) stuck(막힘) cleared map */
+    this.moveEndReason = null;
   }
 
   grantPostBattleGrace(seconds = 2.0) {
@@ -16679,7 +17700,34 @@ class WorldEngine {
   }
 
   clearMoveTarget() {
+    if (this.moveTarget) this.moveEndReason = 'cleared';
     this.moveTarget = null;
+  }
+
+  /**
+   * 길 안내 지점(objective.getGuidePoint)까지 걷는다. 사람·조사 지점은 옆까지 가서 말을 걸고,
+   * 출구는 밟고 지나간다. 보스가 기다리는 자리(zone)는 들어서기 두 칸 앞에서 멈춘다.
+   * @returns {true|false|'near'} 걷기 시작했으면 true, 이미 보스 자리 앞이면 'near'
+   */
+  walkToGuide(state, guide) {
+    const map = this.getMapForState(state);
+    if (!map || !guide || !Number.isFinite(guide.x) || !Number.isFinite(guide.y)) return false;
+    if (!guide.zone) return this.setMoveTarget(state, guide.x * TILE_SIZE + TILE_SIZE / 2, guide.y * TILE_SIZE + TILE_SIZE / 2);
+    const { x, y, w, h } = guide.zone;
+    const goals = [];
+    for (let ty = y; ty < y + h; ty += 1) {
+      for (let tx = x; tx < x + w; tx += 1) if (!this.isTileSolid(state, map, tx, ty)) goals.push({ x: tx, y: ty });
+    }
+    if (goals.length === 0) return false;
+    const path = this.findPath(state, map, this._playerTile(state), goals, goals[0]);
+    if (!path) return false;
+    const stop = path.slice(0, Math.max(0, path.length - 2));
+    if (stop.length === 0) {
+      this.moveTarget = null;
+      return 'near';
+    }
+    this.moveTarget = { path: stop, goal: stop[stop.length - 1], face: null, stuck: 0 };
+    return true;
   }
 
   /** 예약된 길을 따라갈 방향. 도착하면 null을 돌려주고, 조사 대상이 있으면 arrived로 알린다. */
@@ -16828,12 +17876,14 @@ class WorldEngine {
     let dy = move.dy;
     let autoSprint = false;
     if (dx !== 0 || dy !== 0) {
+      if (this.moveTarget) this.moveEndReason = 'input';
       this.moveTarget = null; // 직접 조작이 항상 우선한다
     } else if (this.moveTarget) {
       const steer = this._steerAlongPath(state);
       if (steer?.arrived) {
         const face = this.moveTarget.face;
         this.moveTarget = null;
+        this.moveEndReason = 'arrived';
         if (face) {
           let fx = face.x * TILE_SIZE;
           let fy = face.y * TILE_SIZE;
@@ -16887,6 +17937,7 @@ class WorldEngine {
         if (this.moveTarget.stuck > 0.35) {
           const { goal } = this.moveTarget;
           this.moveTarget = null;
+          this.moveEndReason = 'stuck';
           if (!this._repathed) {
             this._repathed = true;
             this.setMoveTarget(state, goal.x * TILE_SIZE + 1, goal.y * TILE_SIZE + 1);
@@ -17720,6 +18771,7 @@ const {
   drawGlow,
   drawGroundShadow,
   drawGuideMarker,
+  drawGuidePointer,
   drawMeadowDetail,
   drawMoveMarker,
   drawTalkBubble,
@@ -17931,6 +18983,9 @@ function normalizeCellList(collection) {
   }
   return out;
 }
+
+/** 목표가 이 칸 수보다 멀면 주인공 둘레에 방향 표시를 띄운다. */
+const GUIDE_POINTER_MIN_TILES = 6;
 
 class Renderer {
   constructor(displayCanvas, assets = globalThis.__GAME_ASSETS__) {
@@ -19461,13 +20516,15 @@ class Renderer {
     if (guide && Number.isFinite(guide.x) && Number.isFinite(guide.y)) {
       const onNpc = (liveNpcs || []).some((n) => Math.round(safeNum(n.px, 0) / TILE_SIZE) === guide.x && Math.round(safeNum(n.py, 0) / TILE_SIZE) === guide.y);
       const onSwitch = switchList.some((s) => s && s.x === guide.x && s.y === guide.y);
-      drawGuideMarker(
-        ctx,
-        snapHd(guide.x * TILE_SIZE - camX),
-        snapHd(guide.y * TILE_SIZE - camY),
-        safeTime,
-        onNpc ? 30 : onSwitch ? 20 : 0
-      );
+      const gx = guide.x * TILE_SIZE - camX;
+      const gy = guide.y * TILE_SIZE - camY;
+      drawGuideMarker(ctx, snapHd(gx), snapHd(gy), safeTime, onNpc ? 30 : onSwitch ? 20 : 0);
+      // 목표가 멀면(화면 밖이거나 창에 가려 안 보일 수 있다) 주인공 둘레에 방향 표시
+      const hx = safeNum(gameState?.world?.x, 0) - camX + TILE_SIZE / 2;
+      const hy = safeNum(gameState?.world?.y, 0) - camY + TILE_SIZE / 2;
+      const ax = gx + TILE_SIZE / 2 - hx;
+      const ay = gy + TILE_SIZE / 2 - hy;
+      if (Math.hypot(ax, ay) > GUIDE_POINTER_MIN_TILES * TILE_SIZE) drawGuidePointer(ctx, hx, hy, Math.atan2(ay, ax), safeTime);
     }
 
     // 6. World Particles & Screen Overlays
@@ -20784,6 +21841,26 @@ const ARRANGEMENT = Object.freeze([
   Object.freeze({ lead: 1, harmony: 0.5, arp: 0.5, drums: 1 }),
 ]);
 
+/** 배경 음악과 효과음 통로의 기본 크기. 설정의 크기(0~1.5)는 여기에 곱한다. */
+const BGM_BUS_GAIN = 0.34;
+const SFX_BUS_GAIN = 0.68;
+const MAX_CHANNEL_VOLUME = 1.5;
+
+/** 저장의 options에 남는 소리 설정과, 그 값을 엔진에 넣는 방법. 값이 없으면 엔진의 지금 값을 그대로 둔다. */
+const SOUND_OPTION_KEYS = Object.freeze(['volume', 'bgmVolume', 'sfxVolume']);
+
+function applySoundOptions(engine, options = {}) {
+  if (!engine || !options) return;
+  if (options.volume !== undefined) engine.setVolume?.(options.volume);
+  if (options.bgmVolume !== undefined) engine.setBgmVolume?.(options.bgmVolume);
+  if (options.sfxVolume !== undefined) engine.setSfxVolume?.(options.sfxVolume);
+}
+
+const clampChannel = (v) => {
+  const num = Number(v);
+  return Number.isFinite(num) ? Math.max(0, Math.min(MAX_CHANNEL_VOLUME, num)) : null;
+};
+
 class SoundEngine {
   constructor() {
     this.ctx = null;
@@ -20794,6 +21871,8 @@ class SoundEngine {
 
     this.muted = false;
     this.volume = 0.45;
+    this.bgmVolume = 1;
+    this.sfxVolume = 1;
     this.currentBgmId = null;
     this.stepIndex = 0;
     this.loopIndex = 0;
@@ -20823,8 +21902,8 @@ class SoundEngine {
         this.sfxGain = this.ctx.createGain();
 
         this.masterGain.gain.value = this.muted ? 0 : this.volume;
-        this.bgmGain.gain.value = 0.34;
-        this.sfxGain.gain.value = 0.68;
+        this.bgmGain.gain.value = BGM_BUS_GAIN * this.bgmVolume;
+        this.sfxGain.gain.value = SFX_BUS_GAIN * this.sfxVolume;
 
         this.bgmGain.connect(this.masterGain);
         this.sfxGain.connect(this.masterGain);
@@ -20906,14 +21985,33 @@ class SoundEngine {
     this._applyMasterGain();
   }
 
+  /** 배경 음악 크기(0~1.5, 보통 1). 전체 크기에 곱해진다. */
+  setBgmVolume(v) {
+    const num = clampChannel(v);
+    if (num === null) return;
+    this.bgmVolume = num;
+    this._applyGain(this.bgmGain, BGM_BUS_GAIN * num);
+  }
+
+  /** 효과음 크기(0~1.5, 보통 1). 0이면 효과음을 만들지 않는다. */
+  setSfxVolume(v) {
+    const num = clampChannel(v);
+    if (num === null) return;
+    this.sfxVolume = num;
+    this._applyGain(this.sfxGain, SFX_BUS_GAIN * num);
+  }
+
   _applyMasterGain() {
-    if (!this.ctx || !this.masterGain) return;
-    const target = this.muted ? 0 : this.volume;
+    this._applyGain(this.masterGain, this.muted ? 0 : this.volume);
+  }
+
+  _applyGain(node, target) {
+    if (!this.ctx || !node) return;
     const now = this.ctx.currentTime || 0;
     try {
-      this.masterGain.gain.setValueAtTime(target, now);
+      node.gain.setValueAtTime(target, now);
     } catch {
-      this.masterGain.gain.value = target;
+      node.gain.value = target;
     }
   }
 
@@ -21227,7 +22325,7 @@ class SoundEngine {
 
   playSfx(sfxId) {
     if (this._disposed || !SFX_IDS.includes(sfxId)) return;
-    if (!this.ctx || !this.sfxGain || this._paused) return;
+    if (!this.ctx || !this.sfxGain || this._paused || this.sfxVolume <= 0) return;
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
@@ -21441,6 +22539,8 @@ class SoundEngine {
   }
 }
 
+__exports.SOUND_OPTION_KEYS = SOUND_OPTION_KEYS;
+__exports.applySoundOptions = applySoundOptions;
 __exports.SoundEngine = SoundEngine;
 
   });
@@ -23542,733 +24642,6 @@ __exports.trySteal = trySteal;
 __exports.advanceAlly = advanceAlly;
 __exports.applySkillAftermath = applySkillAftermath;
 __exports.applyRegenStatus = applyRegenStatus;
-
-  });
-
-  // --- src/data/enemyTuning.mjs ---
-  __define('src/data/enemyTuning.mjs', function(__require, __exports) {
-/**
- * 적의 성장 곡선. 원래 수치는 장비가 세 칸뿐이던 때의 것이어서,
- * 다섯 칸과 강화·세트를 갖춘 지금의 파티에 맞춰 레벨이 높을수록 크게 끌어올린다.
- * 보스는 체력을 줄이는 대신 더 자주, 더 세게 움직인다.
- */
-const BOSS = Object.freeze({
-  boss_corrupted_treant: { hp: 1.2, might: 1.55, ward: 1.8, spd: 1.45 },
-  cult_captain: { hp: 1.28, might: 1.85, ward: 2, spd: 1.35 },
-  boss_valen: { hp: 1.12, might: 1.75, ward: 2, spd: 1.35 },
-  lake_queen: { hp: 1.5, might: 2, ward: 1.9, spd: 1.5 },
-  mine_golem: { hp: 1.05, might: 2, ward: 1.9, spd: 2.2 },
-  skeleton_king: { hp: 1.7, might: 2.05, ward: 2.1, spd: 1.5 },
-  shadow_knight: { hp: 1.5, might: 1.6, ward: 2, spd: 1.2 },
-});
-const FODDER = new Set(['slime_gold', 'cursed_sapling', 'crystal_shard', 'abyssal_crystal']);
-
-/** 이야기 길목을 지키는 적. 곁길을 돌지 않은 파티도 지나갈 수 있게 조금 누른다. */
-const GATEKEEPERS = Object.freeze({ skeleton_knight: 0.9, stone_gargoyle: 0.9 });
-
-const grow = (level, step) => 1 + step * Math.max(0, level - 1);
-
-function tuneEnemy(def) {
-  const boss = BOSS[def.id];
-  const lv = def.level || 1;
-  const num = (v, k) => Math.max(1, Math.round((v || 1) * k));
-  if (boss) {
-    return Object.freeze({ ...def, hp: num(def.hp, boss.hp), atk: num(def.atk, boss.might), mag: num(def.mag, boss.might), def: num(def.def, 1.25), defMag: num(def.defMag, boss.ward), spd: num(def.spd, boss.spd) });
-  }
-  if (FODDER.has(def.id)) return def;
-  const hard = (def.elite ? 1.12 : 1) * (GATEKEEPERS[def.id] || 1);
-  return Object.freeze({
-    ...def,
-    hp: num(def.hp, grow(lv, 0.1) * hard),
-    atk: num(def.atk, grow(lv, 0.1) * hard),
-    mag: num(def.mag, grow(lv, 0.1) * hard),
-    def: num(def.def, grow(lv, 0.035)),
-    defMag: num(def.defMag, grow(lv, 0.13)),
-    spd: num(def.spd, grow(lv, 0.03)),
-  });
-}
-
-/**
- * 파티가 많이 자란 뒤에 만난 적은 조금 따라 자란다.
- * 앞질러 키운 보람은 남도록 보스는 한 레벨, 나머지는 세 레벨 뒤에서 따라온다.
- */
-function getFollowLevel(def, partyLevel) {
-  if (FODDER.has(def.id) && def.id !== 'abyssal_crystal') return def.level;
-  const lag = def.isBoss || def.elite ? 1 : 3;
-  return Math.max(def.level, Math.min(Math.floor(partyLevel) - lag, def.level + 6));
-}
-
-__exports.tuneEnemy = tuneEnemy;
-__exports.getFollowLevel = getFollowLevel;
-
-  });
-
-  // --- src/data/enemies.mjs ---
-  __define('src/data/enemies.mjs', function(__require, __exports) {
-// Enemy definitions and tactical encounter groups for 《홍연의 성흔: 에스텔리아 연대기》
-
-const { tuneEnemy } = __require('src/data/enemyTuning.mjs');
-const { WILD_ENEMIES, WILD_GROUPS, getWildGroup } = __require('src/data/wildlands.mjs');
-
-const CLASSIC_ENEMIES = {
-  slime_azure: {
-    id: 'slime_azure',
-    name: '푸른 슬라임',
-    spriteId: 'slime_azure',
-    width: 32,
-    height: 32,
-    isBoss: false,
-    level: 1,
-    hp: 92,
-    mp: 12,
-    atk: 17,
-    def: 8,
-    mag: 10,
-    defMag: 7,
-    spd: 10,
-    mov: 3,
-    rng: 1,
-    xp: 22,
-    gold: 25,
-    weaknesses: ['fire', 'lightning'],
-    resistances: ['ice'],
-    skills: ['sk_slime_splash'],
-    drops: [{ itemId: 'it_herb_small', chance: 0.35 }],
-    aiRole: 'aggressive',
-  },
-
-  wolf_wild: {
-    id: 'wolf_wild',
-    name: '바람 늑대',
-    spriteId: 'wolf_wild',
-    width: 32,
-    height: 32,
-    isBoss: false,
-    level: 2,
-    hp: 124,
-    mp: 10,
-    atk: 25,
-    def: 9,
-    mag: 8,
-    defMag: 8,
-    spd: 18,
-    mov: 4,
-    rng: 1,
-    xp: 28,
-    gold: 34,
-    weaknesses: ['fire'],
-    resistances: [],
-    skills: ['sk_enemy_bite'],
-    drops: [{ itemId: 'it_herb_small', chance: 0.3 }],
-    aiRole: 'flanker',
-  },
-
-  slime_king: {
-    id: 'slime_king',
-    name: '슬라임 우두머리',
-    spriteId: 'slime_king',
-    width: 32,
-    height: 32,
-    isBoss: false,
-    level: 3,
-    hp: 250,
-    mp: 24,
-    atk: 27,
-    def: 13,
-    mag: 16,
-    defMag: 11,
-    spd: 15,
-    mov: 3,
-    rng: 2,
-    xp: 55,
-    gold: 75,
-    weaknesses: ['fire', 'lightning'],
-    resistances: ['ice', 'physical'],
-    skills: ['sk_slime_splash', 'sk_enemy_heal'],
-    drops: [{ itemId: 'it_herb_medium', chance: 0.45 }],
-    charge: { skillId: 'sk_king_crash', openAfter: 1, cooldown: 3, poise: 46 },
-    aiRole: 'support',
-  },
-
-  bandit_scout: {
-    id: 'bandit_scout',
-    name: '붉은 송곳니 척후',
-    spriteId: 'bandit_scout',
-    width: 32,
-    height: 32,
-    isBoss: false,
-    level: 3,
-    hp: 112,
-    mp: 16,
-    atk: 21,
-    def: 12,
-    mag: 10,
-    defMag: 10,
-    spd: 15,
-    mov: 4,
-    rng: 1,
-    xp: 42,
-    gold: 55,
-    weaknesses: ['lightning'],
-    resistances: [],
-    skills: ['sk_goblin_ambush'],
-    drops: [{ itemId: 'it_herb_small', chance: 0.4 }],
-    aiRole: 'aggressive',
-  },
-
-  goblin_raider: {
-    id: 'goblin_raider',
-    name: '고블린 약탈자',
-    spriteId: 'goblin_raider',
-    width: 32,
-    height: 32,
-    isBoss: false,
-    level: 4,
-    hp: 150,
-    mp: 18,
-    atk: 26,
-    def: 13,
-    mag: 12,
-    defMag: 10,
-    spd: 17,
-    mov: 4,
-    rng: 1,
-    xp: 48,
-    gold: 62,
-    weaknesses: ['fire', 'holy'],
-    resistances: [],
-    skills: ['sk_goblin_ambush'],
-    drops: [{ itemId: 'it_panacea', chance: 0.25 }],
-    aiRole: 'flanker',
-  },
-
-  treant_wild: {
-    id: 'treant_wild',
-    name: '오염된 숲정령',
-    spriteId: 'treant_wild',
-    width: 32,
-    height: 32,
-    isBoss: false,
-    level: 5,
-    hp: 215,
-    mp: 30,
-    atk: 27,
-    def: 16,
-    mag: 20,
-    defMag: 14,
-    spd: 15,
-    mov: 3,
-    rng: 2,
-    xp: 70,
-    gold: 85,
-    weaknesses: ['fire'],
-    resistances: ['ice', 'lightning'],
-    skills: ['sk_treant_roots', 'sk_spore_cloud'],
-    drops: [{ itemId: 'it_herb_medium', chance: 0.4 }],
-    aiRole: 'bruiser',
-  },
-
-  skeleton_knight: {
-    id: 'skeleton_knight',
-    name: '잿빛 해골기사',
-    spriteId: 'skeleton_knight',
-    width: 32,
-    height: 32,
-    isBoss: false,
-    level: 7,
-    hp: 385,
-    mp: 20,
-    atk: 45,
-    def: 23,
-    mag: 16,
-    defMag: 16,
-    spd: 22,
-    mov: 3,
-    rng: 1,
-    xp: 110,
-    gold: 130,
-    weaknesses: ['holy', 'fire'],
-    resistances: ['dark', 'ice'],
-    skills: ['sk_stone_slam'],
-    drops: [{ itemId: 'it_herb_medium', chance: 0.35 }],
-    aiRole: 'aggressive',
-  },
-
-  cult_mage: {
-    id: 'cult_mage',
-    name: '성흔교단 암흑술사',
-    spriteId: 'cult_mage',
-    width: 32,
-    height: 32,
-    isBoss: false,
-    level: 8,
-    hp: 390,
-    mp: 75,
-    atk: 22,
-    def: 17,
-    mag: 50,
-    defMag: 24,
-    spd: 26,
-    mov: 3,
-    rng: 4,
-    xp: 125,
-    gold: 150,
-    weaknesses: ['holy', 'physical'],
-    resistances: ['dark'],
-    skills: ['sk_dark_lance', 'sk_enemy_heal'],
-    drops: [{ itemId: 'it_ether_small', chance: 0.45 }],
-    charge: { skillId: 'sk_umbral_storm', openAfter: 1, cooldown: 3, poise: 54 },
-    aiRole: 'caster',
-  },
-
-  stone_gargoyle: {
-    id: 'stone_gargoyle',
-    name: '유적의 석상 가고일',
-    spriteId: 'stone_gargoyle',
-    width: 32,
-    height: 32,
-    isBoss: false,
-    level: 8,
-    hp: 450,
-    mp: 24,
-    atk: 50,
-    def: 26,
-    mag: 22,
-    defMag: 20,
-    spd: 21,
-    mov: 4,
-    rng: 1,
-    xp: 140,
-    gold: 165,
-    weaknesses: ['lightning', 'holy'],
-    resistances: ['physical', 'fire'],
-    skills: ['sk_stone_slam'],
-    drops: [{ itemId: 'it_revive_leaf', chance: 0.25 }],
-    aiRole: 'bruiser',
-  },
-
-  cult_captain: {
-    id: 'cult_captain',
-    name: '성흔교단 수호대장 카르곤',
-    spriteId: 'cult_captain',
-    width: 32,
-    height: 32,
-    isBoss: true,
-    level: 9,
-    hp: 2100,
-    mp: 60,
-    atk: 62,
-    def: 27,
-    mag: 50,
-    defMag: 23,
-    spd: 31,
-    mov: 3,
-    rng: 2,
-    xp: 360,
-    gold: 520,
-    weaknesses: ['holy'],
-    resistances: ['dark', 'fire'],
-    skills: ['sk_stone_slam', 'sk_dark_lance', 'sk_crimson_stigma'],
-    drops: [{ itemId: 'it_herb_high', chance: 1.0 }],
-    charge: { skillId: 'sk_stigma_execution', openAfter: 1, cooldown: 3, poise: 88 },
-    aiRole: 'boss',
-  },
-
-  boss_corrupted_treant: {
-    id: 'boss_corrupted_treant',
-    name: '타락한 수호목 엘더브랜치',
-    spriteId: 'boss_corrupted_treant',
-    width: 48,
-    height: 64,
-    isBoss: true,
-    level: 6,
-    hp: 1700,
-    mp: 80,
-    atk: 45,
-    def: 21,
-    mag: 36,
-    defMag: 19,
-    spd: 22,
-    mov: 2,
-    rng: 3,
-    xp: 320,
-    gold: 450,
-    weaknesses: ['fire'],
-    resistances: ['ice', 'dark'],
-    skills: ['sk_treant_roots', 'sk_spore_cloud'],
-    drops: [{ itemId: 'key_sylph_crest', chance: 1.0 }],
-    charge: { skillId: 'sk_worldroot_burst', openAfter: 1, cooldown: 3, poise: 78 },
-    aiRole: 'boss',
-  },
-
-  cursed_sapling: {
-    id: 'cursed_sapling',
-    name: '저주받은 묘목',
-    spriteId: 'cursed_sapling',
-    width: 32,
-    height: 32,
-    isBoss: false,
-    level: 5,
-    hp: 120,
-    mp: 40,
-    atk: 20,
-    def: 10,
-    mag: 18,
-    defMag: 10,
-    spd: 20,
-    mov: 0,
-    rng: 1,
-    xp: 18,
-    gold: 12,
-    weaknesses: ['fire', 'physical'],
-    resistances: ['ice'],
-    skills: [],
-    drops: [],
-    aiRole: 'totem',
-    totem: { healRatio: 0.045, text: '수액 나눔' },
-  },
-
-  boss_valen: {
-    id: 'boss_valen',
-    name: '대사교 발렌',
-    spriteId: 'boss_valen',
-    width: 48,
-    height: 64,
-    isBoss: true,
-    level: 11,
-    hp: 3750,
-    mp: 180,
-    atk: 62,
-    def: 29,
-    mag: 61,
-    defMag: 27,
-    spd: 33,
-    mov: 3,
-    rng: 4,
-    xp: 900,
-    gold: 1500,
-    weaknesses: ['holy'],
-    resistances: ['dark', 'fire'],
-    skills: ['sk_dark_lance', 'sk_crimson_stigma', 'sk_abyssal_nova'],
-    hasPhase2: true,
-    phase2: {
-      triggerHpRatio: 0.45,
-      healRatio: 0.2,
-      dialogueId: 'dlg_valen_phase2',
-      name: '폭주한 성흔의 사도 발렌',
-      atkMult: 1.2,
-      magMult: 1.25,
-      spdBonus: 4,
-      unlockSkills: ['sk_abyssal_nova', 'sk_crimson_stigma'],
-    },
-    drops: [{ itemId: 'eq_crimson_pendant', chance: 1.0 }],
-    novaPoise: 118,
-    aiRole: 'boss',
-  },
-
-  abyssal_crystal: {
-    id: 'abyssal_crystal',
-    name: '심연의 수정',
-    spriteId: 'abyssal_crystal',
-    width: 32,
-    height: 32,
-    isBoss: false,
-    level: 10,
-    hp: 540,
-    mp: 100,
-    atk: 30,
-    def: 22,
-    mag: 50,
-    defMag: 21,
-    spd: 24,
-    mov: 0,
-    rng: 4,
-    xp: 160,
-    gold: 200,
-    weaknesses: ['holy', 'physical'],
-    resistances: ['dark', 'ice', 'lightning'],
-    skills: ['sk_dark_lance', 'sk_enemy_heal'],
-    drops: [{ itemId: 'it_ether_high', chance: 0.5 }],
-    aiRole: 'turret',
-  },
-};
-
-const mat = (itemId, chance) => ({ itemId, chance });
-/** v9: 재료 전리품, 정해진 장비, 도감의 한마디. */
-const EXTRAS = {
-  slime_azure: { drops: [mat('mat_slime_jelly', 0.35)], lore: '에스텔리아에서 가장 흔한 마물. 비 온 다음 날에는 두 배로 늘어난다.' },
-  wolf_wild: { drops: [mat('mat_beast_hide', 0.35), mat('mat_beast_fang', 0.25)], lore: '바람을 등지고 사냥한다. 그래서 늘 앞보다 뒤가 위험하다.' },
-  slime_king: { drops: [mat('mat_slime_jelly', 1), mat('mat_mana_shard', 0.2)], elite: true, lore: '작은 슬라임 백 마리가 우두머리를 뽑으면 이렇게 된다고 한다.' },
-  bandit_scout: { drops: [mat('mat_beast_hide', 0.25), mat('mat_iron_ore', 0.2)], lore: '붉은 송곳니 단의 눈. 겁이 많아 칼에 독을 바른다.' },
-  goblin_raider: { drops: [mat('mat_iron_ore', 0.3), mat('mat_beast_fang', 0.2)], lore: '상단의 깃발 색을 모두 외우고 있다.' },
-  treant_wild: { drops: [mat('mat_mana_shard', 0.25)], lore: '본래는 길 잃은 아이를 마을로 돌려보내던 정령이다.' },
-  skeleton_knight: { drops: [mat('mat_iron_ore', 0.45), mat('mat_mana_shard', 0.2)], lore: '이름은 잊었어도 맹세는 잊지 않았다.' },
-  cult_mage: { drops: [mat('mat_mana_shard', 0.4)], lore: '성흔을 구원이라 믿는 이들. 밤마다 제 손등을 들여다본다.' },
-  stone_gargoyle: { drops: [mat('mat_star_ore', 0.15), mat('mat_iron_ore', 0.4)], lore: '유적을 지은 이가 마지막에 세운 문지기.' },
-  cult_captain: { drops: [mat('mat_star_ore', 1), mat('mat_mana_shard', 1)], gearPool: ['eq_oathkeeper', 'eq_bastion_lance', 'eq_border_helm', 'eq_border_plate'], lore: '한때 변경 기사단의 창이었다. 무엇이 그를 돌려세웠는지는 발렌만이 안다.' },
-  boss_corrupted_treant: { drops: [mat('mat_tree_heart', 1)], gearPool: ['eq_worldtree_staff', 'eq_worldtree_bow', 'eq_worldtree_mail', 'eq_relic_seed'], lore: '숲의 기도를 삼백 년 동안 들어 온 나무. 저주도 기도처럼 들렸을 것이다.' },
-  cursed_sapling: { lore: '뽑아도 다시 돋는다. 어미가 살아 있는 동안은.' },
-  boss_valen: { drops: [mat('mat_abyss_crystal', 1)], gearPool: ['eq_dawnsword', 'eq_dawnstaff', 'eq_dawn_tiara', 'eq_dawn_raiment', 'eq_dawn_ring'], lore: '성흔 때문에 딸을 잃은 사제. 세상에서 성흔을 없애는 대신, 모두에게 나누기로 했다.' },
-  abyssal_crystal: { drops: [mat('mat_mana_shard', 1)], noLoot: true, lore: '깨진 조각에 다른 사람의 기억이 비친다.' },
-};
-for (const [id, extra] of Object.entries(EXTRAS)) {
-  const def = CLASSIC_ENEMIES[id];
-  CLASSIC_ENEMIES[id] = Object.freeze({ ...def, ...extra, drops: [...(def.drops || []), ...(extra.drops || [])] });
-}
-
-const ENEMIES = Object.freeze(Object.fromEntries(Object.entries({ ...CLASSIC_ENEMIES, ...WILD_ENEMIES }).map(([id, def]) => [id, tuneEnemy(def)])));
-
-const ENEMY_GROUPS = Object.freeze({
-  ...WILD_GROUPS,
-  grp_road_slimes: {
-    id: 'grp_road_slimes',
-    name: '바람결 가도의 슬라임 무리',
-    bgm: 'battle',
-    isBoss: false,
-    canFlee: true,
-    obstacles: [
-      { col: 4, row: 0, type: 'rock' },
-      { col: 5, row: 5, type: 'bush' },
-    ],
-    terrain: [
-      { col: 4, row: 2, type: 'high' },
-      { col: 5, row: 1, type: 'thicket' },
-      { col: 4, row: 4, type: 'thicket' },
-      { col: 6, row: 3, type: 'water' },
-      { col: 6, row: 2, type: 'water' },
-    ],
-    members: [
-      { enemyId: 'slime_azure', col: 7, row: 1 },
-      { enemyId: 'slime_azure', col: 8, row: 3 },
-      { enemyId: 'slime_azure', col: 7, row: 4 },
-    ],
-  },
-
-  grp_road_wolves: {
-    id: 'grp_road_wolves',
-    name: '가도의 사냥 늑대 떼',
-    bgm: 'battle',
-    isBoss: false,
-    canFlee: true,
-    obstacles: [
-      { col: 5, row: 0, type: 'rock' },
-      { col: 4, row: 5, type: 'rock' },
-      { col: 5, row: 3, type: 'bush' },
-    ],
-    terrain: [
-      { col: 3, row: 0, type: 'thicket' },
-      { col: 3, row: 5, type: 'thicket' },
-      { col: 5, row: 2, type: 'high' },
-      { col: 6, row: 3, type: 'thorn' },
-      { col: 4, row: 1, type: 'sigil' },
-    ],
-    members: [
-      { enemyId: 'wolf_wild', col: 7, row: 1 },
-      { enemyId: 'wolf_wild', col: 7, row: 4 },
-      { enemyId: 'slime_king', col: 8, row: 2 },
-    ],
-  },
-
-  grp_road_ambush: {
-    id: 'grp_road_ambush',
-    name: '가도 매복 도적단',
-    // 첫 10분 안에 성흔 오의를 한 번 써 보게 한다
-    awaken: { heroId: 'kaien', cp: 100, flag: 'stigmaAwakened' },
-    // 아직 일행은 아니지만 이 싸움부터 함께 싸운다. 정식 합류는 이긴 뒤의 대화에서
-    ally: { heroId: 'raven', level: 3 },
-    openingText: '레이븐이 함께 싸운다!',
-    bgm: 'battle',
-    isBoss: false,
-    canFlee: false,
-    obstacles: [
-      { col: 4, row: 1, type: 'crate' },
-      { col: 5, row: 4, type: 'barrel' },
-      { col: 5, row: 2, type: 'crate' },
-    ],
-    terrain: [
-      { col: 3, row: 1, type: 'cover' },
-      { col: 4, row: 4, type: 'cover' },
-      { col: 6, row: 0, type: 'high' },
-      { col: 6, row: 5, type: 'high' },
-      { col: 6, row: 3, type: 'ember' },
-    ],
-    members: [
-      { enemyId: 'bandit_scout', col: 7, row: 1 },
-      { enemyId: 'bandit_scout', col: 7, row: 4 },
-      { enemyId: 'goblin_raider', col: 8, row: 2 },
-      { enemyId: 'bandit_archer', col: 8, row: 3 },
-    ],
-  },
-
-  grp_woods_patrol: {
-    id: 'grp_woods_patrol',
-    name: '실피드 숲의 타락 정령',
-    bgm: 'battle',
-    isBoss: false,
-    canFlee: true,
-    obstacles: [
-      { col: 4, row: 0, type: 'rock' },
-      { col: 5, row: 5, type: 'rock' },
-    ],
-    terrain: [
-      { col: 3, row: 1, type: 'thicket' },
-      { col: 4, row: 1, type: 'thicket' },
-      { col: 4, row: 4, type: 'thicket' },
-      { col: 5, row: 3, type: 'high' },
-      { col: 6, row: 2, type: 'thorn' },
-      { col: 6, row: 5, type: 'water' },
-      { col: 4, row: 2, type: 'sigil' },
-    ],
-    members: [
-      { enemyId: 'treant_wild', col: 7, row: 1 },
-      { enemyId: 'goblin_raider', col: 8, row: 3 },
-      { enemyId: 'treant_wild', col: 7, row: 4 },
-    ],
-  },
-
-  grp_woods_treant: {
-    id: 'grp_woods_treant',
-    name: '타락한 수호목 엘더브랜치',
-    bgm: 'boss',
-    isBoss: true,
-    canFlee: false,
-    obstacles: [
-      { col: 5, row: 0, type: 'rock' },
-      { col: 4, row: 5, type: 'rock' },
-    ],
-    terrain: [
-      { col: 4, row: 1, type: 'thicket' },
-      { col: 4, row: 4, type: 'thicket' },
-      { col: 5, row: 2, type: 'high' },
-      { col: 7, row: 3, type: 'thorn' },
-      { col: 7, row: 2, type: 'thorn' },
-      { col: 3, row: 3, type: 'sigil' },
-      { col: 9, row: 0, type: 'water' },
-      { col: 9, row: 5, type: 'water' },
-    ],
-    members: [
-      { enemyId: 'treant_wild', col: 7, row: 1 },
-      { enemyId: 'boss_corrupted_treant', col: 8, row: 2 },
-      { enemyId: 'treant_wild', col: 7, row: 4 },
-    ],
-  },
-
-  grp_ruins_undead: {
-    id: 'grp_ruins_undead',
-    name: '잿빛 폐허의 수호병',
-    bgm: 'battle',
-    isBoss: false,
-    canFlee: true,
-    obstacles: [
-      { col: 4, row: 1, type: 'pillar_base' },
-      { col: 5, row: 4, type: 'pillar_base' },
-    ],
-    terrain: [
-      { col: 4, row: 2, type: 'cover' },
-      { col: 5, row: 3, type: 'cover' },
-      { col: 6, row: 0, type: 'high' },
-      { col: 3, row: 5, type: 'high' },
-      { col: 6, row: 2, type: 'ember' },
-      { col: 4, row: 4, type: 'sigil' },
-    ],
-    members: [
-      { enemyId: 'skeleton_knight', col: 7, row: 1 },
-      { enemyId: 'stone_gargoyle', col: 8, row: 3 },
-      { enemyId: 'skeleton_knight', col: 7, row: 4 },
-    ],
-  },
-
-  grp_ruins_cult: {
-    id: 'grp_ruins_cult',
-    name: '성흔교단 정찰대',
-    bgm: 'battle',
-    isBoss: false,
-    canFlee: true,
-    obstacles: [
-      { col: 4, row: 0, type: 'pillar_base' },
-      { col: 4, row: 5, type: 'pillar_base' },
-      { col: 5, row: 3, type: 'rock' },
-    ],
-    terrain: [
-      { col: 4, row: 1, type: 'cover' },
-      { col: 4, row: 4, type: 'cover' },
-      { col: 5, row: 2, type: 'sigil' },
-      { col: 7, row: 2, type: 'ember' },
-      { col: 7, row: 3, type: 'ember' },
-      { col: 7, row: 0, type: 'high' },
-    ],
-    members: [
-      { enemyId: 'skeleton_knight', col: 6, row: 2 },
-      { enemyId: 'cult_mage', col: 8, row: 1 },
-      { enemyId: 'cult_mage', col: 8, row: 4 },
-    ],
-  },
-
-  grp_sanctum_captain: {
-    id: 'grp_sanctum_captain',
-    name: '성흔교단 수호대장 카르곤',
-    bgm: 'boss',
-    isBoss: true,
-    canFlee: false,
-    obstacles: [
-      { col: 4, row: 0, type: 'pillar_base' },
-      { col: 4, row: 5, type: 'pillar_base' },
-    ],
-    terrain: [
-      { col: 4, row: 1, type: 'cover' },
-      { col: 4, row: 4, type: 'cover' },
-      { col: 5, row: 2, type: 'high' },
-      { col: 5, row: 3, type: 'sigil' },
-      { col: 7, row: 3, type: 'ember' },
-      { col: 9, row: 1, type: 'ember' },
-    ],
-    members: [
-      { enemyId: 'skeleton_knight', col: 6, row: 1 },
-      { enemyId: 'cult_captain', col: 8, row: 2 },
-      { enemyId: 'cult_mage', col: 8, row: 4 },
-    ],
-  },
-
-  grp_sanctum_valen: {
-    id: 'grp_sanctum_valen',
-    name: '대사교 발렌과 심연의 수정',
-    bgm: 'boss_final',
-    isBoss: true,
-    canFlee: false,
-    obstacles: [
-      { col: 5, row: 0, type: 'pillar_base' },
-      { col: 5, row: 5, type: 'pillar_base' },
-    ],
-    terrain: [
-      { col: 4, row: 1, type: 'cover' },
-      { col: 4, row: 4, type: 'cover' },
-      { col: 5, row: 2, type: 'sigil' },
-      { col: 5, row: 3, type: 'sigil' },
-      { col: 7, row: 1, type: 'ember' },
-      { col: 7, row: 4, type: 'ember' },
-      { col: 3, row: 0, type: 'high' },
-      { col: 3, row: 5, type: 'high' },
-    ],
-    members: [
-      { enemyId: 'abyssal_crystal', col: 8, row: 0 },
-      { enemyId: 'boss_valen', col: 8, row: 2 },
-      { enemyId: 'abyssal_crystal', col: 8, row: 5 },
-    ],
-  },
-});
-
-function getEnemyDef(id) {
-  return ENEMIES[id] || null;
-}
-
-function getEnemyGroup(id) {
-  return ENEMY_GROUPS[id] || getWildGroup(id);
-}
-
-__exports.ENEMIES = ENEMIES;
-__exports.ENEMY_GROUPS = ENEMY_GROUPS;
-__exports.getEnemyDef = getEnemyDef;
-__exports.getEnemyGroup = getEnemyGroup;
 
   });
 
@@ -34823,6 +35196,8 @@ const { ITEMS } = __require('src/data/items.mjs');
 const { QUESTS, getQuestProgress } = __require('src/data/quests.mjs');
 const { THEME_COLORS, FONT_FAMILY, drawBar, drawTextShadow, drawWindow, getRarity, wrapKoreanText } = __require('src/ui/uiTheme.mjs');
 const { drawGearIcon } = __require('src/ui/gearView.mjs');
+const { describeQuestPlace, getTrackedQuestId, setTrackedQuest } = __require('src/world/objective.mjs');
+const { drawBevelButton, withKey } = __require('src/ui/uiTheme.mjs');
 const { drawHint } = __require('src/ui/panels/panelKit.mjs');
 
 const ROWS = 8;
@@ -34863,6 +35238,7 @@ function syncQuestList(ui, list, indexKey, y0, onPick) {
 
 function renderQuestList(ui, ctx, state, list, index, renderer, y0 = 108) {
   ctx.textBaseline = 'middle';
+  const tracked = getTrackedQuestId(state);
   const start = ui._listStart('quest', index, list.length, ROWS);
   list.slice(start, start + ROWS).forEach(({ quest, status }, row) => {
     const r = rowRect(row, y0);
@@ -34874,7 +35250,8 @@ function renderQuestList(ui, ctx, state, list, index, renderer, y0 = 108) {
     }
     ctx.textAlign = 'left';
     ctx.font = `bold 17px ${FONT_FAMILY}`;
-    drawTextShadow(ctx, quest.title, r.x + 16, r.y + 19, status === '보상 수령' ? '#8f8674' : THEME_COLORS.textPrimary);
+    const guided = quest.id === tracked;
+    drawTextShadow(ctx, `${guided ? '➤ ' : ''}${quest.title}`, r.x + 16, r.y + 19, guided ? '#ffd88a' : status === '보상 수령' ? '#8f8674' : THEME_COLORS.textPrimary);
     ctx.font = `13px ${FONT_FAMILY}`;
     drawTextShadow(ctx, `${quest.client || '길드'} · 권장 Lv.${quest.recommendedLevel || 1}`, r.x + 16, r.y + 40, THEME_COLORS.textMuted);
     ctx.textAlign = 'right';
@@ -34893,11 +35270,25 @@ function renderQuestList(ui, ctx, state, list, index, renderer, y0 = 108) {
   drawTextShadow(ctx, quest.title, 682, y0 + 24, THEME_COLORS.goldHighlight);
   ctx.font = `14px ${FONT_FAMILY}`;
   drawTextShadow(ctx, `의뢰인 ${quest.client || '길드'} · 권장 Lv.${quest.recommendedLevel || 1}`, 682, y0 + 54, THEME_COLORS.textMuted);
+  let y = y0 + 82;
+  const place = status === '보상 수령' ? null : describeQuestPlace(state, quest);
+  if (place) {
+    ctx.font = `bold 15px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, place.report ? '보고  엘름하트 모험가 길드 (길드장 그레그)' : `장소  ${place.mapName}`, 682, y, '#ffd88a');
+    y += 22;
+    ctx.font = `13px ${FONT_FAMILY}`;
+    const route = place.route.length <= 1 ? '지금 있는 곳입니다' : place.route.slice(1).join(' → ');
+    for (const line of wrapKoreanText(ctx, `가는 길  ${route}`, 556).slice(0, 2)) {
+      drawTextShadow(ctx, line, 682, y, THEME_COLORS.textMuted);
+      y += 19;
+    }
+    y += 8;
+  }
   ctx.font = `17px ${FONT_FAMILY}`;
-  let y = y0 + 92;
+  y += 10;
   for (const line of wrapKoreanText(ctx, quest.desc || '', 556).slice(0, 6)) {
     drawTextShadow(ctx, line, 682, y, THEME_COLORS.textPrimary);
-    y += 28;
+    y += 26;
   }
   y = Math.max(y + 10, y0 + 200);
   const done = status === '완료 가능' || status === '보상 수령';
@@ -34927,9 +35318,25 @@ function renderQuestList(ui, ctx, state, list, index, renderer, y0 = 108) {
   }
 }
 
+/** 고른 의뢰가 길 안내를 켤 수 있는(맡아서 하는 중인) 의뢰면 그 의뢰. */
+function guidable(ui, state) {
+  const picked = getQuestList(state, (q) => ui._questStatus(q, state))[ui.questIndex];
+  return picked && (picked.status === '진행중' || picked.status === '완료 가능') ? picked.quest : null;
+}
+
+/** 길 안내를 이 의뢰로 켜거나, 이미 켜져 있으면 이야기 목표로 되돌린다. */
+function toggleGuide(ui, state, quest) {
+  const on = getTrackedQuestId(state) === quest.id;
+  setTrackedQuest(state, on ? null : quest.id);
+  ui._playSfx(on ? 'cancel' : 'confirm');
+  ui._showToast?.(on ? '길 안내를 이야기 목표로 되돌렸습니다' : `[${quest.title}] 쪽으로 길을 안내합니다`);
+}
+
 const questPanel = {
   sync(ui, state) {
     syncQuestList(ui, getQuestList(state, (q) => ui._questStatus(q, state)), 'questIndex', 108);
+    const quest = guidable(ui, state);
+    if (quest) ui.buttons.register({ id: 'quest_guide', ...QUEST_ACTION, onClick: () => toggleGuide(ui, state, quest) });
   },
   onHover() {},
   onWheel(ui, state, step) {
@@ -34942,6 +35349,9 @@ const questPanel = {
     if (n > 0 && (dir === 'up' || dir === 'down')) {
       ui.questIndex = (ui.questIndex + (dir === 'up' ? n - 1 : 1)) % n;
       ui._playSfx('cursor');
+    } else if (input.isConfirmPressed?.()) {
+      const quest = guidable(ui, state);
+      if (quest) toggleGuide(ui, state, quest);
     }
   },
   render(ui, ctx, state, renderer) {
@@ -34949,7 +35359,16 @@ const questPanel = {
     drawWindow(ctx, 656, 92, 606, 558, { alpha: 0.95, cornerOrnaments: false });
     const list = getQuestList(state, (q) => ui._questStatus(q, state));
     renderQuestList(ui, ctx, state, list, ui.questIndex, renderer);
-    drawHint(ctx, '새 의뢰는 모험가 길드에서 맡고, 끝낸 뒤 길드에 알리면 보상을 받습니다', 682, 628);
+    const quest = guidable(ui, state);
+    if (quest) {
+      const on = getTrackedQuestId(state) === quest.id;
+      const a = QUEST_ACTION;
+      drawBevelButton(ctx, a.x, a.y, a.w, a.h, on ? withKey('길 안내 끄기 (이야기 목표로)', 'Enter') : withKey('➤ 이 의뢰로 길 안내', 'Enter'), {
+        accent: on ? '#4a2a22' : '#2f5a36', fontSize: 17,
+      });
+    } else {
+      drawHint(ctx, '새 의뢰는 모험가 길드에서 맡고, 끝낸 뒤 길드에 알리면 보상을 받습니다', 682, 628);
+    }
   },
 };
 
@@ -35186,24 +35605,29 @@ function setOption(state, key, value) {
   state.options[key] = value;
 }
 
+const CHANNEL_LEVELS = [[0, '끄기'], [0.5, '작게'], [1, '보통'], [1.4, '크게']];
 const TOGGLES = [
   { id: 'shortCinematics', label: '성흔 오의 연출', values: [[false, '전부 보기'], [true, '짧게 보기']], desc: '짧게 보면 얼굴 컷과 화면 전환을 줄입니다' },
   { id: 'battleSpeed', label: '전투 속도', values: [[1, '보통'], [2, '빠르게']], desc: '움직임과 기다리는 시간이 빨라집니다' },
-  { id: 'volume', label: '소리 크기', values: [[0, '끄기'], [0.2, '작게'], [0.45, '보통'], [0.75, '크게']], desc: '배경 음악과 효과음을 함께 조절합니다' },
+  { id: 'volume', label: '전체 소리', values: [[0, '끄기'], [0.2, '작게'], [0.45, '보통'], [0.75, '크게']], desc: '모든 소리의 크기입니다' },
+  { id: 'bgmVolume', label: '배경 음악', values: CHANNEL_LEVELS, desc: '마을과 들판, 전투의 음악' },
+  { id: 'sfxVolume', label: '효과음', values: CHANNEL_LEVELS, desc: '버튼과 공격, 마법 소리' },
 ];
-const toggleRect = (i) => ({ x: 668, y: 142 + i * 104, w: 570, h: 92 });
+const DEFAULTS = { shortCinematics: false, battleSpeed: 1, volume: 0.45, bgmVolume: 1, sfxVolume: 1 };
+const toggleRect = (i) => ({ x: 668, y: 136 + i * 90, w: 570, h: 82 });
 
 function getOptionValue(state, t) {
   const v = state.options?.[t.id];
-  return v === undefined ? (t.id === 'battleSpeed' ? 1 : t.id === 'volume' ? 0.45 : false) : v;
+  return v === undefined ? DEFAULTS[t.id] ?? false : v;
 }
 
 function cycle(ui, state, t, step, cb) {
   const i = Math.max(0, t.values.findIndex(([v]) => v === getOptionValue(state, t)));
   const next = t.values[(i + step + t.values.length) % t.values.length][0];
   setOption(state, t.id, next);
-  ui._playSfx('cursor');
+  // 먼저 적용하고 소리를 내야, 효과음 크기를 바꿀 때 바뀐 크기로 들린다
   cb?.onOption?.(t.id, next);
+  ui._playSfx('cursor');
 }
 
 const ROW_COUNT = DIFFICULTY_ORDER.length + TOGGLES.length;
@@ -35283,14 +35707,16 @@ const settingsPanel = {
       drawBevelButton(ctx, r.x, r.y, r.w, r.h, '', { selected: ui.optIndex === DIFFICULTY_ORDER.length + i });
       ctx.textAlign = 'left';
       ctx.font = `bold 17px ${FONT_FAMILY}`;
-      drawTextShadow(ctx, t.label, r.x + 18, r.y + 24, THEME_COLORS.goldHighlight);
+      drawTextShadow(ctx, t.label, r.x + 18, r.y + 22, THEME_COLORS.goldHighlight);
       ctx.font = `13px ${FONT_FAMILY}`;
-      drawTextShadow(ctx, t.desc, r.x + 18, r.y + 48, THEME_COLORS.textMuted);
+      ctx.textAlign = 'right';
+      drawTextShadow(ctx, t.desc, r.x + r.w - 18, r.y + 22, THEME_COLORS.textMuted);
+      ctx.textAlign = 'left';
       let x = r.x + 18;
       ctx.font = `bold 15px ${FONT_FAMILY}`;
       for (const [val, label] of t.values) {
         const on = val === v;
-        drawTextShadow(ctx, `${on ? '● ' : '○ '}${label}`, x, r.y + 73, on ? THEME_COLORS.positive : '#8f8674');
+        drawTextShadow(ctx, `${on ? '● ' : '○ '}${label}`, x, r.y + 56, on ? THEME_COLORS.positive : '#8f8674');
         x += 130;
       }
     });
@@ -35787,7 +36213,7 @@ const { computeClearRank } = __require('src/core/progression.mjs');
 const { SAVE_SLOT_LABELS } = __require('src/core/save.mjs');
 const { QUESTS, getQuestProgress } = __require('src/data/quests.mjs');
 const { MAPS } = __require('src/data/maps.mjs');
-const { getFieldObjective, getGuidePoint } = __require('src/world/objective.mjs');
+const { getFieldObjective, getGuidePoint, guideLive, setTrackedQuest } = __require('src/world/objective.mjs');
 const {
   FONT_FAMILY,
   THEME_COLORS,
@@ -36023,6 +36449,17 @@ function getShopItems(shopType, gameState = null) {
 
 
 
+/** 폭에 맞지 않으면 끝을 줄이고 말줄임표를 붙인다. */
+function fitText(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let line = text;
+  while (line.length > 1 && ctx.measureText(`${line}…`).width > maxWidth) line = line.slice(0, -1);
+  return `${line}…`;
+}
+
+/** 필드 왼쪽 위 목표 상자. 자동 이동 단추 줄이 붙으면 hWalk 높이가 된다. */
+const HUD_OBJECTIVE_BOX = Object.freeze({ x: 16, y: 14, w: 424, h: 86, hWalk: 116 });
+
 const DIRECTION_WORDS = ['동쪽', '남동쪽', '남쪽', '남서쪽', '서쪽', '북서쪽', '북쪽', '북동쪽'];
 
 function toTile(px) {
@@ -36030,8 +36467,8 @@ function toTile(px) {
 }
 
 /** 목표까지의 방향과 거리. 나침반 바늘과 목표 문구가 같은 값을 쓴다. */
-function getGuideBearing(gameState) {
-  const guide = getGuidePoint(gameState);
+function getGuideBearing(gameState, worldEngine = null) {
+  const guide = getGuidePoint(gameState, guideLive(worldEngine, gameState));
   if (!guide) return null;
   const dx = guide.x - toTile(gameState?.world?.x);
   const dy = guide.y - toTile(gameState?.world?.y);
@@ -36599,8 +37036,17 @@ class MenuUI {
 
   // ==================== FIELD HUD & MINIMAP ====================
 
-  _syncFieldHudButtons(callbacks) {
+  _syncFieldHudButtons(callbacks, guideReady = this._hudGuideReady) {
     this.buttons.clear();
+    if (guideReady || this.guideWalking) {
+      // 목표 상자 어디를 눌러도 된다: 손가락으로 누르기 쉽게 상자 전체를 단추로 쓴다
+      this.buttons.register({
+        id: 'hud_guide_walk',
+        ...HUD_OBJECTIVE_BOX,
+        h: HUD_OBJECTIVE_BOX.hWalk,
+        onClick: () => callbacks?.onGuideWalk?.(),
+      });
+    }
     this.buttons.register({
       id: 'hud_menu',
       x: 974,
@@ -36741,12 +37187,17 @@ class MenuUI {
       gameState = arg3;
       callbacks = arguments[4] || {};
     }
+    this._hudGuideReady = Boolean(gameState && getGuidePoint(gameState, guideLive(worldEngine, gameState)));
     this._syncFieldHudButtons(callbacks || {});
     if (!input) return false;
 
     if (input.wasPressed?.('KeyM')) {
       this._playSfx('cursor');
       this.showMinimap = !this.showMinimap;
+      return true;
+    }
+    if (input.wasPressed?.('KeyG')) {
+      callbacks?.onGuideWalk?.();
       return true;
     }
 
@@ -36768,16 +37219,24 @@ class MenuUI {
     const mapDef = worldEngine?.getMapForState?.(gameState) || worldEngine?.currentMap || MAPS?.[mapId];
     const mapName = mapDef?.name || mapId || '에스텔리아';
 
-    drawWindow(ctx, 16, 14, 424, 86, { alpha: 0.92, cornerOrnaments: true });
+    const live = guideLive(worldEngine, gameState);
+    const bearing = getGuideBearing(gameState, worldEngine);
+    const objective = getFieldObjective(gameState, live);
+    const walkRow = Boolean(bearing) || this.guideWalking;
+    const box = HUD_OBJECTIVE_BOX;
+    drawWindow(ctx, box.x, box.y, box.w, walkRow ? box.hWalk : box.h, { alpha: 0.92, cornerOrnaments: true });
     ctx.font = `bold 18px ${FONT_FAMILY}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     drawTextShadow(ctx, `✦ ${mapName}`, 32, 24, THEME_COLORS.textGold);
 
     ctx.font = `13px ${FONT_FAMILY}`;
-    const bearing = getGuideBearing(gameState);
-    const objective = getFieldObjective(gameState);
-    if (objective.local) {
+    if (objective.quest) {
+      // 길 안내 중인 의뢰가 먼저, 다음 줄에 기다릴 까닭이나 곁길·이야기 목표
+      drawTextShadow(ctx, wrapKoreanText(ctx, `의뢰: ${objective.text}`, 390)[0], 32, 50, '#ffd88a');
+      const second = objective.waitText || (objective.main.local ? `이곳: ${objective.main.text}` : `목표: ${objective.main.text}`);
+      drawTextShadow(ctx, wrapKoreanText(ctx, second, 390)[0], 32, 68, objective.waitText ? '#ffb9a4' : THEME_COLORS.textMuted);
+    } else if (objective.local) {
       // 곁길: 이곳에서 할 일을 먼저, 이야기 목표는 한 줄로 흐리게
       drawTextShadow(ctx, wrapKoreanText(ctx, `이곳: ${objective.text}`, 390)[0], 32, 50, '#ffe4a0');
       drawTextShadow(ctx, wrapKoreanText(ctx, `목표: ${objective.main.text}`, 390)[0], 32, 68, THEME_COLORS.textMuted);
@@ -36793,6 +37252,19 @@ class MenuUI {
       ctx.textAlign = 'right';
       drawTextShadow(ctx, `➤ ${bearing.label}`, 424, 28, '#ffb9a4');
       ctx.textAlign = 'left';
+    }
+    if (walkRow) {
+      const walking = Boolean(this.guideWalking);
+      const label = walking ? '■ 자동 이동 멈추기' : byInput('➤ 목표로 자동 이동 (G)', '➤ 눌러서 목표로 자동 이동');
+      drawBevelButton(ctx, 28, 88, 214, 26, label, { accent: walking ? '#6b1d26' : '#2f4a2a', fontSize: 12 });
+      if (objective.quest) {
+        ctx.font = `12px ${FONT_FAMILY}`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        drawTextShadow(ctx, fitText(ctx, `안내 중: ${objective.title}`, 172), 424, 101, THEME_COLORS.textMuted);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+      }
     }
 
     // Top-right: Golden Sun-Compass Medallion + Crimson-Framed Gold (G) & Party Mini-Strip
@@ -36937,7 +37409,7 @@ class MenuUI {
     });
 
     // 다음 목표
-    const guide = getGuidePoint(gameState);
+    const guide = getGuidePoint(gameState, guideLive(worldEngine, gameState));
     if (guide) {
       const gp = toMiniPos(guide.x, guide.y);
       const gr = 6 + Math.sin((time || this.elapsed) * 4) * 1.6;
@@ -37970,8 +38442,10 @@ class MenuUI {
         gameState.quests.active[quest.id] = true;
         gameState.quests.progress[quest.id] = gameState.quests.progress[quest.id] || 0;
       }
+      // 맡은 의뢰로 바로 길 안내를 켠다. 의뢰 화면에서 다른 의뢰나 이야기 목표로 바꿀 수 있다
+      setTrackedQuest(gameState, quest.id);
       this._playSfx('confirm');
-      this._showToast(`의뢰 [${quest.title || quest.name}] 수락!`);
+      this._showToast(`[${quest.title || quest.name}] 수락 · 길 안내를 켰습니다`);
     } else if (status === '완료 가능') {
       if (worldEngine && typeof worldEngine.claimQuestReward === 'function') {
         worldEngine.claimQuestReward(gameState, quest.id);
@@ -37989,6 +38463,7 @@ class MenuUI {
           gameState.inventory[itemId] = (gameState.inventory[itemId] || 0) + qty;
         });
       }
+      if (gameState.quests?.tracked === quest.id) setTrackedQuest(gameState, null);
       this._playSfx('levelup');
       this._showToast(`의뢰 [${quest.title || quest.name}] 보상 수령 완료!`);
       syncCodex(gameState);
@@ -39420,7 +39895,7 @@ const {
 const { createInitialGameState } = __require('src/core/contracts.mjs');
 const { createRNG } = __require('src/core/rng.mjs');
 const { applyHeroXp, computeClearRank, ensureBlessings, fillHeroVitals, normalizeLoadedState } = __require('src/core/progression.mjs');
-const { getGuidePoint } = __require('src/world/objective.mjs');
+const { getGuidePoint, guideLive } = __require('src/world/objective.mjs');
 const { InputManager } = __require('src/core/input.mjs');
 const { SaveManager } = __require('src/core/save.mjs');
 const { getStarterParty, createRecruitHero } = __require('src/data/heroes.mjs');
@@ -39434,7 +39909,7 @@ const { buildEvent } = __require('src/data/events.mjs');
 const { getDialogue } = __require('src/data/dialogues.mjs');
 const { getMap } = __require('src/data/maps.mjs');
 const { Renderer } = __require('src/gfx/renderer.mjs');
-const { SoundEngine } = __require('src/audio/soundEngine.mjs');
+const { SOUND_OPTION_KEYS, SoundEngine, applySoundOptions } = __require('src/audio/soundEngine.mjs');
 const { WorldEngine } = __require('src/world/worldEngine.mjs');
 const { BattleEngine, inferBackdrop } = __require('src/combat/battleEngine.mjs');
 const { getHeroDef } = __require('src/data/roster.mjs');
@@ -39445,6 +39920,11 @@ const { MenuUI } = __require('src/ui/menuUI.mjs');
 const { MobileOverlayController } = __require('src/ui/mobileOverlay.mjs');
 const { SaveBackupPanel } = __require('src/ui/backupPanel.mjs');
 const { byInput, drawBadgePill, FONT_FAMILY, setTouchUi, THEME_COLORS } = __require('src/ui/uiTheme.mjs');
+
+/** 자동 이동이 한 번에 지나가는 지도 수와, 돌아다니는 적을 다시 겨누는 횟수의 한도 */
+const GUIDE_MAX_LEGS = 12;
+const GUIDE_HUNT_RETRIES = 6;
+const GUIDE_BOSS_NOTICE = '이 앞에 강한 적이 기다립니다. 채비가 되면 걸어 들어가세요';
 
 class GameApp {
   constructor(displayCanvas, options = {}) {
@@ -39479,6 +39959,8 @@ class GameApp {
     this.elapsedTime = 0;
     this.noticeText = '';
     this.noticeTimer = 0;
+    /** 길 안내 따라 걷기(자동 이동) 중이면 { mapId, legs, … } */
+    this.guideWalk = null;
     this._ambientAccum = new Map();
     this._mapCard = null;
     this._lootQueue = [];
@@ -39565,8 +40047,7 @@ class GameApp {
   }
 
   _applyOptions() {
-    const v = this.gameState.options?.volume;
-    if (v !== undefined) this.soundEngine.setVolume?.(v);
+    applySoundOptions(this.soundEngine, this.gameState.options);
   }
 
   syncViewportLayout(mode = 'fit', cssWidth = DISPLAY_WIDTH, cssHeight = DISPLAY_HEIGHT) {
@@ -39644,10 +40125,13 @@ class GameApp {
   }
 
   startNewGame({ skipIntro = false, difficulty = null } = {}) {
-    const volume = this.gameState?.options?.volume;
+    // 소리 설정은 새 게임에도 이어 간다
+    const prevOptions = this.gameState?.options || {};
     this.gameState = createInitialGameState(getStarterParty());
     if (difficulty) this.gameState.options.difficulty = difficulty;
-    if (volume !== undefined) this.gameState.options.volume = volume;
+    for (const key of SOUND_OPTION_KEYS) {
+      if (prevOptions[key] !== undefined) this.gameState.options[key] = prevOptions[key];
+    }
     this._lootQueue = [];
     syncCodex(this.gameState);
     for (const hero of this.gameState.party) fillHeroVitals(hero);
@@ -40082,7 +40566,81 @@ class GameApp {
     for (const npc of this.worldEngine.getActiveNpcs(this.gameState)) {
       if (this.worldEngine.hasFreshDialogue(this.gameState, npc)) talkIds.add(npc.id);
     }
-    return { guide: getGuidePoint(this.gameState), talkIds };
+    return { guide: getGuidePoint(this.gameState, guideLive(this.worldEngine, this.gameState)), talkIds };
+  }
+
+  /**
+   * 길 안내 따라 걷기. 목표 지점까지, 출구를 지나 다음 지도까지 이어서 걷는다.
+   * 싸움·대화·메뉴가 열리거나 손으로 움직이면 멈춘다. 보스 자리 앞에서도 멈춘다.
+   * @returns {boolean} 걷기 시작했으면 true
+   */
+  toggleGuideWalk() {
+    if (this.guideWalk) {
+      this.guideWalk = null;
+      this.worldEngine.clearMoveTarget();
+      this.soundEngine.playSfx('cancel');
+      this.showNotice('자동 이동을 멈췄습니다', 1.6);
+      return false;
+    }
+    if (this.gameState.scene !== SCENES.FIELD) return false;
+    this.guideWalk = { mapId: null, legs: 0, retries: 0, retarget: 0, kind: null, zone: false };
+    const ok = this._guideWalkLeg();
+    if (ok) this.soundEngine.playSfx('confirm');
+    return ok;
+  }
+
+  /** 지금 지도에서 다음 안내 지점까지 한 구간을 걷기 시작한다. */
+  _guideWalkLeg() {
+    const gw = this.guideWalk;
+    const guide = getGuidePoint(this.gameState, guideLive(this.worldEngine, this.gameState));
+    const result = guide ? this.worldEngine.walkToGuide(this.gameState, guide) : false;
+    if (result === 'near') {
+      this.guideWalk = null;
+      this.showNotice(GUIDE_BOSS_NOTICE, 3.4);
+      return true;
+    }
+    if (!result) {
+      this.guideWalk = null;
+      this.soundEngine.playSfx('cancel');
+      this.showNotice(guide ? '목표까지 걸어갈 길을 찾지 못했습니다' : '지금은 따라갈 목표 지점이 없습니다', 2.4);
+      return false;
+    }
+    gw.mapId = this.gameState.world.mapId;
+    gw.kind = guide.kind;
+    gw.zone = Boolean(guide.zone);
+    gw.retarget = 0;
+    return true;
+  }
+
+  /** 매 프레임: 지도를 넘었으면 다음 구간, 길이 끝났으면 멈춘다. */
+  _updateGuideWalk(dt) {
+    const gw = this.guideWalk;
+    if (!gw) return;
+    if (this.gameState.scene !== SCENES.FIELD) {
+      this.guideWalk = null;
+      return;
+    }
+    if (this.gameState.world.mapId !== gw.mapId) {
+      gw.legs += 1;
+      if (gw.legs > GUIDE_MAX_LEGS) this.guideWalk = null;
+      else this._guideWalkLeg();
+      return;
+    }
+    if (this.worldEngine.moveTarget) {
+      // 돌아다니는 적은 자리를 바꾸므로 가끔 다시 겨눈다
+      gw.retarget += dt;
+      if (gw.kind === 'hunt' && gw.retarget >= 0.8) this._guideWalkLeg();
+      return;
+    }
+    const reason = this.worldEngine.moveEndReason;
+    if (reason === 'arrived' && gw.kind === 'hunt' && gw.retries < GUIDE_HUNT_RETRIES) {
+      gw.retries += 1;
+      this._guideWalkLeg();
+      return;
+    }
+    this.guideWalk = null;
+    if (reason === 'arrived' && gw.zone) this.showNotice(GUIDE_BOSS_NOTICE, 3.4);
+    else if (reason === 'stuck') this.showNotice('길이 막혀 자동 이동을 멈췄습니다', 2.2);
   }
 
   /** 필드를 누르면 그곳으로 걸어간다. 누른 채 끌면 손가락을 따라온다. */
@@ -40125,6 +40683,7 @@ class GameApp {
 
   step(dt = 1 / 60) {
     this.elapsedTime += dt;
+    if (this.guideWalk && this.gameState.scene !== SCENES.FIELD) this.guideWalk = null;
     if (this.noticeTimer > 0) {
       this.noticeTimer = Math.max(0, this.noticeTimer - dt);
     }
@@ -40163,10 +40722,12 @@ class GameApp {
       const map = this.worldEngine.getMapForState(this.gameState);
       this._updateAmbient(dt, map);
 
+      this.menuUI.guideWalking = Boolean(this.guideWalk);
       const hudConsumed = this.menuUI.updateFieldHud(dt, this.input, this.worldEngine, this.gameState, {
         onOpenMenu: () => {
           this._openMenu();
         },
+        onGuideWalk: () => this.toggleGuideWalk(),
         onToggleMute: () => {
           this.soundEngine.toggleMute();
           this.showNotice(this.soundEngine.isMuted() ? '사운드 음소거됨' : '사운드 켜짐', 1.6);
@@ -40181,8 +40742,11 @@ class GameApp {
           this.worldEngine.clearMoveTarget();
           this.worldEngine.interact(this.gameState, this._buildWorldCallbacks());
         } else {
+          // 화면을 눌러 직접 걸으면 자동 이동은 거기서 끝난다
+          if (this.guideWalk && this.input.mouse?.justClicked) this.guideWalk = null;
           this._handleFieldPointer(dt);
           this.worldEngine.update(dt, this.input, this.gameState, this._buildWorldCallbacks());
+          this._updateGuideWalk(dt);
         }
       }
     } else if (scene === SCENES.DIALOGUE) {
@@ -40198,7 +40762,7 @@ class GameApp {
         },
         onLoadGame: (slotId) => this.loadFromSlot(slotId),
         onOption: (key) => {
-          if (key === 'volume') this._applyOptions();
+          if (SOUND_OPTION_KEYS.includes(key)) this._applyOptions();
         },
         onWarp: () => this._warpToTown(),
         onBackup: () => this.openBackup(false),

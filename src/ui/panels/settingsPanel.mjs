@@ -11,24 +11,29 @@ export function setOption(state, key, value) {
   state.options[key] = value;
 }
 
+const CHANNEL_LEVELS = [[0, '끄기'], [0.5, '작게'], [1, '보통'], [1.4, '크게']];
 const TOGGLES = [
   { id: 'shortCinematics', label: '성흔 오의 연출', values: [[false, '전부 보기'], [true, '짧게 보기']], desc: '짧게 보면 얼굴 컷과 화면 전환을 줄입니다' },
   { id: 'battleSpeed', label: '전투 속도', values: [[1, '보통'], [2, '빠르게']], desc: '움직임과 기다리는 시간이 빨라집니다' },
-  { id: 'volume', label: '소리 크기', values: [[0, '끄기'], [0.2, '작게'], [0.45, '보통'], [0.75, '크게']], desc: '배경 음악과 효과음을 함께 조절합니다' },
+  { id: 'volume', label: '전체 소리', values: [[0, '끄기'], [0.2, '작게'], [0.45, '보통'], [0.75, '크게']], desc: '모든 소리의 크기입니다' },
+  { id: 'bgmVolume', label: '배경 음악', values: CHANNEL_LEVELS, desc: '마을과 들판, 전투의 음악' },
+  { id: 'sfxVolume', label: '효과음', values: CHANNEL_LEVELS, desc: '버튼과 공격, 마법 소리' },
 ];
-const toggleRect = (i) => ({ x: 668, y: 142 + i * 104, w: 570, h: 92 });
+const DEFAULTS = { shortCinematics: false, battleSpeed: 1, volume: 0.45, bgmVolume: 1, sfxVolume: 1 };
+const toggleRect = (i) => ({ x: 668, y: 136 + i * 90, w: 570, h: 82 });
 
 export function getOptionValue(state, t) {
   const v = state.options?.[t.id];
-  return v === undefined ? (t.id === 'battleSpeed' ? 1 : t.id === 'volume' ? 0.45 : false) : v;
+  return v === undefined ? DEFAULTS[t.id] ?? false : v;
 }
 
 function cycle(ui, state, t, step, cb) {
   const i = Math.max(0, t.values.findIndex(([v]) => v === getOptionValue(state, t)));
   const next = t.values[(i + step + t.values.length) % t.values.length][0];
   setOption(state, t.id, next);
-  ui._playSfx('cursor');
+  // 먼저 적용하고 소리를 내야, 효과음 크기를 바꿀 때 바뀐 크기로 들린다
   cb?.onOption?.(t.id, next);
+  ui._playSfx('cursor');
 }
 
 export const ROW_COUNT = DIFFICULTY_ORDER.length + TOGGLES.length;
@@ -108,14 +113,16 @@ export const settingsPanel = {
       drawBevelButton(ctx, r.x, r.y, r.w, r.h, '', { selected: ui.optIndex === DIFFICULTY_ORDER.length + i });
       ctx.textAlign = 'left';
       ctx.font = `bold 17px ${FONT_FAMILY}`;
-      drawTextShadow(ctx, t.label, r.x + 18, r.y + 24, THEME_COLORS.goldHighlight);
+      drawTextShadow(ctx, t.label, r.x + 18, r.y + 22, THEME_COLORS.goldHighlight);
       ctx.font = `13px ${FONT_FAMILY}`;
-      drawTextShadow(ctx, t.desc, r.x + 18, r.y + 48, THEME_COLORS.textMuted);
+      ctx.textAlign = 'right';
+      drawTextShadow(ctx, t.desc, r.x + r.w - 18, r.y + 22, THEME_COLORS.textMuted);
+      ctx.textAlign = 'left';
       let x = r.x + 18;
       ctx.font = `bold 15px ${FONT_FAMILY}`;
       for (const [val, label] of t.values) {
         const on = val === v;
-        drawTextShadow(ctx, `${on ? '● ' : '○ '}${label}`, x, r.y + 73, on ? THEME_COLORS.positive : '#8f8674');
+        drawTextShadow(ctx, `${on ? '● ' : '○ '}${label}`, x, r.y + 56, on ? THEME_COLORS.positive : '#8f8674');
         x += 130;
       }
     });

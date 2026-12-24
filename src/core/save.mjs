@@ -95,7 +95,7 @@ export function parseSaveBackup(text, { checkState = null } = {}) {
   }
   let data;
   try {
-    // reviver(두 번째 인자)는 쓰지 않는다. Node 26.14(V8 14.6)는 한글이 든 글을 reviver와 함께 읽으면 죽는다
+    // reviver(두 번째 인자)는 쓰지 않는다. 개발 컴퓨터의 Node 26.14가 한때 한글이 든 글을 reviver와 함께 읽다 죽은 적이 있다
     data = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch {
     throw new SaveBackupError('not_json', '저장 백업 파일이 아닙니다. 내용을 읽을 수 없습니다.');

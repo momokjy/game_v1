@@ -44,6 +44,7 @@ import {
   drawGlow,
   drawGroundShadow,
   drawGuideMarker,
+  drawGuidePointer,
   drawMeadowDetail,
   drawMoveMarker,
   drawTalkBubble,
@@ -255,6 +256,9 @@ function normalizeCellList(collection) {
   }
   return out;
 }
+
+/** 목표가 이 칸 수보다 멀면 주인공 둘레에 방향 표시를 띄운다. */
+const GUIDE_POINTER_MIN_TILES = 6;
 
 export class Renderer {
   constructor(displayCanvas, assets = globalThis.__GAME_ASSETS__) {
@@ -1785,13 +1789,15 @@ export class Renderer {
     if (guide && Number.isFinite(guide.x) && Number.isFinite(guide.y)) {
       const onNpc = (liveNpcs || []).some((n) => Math.round(safeNum(n.px, 0) / TILE_SIZE) === guide.x && Math.round(safeNum(n.py, 0) / TILE_SIZE) === guide.y);
       const onSwitch = switchList.some((s) => s && s.x === guide.x && s.y === guide.y);
-      drawGuideMarker(
-        ctx,
-        snapHd(guide.x * TILE_SIZE - camX),
-        snapHd(guide.y * TILE_SIZE - camY),
-        safeTime,
-        onNpc ? 30 : onSwitch ? 20 : 0
-      );
+      const gx = guide.x * TILE_SIZE - camX;
+      const gy = guide.y * TILE_SIZE - camY;
+      drawGuideMarker(ctx, snapHd(gx), snapHd(gy), safeTime, onNpc ? 30 : onSwitch ? 20 : 0);
+      // 목표가 멀면(화면 밖이거나 창에 가려 안 보일 수 있다) 주인공 둘레에 방향 표시
+      const hx = safeNum(gameState?.world?.x, 0) - camX + TILE_SIZE / 2;
+      const hy = safeNum(gameState?.world?.y, 0) - camY + TILE_SIZE / 2;
+      const ax = gx + TILE_SIZE / 2 - hx;
+      const ay = gy + TILE_SIZE / 2 - hy;
+      if (Math.hypot(ax, ay) > GUIDE_POINTER_MIN_TILES * TILE_SIZE) drawGuidePointer(ctx, hx, hy, Math.atan2(ay, ax), safeTime);
     }
 
     // 6. World Particles & Screen Overlays

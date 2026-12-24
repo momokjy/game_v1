@@ -3,6 +3,8 @@ import { ITEMS } from '../../data/items.mjs';
 import { QUESTS, getQuestProgress } from '../../data/quests.mjs';
 import { THEME_COLORS, FONT_FAMILY, drawBar, drawTextShadow, drawWindow, getRarity, wrapKoreanText } from '../uiTheme.mjs';
 import { drawGearIcon } from '../gearView.mjs';
+import { describeQuestPlace, getTrackedQuestId, setTrackedQuest } from '../../world/objective.mjs';
+import { drawBevelButton, withKey } from '../uiTheme.mjs';
 import { drawHint } from './panelKit.mjs';
 
 const ROWS = 8;
@@ -43,6 +45,7 @@ export function syncQuestList(ui, list, indexKey, y0, onPick) {
 
 export function renderQuestList(ui, ctx, state, list, index, renderer, y0 = 108) {
   ctx.textBaseline = 'middle';
+  const tracked = getTrackedQuestId(state);
   const start = ui._listStart('quest', index, list.length, ROWS);
   list.slice(start, start + ROWS).forEach(({ quest, status }, row) => {
     const r = rowRect(row, y0);
@@ -54,7 +57,8 @@ export function renderQuestList(ui, ctx, state, list, index, renderer, y0 = 108)
     }
     ctx.textAlign = 'left';
     ctx.font = `bold 17px ${FONT_FAMILY}`;
-    drawTextShadow(ctx, quest.title, r.x + 16, r.y + 19, status === '보상 수령' ? '#8f8674' : THEME_COLORS.textPrimary);
+    const guided = quest.id === tracked;
+    drawTextShadow(ctx, `${guided ? '➤ ' : ''}${quest.title}`, r.x + 16, r.y + 19, guided ? '#ffd88a' : status === '보상 수령' ? '#8f8674' : THEME_COLORS.textPrimary);
     ctx.font = `13px ${FONT_FAMILY}`;
     drawTextShadow(ctx, `${quest.client || '길드'} · 권장 Lv.${quest.recommendedLevel || 1}`, r.x + 16, r.y + 40, THEME_COLORS.textMuted);
     ctx.textAlign = 'right';
@@ -73,11 +77,25 @@ export function renderQuestList(ui, ctx, state, list, index, renderer, y0 = 108)
   drawTextShadow(ctx, quest.title, 682, y0 + 24, THEME_COLORS.goldHighlight);
   ctx.font = `14px ${FONT_FAMILY}`;
   drawTextShadow(ctx, `의뢰인 ${quest.client || '길드'} · 권장 Lv.${quest.recommendedLevel || 1}`, 682, y0 + 54, THEME_COLORS.textMuted);
+  let y = y0 + 82;
+  const place = status === '보상 수령' ? null : describeQuestPlace(state, quest);
+  if (place) {
+    ctx.font = `bold 15px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, place.report ? '보고  엘름하트 모험가 길드 (길드장 그레그)' : `장소  ${place.mapName}`, 682, y, '#ffd88a');
+    y += 22;
+    ctx.font = `13px ${FONT_FAMILY}`;
+    const route = place.route.length <= 1 ? '지금 있는 곳입니다' : place.route.slice(1).join(' → ');
+    for (const line of wrapKoreanText(ctx, `가는 길  ${route}`, 556).slice(0, 2)) {
+      drawTextShadow(ctx, line, 682, y, THEME_COLORS.textMuted);
+      y += 19;
+    }
+    y += 8;
+  }
   ctx.font = `17px ${FONT_FAMILY}`;
-  let y = y0 + 92;
+  y += 10;
   for (const line of wrapKoreanText(ctx, quest.desc || '', 556).slice(0, 6)) {
     drawTextShadow(ctx, line, 682, y, THEME_COLORS.textPrimary);
-    y += 28;
+    y += 26;
   }
   y = Math.max(y + 10, y0 + 200);
   const done = status === '완료 가능' || status === '보상 수령';
@@ -107,9 +125,25 @@ export function renderQuestList(ui, ctx, state, list, index, renderer, y0 = 108)
   }
 }
 
+/** 고른 의뢰가 길 안내를 켤 수 있는(맡아서 하는 중인) 의뢰면 그 의뢰. */
+function guidable(ui, state) {
+  const picked = getQuestList(state, (q) => ui._questStatus(q, state))[ui.questIndex];
+  return picked && (picked.status === '진행중' || picked.status === '완료 가능') ? picked.quest : null;
+}
+
+/** 길 안내를 이 의뢰로 켜거나, 이미 켜져 있으면 이야기 목표로 되돌린다. */
+function toggleGuide(ui, state, quest) {
+  const on = getTrackedQuestId(state) === quest.id;
+  setTrackedQuest(state, on ? null : quest.id);
+  ui._playSfx(on ? 'cancel' : 'confirm');
+  ui._showToast?.(on ? '길 안내를 이야기 목표로 되돌렸습니다' : `[${quest.title}] 쪽으로 길을 안내합니다`);
+}
+
 export const questPanel = {
   sync(ui, state) {
     syncQuestList(ui, getQuestList(state, (q) => ui._questStatus(q, state)), 'questIndex', 108);
+    const quest = guidable(ui, state);
+    if (quest) ui.buttons.register({ id: 'quest_guide', ...QUEST_ACTION, onClick: () => toggleGuide(ui, state, quest) });
   },
   onHover() {},
   onWheel(ui, state, step) {
@@ -122,6 +156,9 @@ export const questPanel = {
     if (n > 0 && (dir === 'up' || dir === 'down')) {
       ui.questIndex = (ui.questIndex + (dir === 'up' ? n - 1 : 1)) % n;
       ui._playSfx('cursor');
+    } else if (input.isConfirmPressed?.()) {
+      const quest = guidable(ui, state);
+      if (quest) toggleGuide(ui, state, quest);
     }
   },
   render(ui, ctx, state, renderer) {
@@ -129,6 +166,15 @@ export const questPanel = {
     drawWindow(ctx, 656, 92, 606, 558, { alpha: 0.95, cornerOrnaments: false });
     const list = getQuestList(state, (q) => ui._questStatus(q, state));
     renderQuestList(ui, ctx, state, list, ui.questIndex, renderer);
-    drawHint(ctx, '새 의뢰는 모험가 길드에서 맡고, 끝낸 뒤 길드에 알리면 보상을 받습니다', 682, 628);
+    const quest = guidable(ui, state);
+    if (quest) {
+      const on = getTrackedQuestId(state) === quest.id;
+      const a = QUEST_ACTION;
+      drawBevelButton(ctx, a.x, a.y, a.w, a.h, on ? withKey('길 안내 끄기 (이야기 목표로)', 'Enter') : withKey('➤ 이 의뢰로 길 안내', 'Enter'), {
+        accent: on ? '#4a2a22' : '#2f5a36', fontSize: 17,
+      });
+    } else {
+      drawHint(ctx, '새 의뢰는 모험가 길드에서 맡고, 끝낸 뒤 길드에 알리면 보상을 받습니다', 682, 628);
+    }
   },
 };

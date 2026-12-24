@@ -10,7 +10,7 @@ import {
 import { createInitialGameState } from './core/contracts.mjs';
 import { createRNG } from './core/rng.mjs';
 import { applyHeroXp, computeClearRank, ensureBlessings, fillHeroVitals, normalizeLoadedState } from './core/progression.mjs';
-import { getGuidePoint } from './world/objective.mjs';
+import { getGuidePoint, guideLive } from './world/objective.mjs';
 import { InputManager } from './core/input.mjs';
 import { SaveManager } from './core/save.mjs';
 import { getStarterParty, createRecruitHero } from './data/heroes.mjs';
@@ -24,7 +24,7 @@ import { buildEvent } from './data/events.mjs';
 import { getDialogue } from './data/dialogues.mjs';
 import { getMap } from './data/maps.mjs';
 import { Renderer } from './gfx/renderer.mjs';
-import { SoundEngine } from './audio/soundEngine.mjs';
+import { SOUND_OPTION_KEYS, SoundEngine, applySoundOptions } from './audio/soundEngine.mjs';
 import { WorldEngine } from './world/worldEngine.mjs';
 import { BattleEngine, inferBackdrop } from './combat/battleEngine.mjs';
 import { getHeroDef } from './data/roster.mjs';
@@ -35,6 +35,11 @@ import { MenuUI } from './ui/menuUI.mjs';
 import { MobileOverlayController } from './ui/mobileOverlay.mjs';
 import { SaveBackupPanel } from './ui/backupPanel.mjs';
 import { byInput, drawBadgePill, FONT_FAMILY, setTouchUi, THEME_COLORS } from './ui/uiTheme.mjs';
+
+/** 자동 이동이 한 번에 지나가는 지도 수와, 돌아다니는 적을 다시 겨누는 횟수의 한도 */
+const GUIDE_MAX_LEGS = 12;
+const GUIDE_HUNT_RETRIES = 6;
+const GUIDE_BOSS_NOTICE = '이 앞에 강한 적이 기다립니다. 채비가 되면 걸어 들어가세요';
 
 export class GameApp {
   constructor(displayCanvas, options = {}) {
@@ -69,6 +74,8 @@ export class GameApp {
     this.elapsedTime = 0;
     this.noticeText = '';
     this.noticeTimer = 0;
+    /** 길 안내 따라 걷기(자동 이동) 중이면 { mapId, legs, … } */
+    this.guideWalk = null;
     this._ambientAccum = new Map();
     this._mapCard = null;
     this._lootQueue = [];
@@ -155,8 +162,7 @@ export class GameApp {
   }
 
   _applyOptions() {
-    const v = this.gameState.options?.volume;
-    if (v !== undefined) this.soundEngine.setVolume?.(v);
+    applySoundOptions(this.soundEngine, this.gameState.options);
   }
 
   syncViewportLayout(mode = 'fit', cssWidth = DISPLAY_WIDTH, cssHeight = DISPLAY_HEIGHT) {
@@ -234,10 +240,13 @@ export class GameApp {
   }
 
   startNewGame({ skipIntro = false, difficulty = null } = {}) {
-    const volume = this.gameState?.options?.volume;
+    // 소리 설정은 새 게임에도 이어 간다
+    const prevOptions = this.gameState?.options || {};
     this.gameState = createInitialGameState(getStarterParty());
     if (difficulty) this.gameState.options.difficulty = difficulty;
-    if (volume !== undefined) this.gameState.options.volume = volume;
+    for (const key of SOUND_OPTION_KEYS) {
+      if (prevOptions[key] !== undefined) this.gameState.options[key] = prevOptions[key];
+    }
     this._lootQueue = [];
     syncCodex(this.gameState);
     for (const hero of this.gameState.party) fillHeroVitals(hero);
@@ -672,7 +681,81 @@ export class GameApp {
     for (const npc of this.worldEngine.getActiveNpcs(this.gameState)) {
       if (this.worldEngine.hasFreshDialogue(this.gameState, npc)) talkIds.add(npc.id);
     }
-    return { guide: getGuidePoint(this.gameState), talkIds };
+    return { guide: getGuidePoint(this.gameState, guideLive(this.worldEngine, this.gameState)), talkIds };
+  }
+
+  /**
+   * 길 안내 따라 걷기. 목표 지점까지, 출구를 지나 다음 지도까지 이어서 걷는다.
+   * 싸움·대화·메뉴가 열리거나 손으로 움직이면 멈춘다. 보스 자리 앞에서도 멈춘다.
+   * @returns {boolean} 걷기 시작했으면 true
+   */
+  toggleGuideWalk() {
+    if (this.guideWalk) {
+      this.guideWalk = null;
+      this.worldEngine.clearMoveTarget();
+      this.soundEngine.playSfx('cancel');
+      this.showNotice('자동 이동을 멈췄습니다', 1.6);
+      return false;
+    }
+    if (this.gameState.scene !== SCENES.FIELD) return false;
+    this.guideWalk = { mapId: null, legs: 0, retries: 0, retarget: 0, kind: null, zone: false };
+    const ok = this._guideWalkLeg();
+    if (ok) this.soundEngine.playSfx('confirm');
+    return ok;
+  }
+
+  /** 지금 지도에서 다음 안내 지점까지 한 구간을 걷기 시작한다. */
+  _guideWalkLeg() {
+    const gw = this.guideWalk;
+    const guide = getGuidePoint(this.gameState, guideLive(this.worldEngine, this.gameState));
+    const result = guide ? this.worldEngine.walkToGuide(this.gameState, guide) : false;
+    if (result === 'near') {
+      this.guideWalk = null;
+      this.showNotice(GUIDE_BOSS_NOTICE, 3.4);
+      return true;
+    }
+    if (!result) {
+      this.guideWalk = null;
+      this.soundEngine.playSfx('cancel');
+      this.showNotice(guide ? '목표까지 걸어갈 길을 찾지 못했습니다' : '지금은 따라갈 목표 지점이 없습니다', 2.4);
+      return false;
+    }
+    gw.mapId = this.gameState.world.mapId;
+    gw.kind = guide.kind;
+    gw.zone = Boolean(guide.zone);
+    gw.retarget = 0;
+    return true;
+  }
+
+  /** 매 프레임: 지도를 넘었으면 다음 구간, 길이 끝났으면 멈춘다. */
+  _updateGuideWalk(dt) {
+    const gw = this.guideWalk;
+    if (!gw) return;
+    if (this.gameState.scene !== SCENES.FIELD) {
+      this.guideWalk = null;
+      return;
+    }
+    if (this.gameState.world.mapId !== gw.mapId) {
+      gw.legs += 1;
+      if (gw.legs > GUIDE_MAX_LEGS) this.guideWalk = null;
+      else this._guideWalkLeg();
+      return;
+    }
+    if (this.worldEngine.moveTarget) {
+      // 돌아다니는 적은 자리를 바꾸므로 가끔 다시 겨눈다
+      gw.retarget += dt;
+      if (gw.kind === 'hunt' && gw.retarget >= 0.8) this._guideWalkLeg();
+      return;
+    }
+    const reason = this.worldEngine.moveEndReason;
+    if (reason === 'arrived' && gw.kind === 'hunt' && gw.retries < GUIDE_HUNT_RETRIES) {
+      gw.retries += 1;
+      this._guideWalkLeg();
+      return;
+    }
+    this.guideWalk = null;
+    if (reason === 'arrived' && gw.zone) this.showNotice(GUIDE_BOSS_NOTICE, 3.4);
+    else if (reason === 'stuck') this.showNotice('길이 막혀 자동 이동을 멈췄습니다', 2.2);
   }
 
   /** 필드를 누르면 그곳으로 걸어간다. 누른 채 끌면 손가락을 따라온다. */
@@ -715,6 +798,7 @@ export class GameApp {
 
   step(dt = 1 / 60) {
     this.elapsedTime += dt;
+    if (this.guideWalk && this.gameState.scene !== SCENES.FIELD) this.guideWalk = null;
     if (this.noticeTimer > 0) {
       this.noticeTimer = Math.max(0, this.noticeTimer - dt);
     }
@@ -753,10 +837,12 @@ export class GameApp {
       const map = this.worldEngine.getMapForState(this.gameState);
       this._updateAmbient(dt, map);
 
+      this.menuUI.guideWalking = Boolean(this.guideWalk);
       const hudConsumed = this.menuUI.updateFieldHud(dt, this.input, this.worldEngine, this.gameState, {
         onOpenMenu: () => {
           this._openMenu();
         },
+        onGuideWalk: () => this.toggleGuideWalk(),
         onToggleMute: () => {
           this.soundEngine.toggleMute();
           this.showNotice(this.soundEngine.isMuted() ? '사운드 음소거됨' : '사운드 켜짐', 1.6);
@@ -771,8 +857,11 @@ export class GameApp {
           this.worldEngine.clearMoveTarget();
           this.worldEngine.interact(this.gameState, this._buildWorldCallbacks());
         } else {
+          // 화면을 눌러 직접 걸으면 자동 이동은 거기서 끝난다
+          if (this.guideWalk && this.input.mouse?.justClicked) this.guideWalk = null;
           this._handleFieldPointer(dt);
           this.worldEngine.update(dt, this.input, this.gameState, this._buildWorldCallbacks());
+          this._updateGuideWalk(dt);
         }
       }
     } else if (scene === SCENES.DIALOGUE) {
@@ -788,7 +877,7 @@ export class GameApp {
         },
         onLoadGame: (slotId) => this.loadFromSlot(slotId),
         onOption: (key) => {
-          if (key === 'volume') this._applyOptions();
+          if (SOUND_OPTION_KEYS.includes(key)) this._applyOptions();
         },
         onWarp: () => this._warpToTown(),
         onBackup: () => this.openBackup(false),
