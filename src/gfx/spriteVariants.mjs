@@ -49,11 +49,13 @@ export const SPRITE_VARIANTS = Object.freeze({
   folk_scholar_lady: { base: 'npc_merchant', hue: 220, sat: 0.8, light: 0.72, keepSkin: true },
   folk_girl_green: { base: 'npc_girl', shift: 130, sat: 0.9, keepSkin: true },
   folk_girl_red: { base: 'npc_girl', shift: 250, sat: 1.05, keepSkin: true },
-  folk_granny: { base: 'npc_elder', shift: 190, sat: 0.7, light: 1.05, keepSkin: true, scale: 0.94 },
+  // 뜨개질하는 할머니 몫. 얼굴은 art_extra/portraits/folk_granny.png이고, 옷은 그 연보라 숄에 맞춘다
+  folk_granny: { base: 'npc_elder', hue: 275, sat: 0.5, light: 1.12, keepSkin: true, scale: 0.94 },
   folk_grandpa: { base: 'npc_elder', shift: 300, sat: 0.75, keepSkin: true },
   folk_keeper: { base: 'npc_elder', shift: 120, sat: 1.1, light: 0.9, keepSkin: true },
   // 사제 옷은 크림색이라 살갗처럼 남는다. robe로 머리 아래의 연한 천만 물들인다
-  folk_sister: { base: 'npc_priest', robe: [128, 92, 136], shift: 170, sat: 0.6, light: 0.94, keepSkin: true },
+  // 헬가 몫. 얼굴은 art_extra/portraits/folk_sister.png이고, 옷은 그 포도주색 드레스에 맞춘다
+  folk_sister: { base: 'npc_priest', robe: [146, 46, 58], hue: 350, sat: 0.8, light: 0.9, keepSkin: true },
   folk_scholar: { base: 'npc_priest', robe: [96, 116, 178], shift: 90, sat: 0.8, light: 0.86, keepSkin: true },
   folk_pilgrim: { base: 'npc_priest', robe: [168, 136, 96], shift: 40, sat: 0.55, light: 0.78, keepSkin: true },
   folk_captain: { base: 'npc_guild', shift: 200, sat: 0.85, light: 0.96, keepSkin: true },
@@ -62,7 +64,7 @@ export const SPRITE_VARIANTS = Object.freeze({
   folk_dockhand: { base: 'npc_smith', shift: 120, sat: 0.7, light: 0.95, keepSkin: true },
   folk_apprentice: { base: 'npc_smith', shift: 40, sat: 1.05, light: 1.1, keepSkin: true, scale: 0.86 },
   folk_guard_red: { base: 'npc_guard', shift: 150, sat: 0.95, keepSkin: true },
-  // 베르타 몫. 얼굴은 art_extra/portraits/folk_guard_lady.png가 생기면 그것으로 바뀐다
+  // 베르타 몫. 얼굴은 art_extra/portraits/folk_guard_lady.png이고, 초록 목도리가 필드 그림과 같다
   folk_guard_lady: { base: 'npc_guard', shift: -75, sat: 0.9, keepSkin: true },
   folk_minstrel: { base: 'npc_bard', shift: 160, sat: 0.85, keepSkin: true },
   folk_swordsman: { base: 'kaien', shift: 205, sat: 0.6, light: 0.92, keepSkin: true },
