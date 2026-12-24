@@ -39,7 +39,7 @@ export const DIALOGUES = Object.freeze({
       speaker: '도적 두목',
       portraitId: 'bandit_scout',
       emote: 'anger',
-      text: '거기 멈춰! 여긴 우리 붉은 송곳니 단의 구역이다. 짐 보따리를 곱게 내놓고 가시지!',
+      text: '거기 멈춰! 여긴 우리 붉은 송곳니 단의 구역이다. 짐보따리를 곱게 내놓고 가시지!',
     },
     {
       speaker: '레이븐',
@@ -70,7 +70,7 @@ export const DIALOGUES = Object.freeze({
     {
       speaker: '카이엔',
       portraitId: 'kaien',
-      text: '대단한 활 솜씨였어. 나는 왕립 변경기사 카이엔, 이쪽은 성령사제 세리아다. 혹시 실피드 숲 쪽으로 가는 길인가?',
+      text: '대단한 활 솜씨였어. 나는 왕립 변경기사 카이엔, 이쪽은 정령사제 세리아다. 혹시 실피드 숲 쪽으로 가는 길인가?',
     },
     {
       speaker: '레이븐',
@@ -81,7 +81,7 @@ export const DIALOGUES = Object.freeze({
       speaker: '세리아',
       portraitId: 'seria',
       emote: 'heart',
-      text: '정말 든든해요, 레이븐 씨! 이제 셋이서 힘을 합치면 어떤 위기도 헤쳐나갈 수 있을 거예요!',
+      text: '정말 든든해요, 레이븐 씨! 이제 셋이서 힘을 합치면 어떤 위기도 헤쳐 나갈 수 있을 거예요!',
       action: { type: 'recruit', heroId: 'raven', level: 3 },
     },
   ],
@@ -193,7 +193,7 @@ export const DIALOGUES = Object.freeze({
       speaker: '수호대장 카르곤',
       portraitId: 'cult_captain',
       emote: 'anger',
-      text: '어리석은 햇병아리들이 여기까지 기어들어왔군. 대사교 발렌 님의 위대한 강림을 방해할 순 없다!',
+      text: '변경의 검을 여기까지 들고 왔나. 배짱은 가상하다만, 대사교께 가려면 먼저 내 창을 넘어라.',
     },
     {
       speaker: '카이엔',
@@ -219,7 +219,7 @@ export const DIALOGUES = Object.freeze({
       speaker: '세리아',
       portraitId: 'seria',
       emote: '!',
-      text: '그만두세요, 발렌! 고대 비문에도 경고되어 있었어요—심연의 성흔은 구원이 아니라 대륙 전체를 태울 파멸의 불씨라고요!',
+      text: '그만두세요, 발렌! 심연의 성흔은 구원이 아니에요. 대륙 전체를 태울 파멸의 불씨일 뿐이라고요!',
     },
     {
       speaker: '레이븐',
@@ -270,7 +270,7 @@ export const DIALOGUES = Object.freeze({
     {
       speaker: '레이븐',
       portraitId: 'raven',
-      text: '휴우, 험한 여정이었지만 꽤 멋진 팀워크였어. 다음엔 술 한잔 거하게 사라고, 카이엔!',
+      text: '휴우, 험한 여정이었지만 손발 하나는 잘 맞았지. 다음엔 술 한잔 거하게 사라고, 카이엔!',
     },
     {
       speaker: '아이라',
@@ -302,7 +302,7 @@ export const DIALOGUES = Object.freeze({
     {
       speaker: '대장장이 브론',
       portraitId: 'npc_smith',
-      text: '하하! 전장에 나가려면 무딘 칼부터 갈아야지! 최고급 검과 활, 갑옷까지 전부 준비되어 있으니 천천히 골라보라고!',
+      text: '무딘 칼 들고 나가면 목숨만 아깝다. 검이든 갑옷이든, 필요한 걸 골라 봐.',
       action: { type: 'open_shop', shopType: 'weapon' },
     },
   ],
@@ -311,7 +311,7 @@ export const DIALOGUES = Object.freeze({
     {
       speaker: '도구상 마리나',
       portraitId: 'npc_merchant',
-      text: '여행의 기본은 든든한 비상약과 마력수예요! 홍염 폭탄 같은 전략 아이템도 챙겨 두시면 분명 큰 도움이 될 거예요.',
+      text: '길을 나설 땐 약초랑 마력수를 넉넉히 챙기세요! 급할 땐 홍염 폭탄 하나가 큰 힘이 될 거예요.',
       action: { type: 'open_shop', shopType: 'item' },
     },
   ],
@@ -499,7 +499,7 @@ export const DIALOGUES = Object.freeze({
       speaker: '마을 장로 하워드',
       portraitId: 'npc_elder',
       emote: 'sweat',
-      text: '땅이 울리는 걸 느꼈네. 성소 문이 열린 게로군. ...자네들 몫의 저녁을 비워 두겠네. 식기 전에 돌아오게.',
+      text: '땅이 울리는 걸 느꼈네. 성소 문이 열린 게로군. ...자네들 몫의 저녁을 남겨 두겠네. 식기 전에 돌아오게.',
     },
   ],
 
@@ -584,9 +584,11 @@ export const DIALOGUES = Object.freeze({
   dlg_heal_statue: [
     {
       speaker: '루미나 여신상',
+      // 여신상과 치유석이 여러 곳에 있다. 그 자리의 이름으로 말한다
+      nodeSpeaker: true,
       portraitId: 'statue_goddess',
       emote: 'heart',
-      text: '따스한 성령의 빛이 온몸을 감싼다. 파티 전원의 HP와 MP가 완전히 회복되었다!',
+      text: '따스한 빛이 온몸을 감싼다. 일행 모두의 HP와 MP가 가득 찼다!',
       action: { type: 'heal_party' },
     },
   ],
@@ -612,7 +614,7 @@ export const DIALOGUES = Object.freeze({
   dlg_tablet_1: [
     {
       speaker: '고대 비문 I',
-      portraitId: 'seria',
+      portraitId: null,
       emote: '...',
       text: '《창세의 성흔》: 태초에 에스텔리아의 대지를 지탱하던 두 빛이 있었으니, 하나는 창공의 축복이요 다른 하나는 심연의 불꽃이라.',
     },
@@ -621,7 +623,7 @@ export const DIALOGUES = Object.freeze({
   dlg_tablet_2: [
     {
       speaker: '고대 비문 II',
-      portraitId: 'aira',
+      portraitId: null,
       emote: '!',
       text: '《붉은 사도》: 탐욕에 눈먼 자가 심연의 봉인을 열면, 성흔은 검게 물들어 산 자의 영혼을 집어삼키리라.',
     },
@@ -630,7 +632,7 @@ export const DIALOGUES = Object.freeze({
   dlg_tablet_3: [
     {
       speaker: '고대 비문 III',
-      portraitId: 'kaien',
+      portraitId: null,
       emote: '...',
       text: '《왕가의 맹세》: 어둠이 제단을 뒤덮는 날, 두 개의 봉인석을 밝혀 빛의 검과 정령의 노래로 심연을 잠재우라.',
     },
@@ -642,14 +644,14 @@ export const DIALOGUES = Object.freeze({
   dlg_woods_stele_hint: [
     {
       speaker: '정령의 삼중주 비석',
-      portraitId: 'statue_goddess',
+      portraitId: null,
       emote: '...',
       text: '《새벽의 빛이 숲을 깨우고, 한낮의 태양이 하늘을 채우며, 황혼의 노을이 잠들리라》 — 세 정령석을 새벽 → 한낮 → 황혼 순서대로 깨워라.',
     },
     {
       speaker: '세리아',
       portraitId: 'seria',
-      text: '순서가 어긋나면 빛이 흩어지는 것 같아요. 북서쪽의 새벽 정령석부터 시계 방향으로 차례차례 울려 보아요!',
+      text: '순서가 어긋나면 빛이 흩어지는 것 같아요. 북서쪽의 새벽 정령석부터 시계 방향으로 차례대로 울려 봐요!',
     },
   ],
 
@@ -661,17 +663,16 @@ export const DIALOGUES = Object.freeze({
       text: '세 정령석의 음색이 하나로 어우러졌어요! 숲의 정령이 우리에게 따스한 축복을 내리고 있어요!',
     },
     {
-      speaker: '카이엔',
-      portraitId: 'kaien',
-      emote: 'heart',
-      text: '파티 전원의 생명력과 마력이 한층 깊어졌다! (전원 최대 HP +18, 최대 MP +10, 고순도 에테르 +1, 150 G 획득!)',
+      speaker: '숲의 축복',
+      portraitId: null,
+      text: '일행 모두의 생명력과 마력이 한층 깊어졌다! (전원 최대 HP +18, 최대 MP +10, 고순도 에테르 +1, 150 G 획득!)',
     },
   ],
 
   dlg_ruins_plaque_hint: [
     {
       speaker: '사방 공명의 석판',
-      portraitId: 'kaien',
+      portraitId: null,
       emote: '...',
       text: '《양 끝은 붉은 홍연으로 불타고, 안쪽 둘은 맑은 창공으로 가라앉을 때 성흔의 비보가 열리리라》 — 한 돌을 만지면 양옆의 돌도 함께 반전된다.',
     },
@@ -691,10 +692,9 @@ export const DIALOGUES = Object.freeze({
       text: '사방의 공명석이 완벽한 대칭을 이뤘어요! 고대 마력진에서 찬란한 별빛이 피어오릅니다!',
     },
     {
-      speaker: '카이엔',
-      portraitId: 'kaien',
-      emote: 'heart',
-      text: '아스트랄 성흔의 가호가 검과 지팡이에 깃들었다! (파티 전원 공격력 +3, 마력 +3, 「성흔의 고대서」 획득!)',
+      speaker: '성흔의 가호',
+      portraitId: null,
+      text: '아스트랄 성흔의 가호가 검과 지팡이에 깃들었다! (일행 모두 공격력 +3, 마력 +3, 「성흔의 고대서」 획득!)',
     },
   ],
 });

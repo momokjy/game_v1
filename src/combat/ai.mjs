@@ -1062,8 +1062,11 @@ export function chooseHeroAutoAction(engine) {
       const flankScore = flank.flank === 'BACK' ? 28 : flank.flank === 'SIDE' ? 12 : 0;
       const prioScore = prioritySet.has(e) ? 35 : (priorityTargets !== enemies ? -40 : 0);
       const killScore = estDmg >= e.hp ? 85 : 0;
-      const partner = findPincerPartner({ ...hero, col: tile.col, row: tile.row }, e, engine.units);
-      const side = partner ? null : findSurroundPartner({ ...hero, col: tile.col, row: tile.row }, e, engine.units);
+      // 엔진의 따라 치기와 같은 규칙: 기절한 동료는 거들지 못한다
+      const awake = (u) => !engine.hasStatus?.(u, 'stun');
+      const straight = findPincerPartner({ ...hero, col: tile.col, row: tile.row }, e, engine.units);
+      const partner = straight && awake(straight) ? straight : null;
+      const side = partner ? null : findSurroundPartner({ ...hero, col: tile.col, row: tile.row }, e, engine.units, awake);
       const score = estDmg + flankScore + prioScore + killScore + posScore +
         (partner ? 24 : side ? 12 : 0) + breakBonus(e, null, flank.flank, (e.weaknesses || []).includes(hero.element));
       if (score > bestScore) {

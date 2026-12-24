@@ -171,7 +171,7 @@ const SWAMP = make('mist_swamp', '안개 늪', 'Mistveil Swamp', 'swamp', swamp.
   ],
   triggers: [
     zone('trg_swamp_hag', 5, 6, 4, 3, 'hagDefeated', {
-      dialogueId: talk('dlg_swamp_hag', '마녀 그리멜다', 'swamp_hag', ['내 등불을 켠 게 너희로구나. 반짝이는 손등이 넷, 다섯….', '그 성흔, 예쁘구나. 벽에 걸어 두면 겨울밤이 심심하지 않겠어.', K('거절하겠어.'), '호호, 다들 그렇게 말했지. 저 벽에 걸린 것들의 주인도.']),
+      dialogueId: talk('dlg_swamp_hag', '마녀 그리멜다', 'swamp_hag', ['내 등불을 켠 게 너희로구나. 반짝이는 손등이 여럿이로구나….', '그 성흔, 예쁘구나. 벽에 걸어 두면 겨울밤이 심심하지 않겠어.', K('거절하겠어.'), '호호, 다들 그렇게 말했지. 저 벽에 걸린 것들의 주인도.']),
       battleGroupId: 'grp_swamp_hag', afterDialogueId: talk('dlg_swamp_hag_after', '마녀 그리멜다', 'swamp_hag', ['아까워라… 아까워라…. 다 내 것인데….', S('안개로 흩어졌어요. 벽에 걸린 물건들은… 전부 잃어버린 사람들의 것이네요.'), K('로켓이 하나 있어. 뚜껑 안에 아이 둘이 그려져 있군.')]), winItems: ['key_old_locket'],
     }),
   ],
@@ -236,7 +236,7 @@ const TOWER = make('trial_tower', '시련의 탑', 'Tower of Trials', 'tower', t
   portals: [portal('pt_tower_out', 9, 17, 'moon_lake', 'from_tower', '호수로')],
   npcs: [
     { id: 'statue_tower', name: '별빛의 여신상', spriteId: 'statue_goddess', x: 4, y: 8, dir: 'down', isHealStatue: true, dialogueId: 'dlg_heal_statue' },
-    { id: 'npc_tower_lupo', name: '떠돌이 상인 루포', spriteId: 'folk_lupo', x: 14, y: 8, dir: 'left', shopType: 'wanderer', dialogueId: talk('dlg_tower_lupo', '떠돌이 상인 루포', 'folk_lupo', ['어떻게 먼저 와 있냐고? 길을 잃었다니까. 계단을 내려갔는데 올라와 있더라고.', '위층에서 주운 것도 팔아. 주인은… 안 물어보는 게 좋겠지?', { shop: 'wanderer' }]) },
+    { id: 'npc_tower_lupo', name: '떠돌이 상인 루포', spriteId: 'folk_lupo', x: 14, y: 8, dir: 'left', shopType: 'wanderer', dialogueId: talk('dlg_tower_lupo', '떠돌이 상인 루포', 'folk_lupo', ['어라, 여기서도 손님을 만나네? 길을 잃었다니까. 계단을 내려갔는데 올라와 있더라고.', '위층에서 주운 것도 팔아. 주인은… 안 물어보는 게 좋겠지?', { shop: 'wanderer' }]) },
   ],
   nodes: [
     eventNode('ev_tower_altar', 9, 5, '별의 제단', 'tower_altar', { action: '도전하기', repeat: true }),

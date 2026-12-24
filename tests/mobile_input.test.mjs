@@ -396,6 +396,13 @@ test('MobileOverlayController handles Android auto-fullscreen/install prompt and
     const iosCtrl = new MobileOverlayController(input);
     iosCtrl.attach();
     assert.equal(ids.get('pwa-install-banner').hidden, false);
+    // 안내 띠는 타이틀에서만 뜬다. 마을과 전투에서는 메뉴 단추와 전투 정보를 가린다
+    iosCtrl.syncState(SCENES.FIELD);
+    assert.equal(ids.get('pwa-install-banner').hidden, true);
+    iosCtrl.syncState(SCENES.BATTLE);
+    assert.equal(ids.get('pwa-install-banner').hidden, true);
+    iosCtrl.syncState(SCENES.TITLE);
+    assert.equal(ids.get('pwa-install-banner').hidden, false);
     const resIos = await iosCtrl.triggerInstall();
     assert.equal(resIos, 'ios_guide');
     assert.equal(ids.get('ios-fs-modal').hidden, false);

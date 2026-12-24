@@ -79,7 +79,7 @@ export const ULTIMATES = Object.freeze({
     hitAt: [1.15],
     finalAt: 1.75,
     hideCaster: [0.3, 2.15],
-    shout: '뿌우우우우우—!',
+    shout: '뽀이이이이잉—!',
     sfx: [[0, 'ult_bounce'], [0.35, 'ult_charge'], [1.15, 'ult_stone'], [1.75, 'ult_bounce']],
   },
   // 적의 대기술

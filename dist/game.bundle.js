@@ -428,7 +428,7 @@ const TABLE = {
   hat: {
     eq_lucky_ribbon: ['네잎 리본', U, 2, { def: 3, crit: 0.04 }, { luck: 0.15 }, '묶는 법을 알면 길을 잃지 않는다.'],
     eq_slime_cap: ['말랑 모자', R, 2, { def: 4, maxHp: 45 }, { regenHp: 0.03 }, '머리 위에서 가끔 하품한다.'],
-    eq_skull_mask: ['해골 왕의 가면', E, 5, { def: 12, atk: 8, mag: 8 }, { immune: ['poison'], lifesteal: 0.05 }, '쓰면 죽은 자들이 길을 비킨다.', 'bone'],
+    eq_skull_mask: ['잿빛 왕의 가면', E, 5, { def: 12, atk: 8, mag: 8 }, { immune: ['poison'], lifesteal: 0.05 }, '쓰면 죽은 자들이 길을 비킨다.', 'bone'],
     eq_dawn_tiara: ['여명의 관', L, 6, { def: 16, maxHp: 60, maxMp: 20 }, { startCp: 30, guard: 0.05 }, '에스텔리아의 첫 여왕이 전장에 쓰고 나간 관.', 'dawn'],
   },
 
@@ -437,14 +437,14 @@ const TABLE = {
     eq_thorn_plate: ['가시 갑주', R, 3, { def: 17, maxHp: 45 }, { thorns: 0.28 }, '껴안을 수 없는 대신 맞지도 않는다.'],
     eq_golem_plate: ['골렘 장갑', E, 4, { def: 26, maxHp: 80, spd: -2 }, { guard: 0.06 }, '폐광 깊은 곳에서 걸어 나온 바위.', 'golem'],
     eq_border_plate: ['변경기사 갑주', E, 5, { def: 26, maxHp: 90 }, { counter: 0.25 }, '안쪽에 작은 글씨로 “돌아올 것”이라 쓰여 있다.', 'border'],
-    eq_bone_mail: ['해골 왕의 갑주', E, 5, { def: 23, maxHp: 70, atk: 6 }, { immune: ['burn'], execute: 0.1 }, '주인을 묻은 뒤에도 자리를 지킨 갑옷.', 'bone'],
+    eq_bone_mail: ['잿빛 왕의 갑주', E, 5, { def: 23, maxHp: 70, atk: 6 }, { immune: ['burn'], execute: 0.1 }, '주인을 묻은 뒤에도 자리를 지킨 갑옷.', 'bone'],
   },
   light: {
     eq_wolf_coat: ['서리늑대 외투', R, 3, { def: 14, spd: 4, maxHp: 30 }, { elemGuard: { ice: 0.35 } }, '겨울이 이 털을 부러워했다.', 'wolf'],
     eq_shadow_garb: ['그림자 옷', E, 4, { def: 17, spd: 5, eva: 0.07 }, { firstTurn: 25 }, '빨래를 널면 잃어버리기 쉽다.', 'thief'],
   },
   robe: {
-    eq_phoenix_robe: ['불새 로브', R, 3, { def: 13, mag: 8, maxHp: 20 }, { elem: { fire: 0.12 }, elemGuard: { fire: 0.35 } }, '해질녘 하늘빛 깃털로 짰다.'],
+    eq_phoenix_robe: ['불새 로브', R, 3, { def: 13, mag: 8, maxHp: 20 }, { elem: { fire: 0.12 }, elemGuard: { fire: 0.35 } }, '해 질 녘 하늘빛 깃털로 짰다.'],
     eq_moon_robe: ['은월 로브', R, 4, { def: 15, mag: 10, maxMp: 20 }, { regenMp: 3 }, '호수에 담갔다 건지면 달빛이 남는다.', 'moon'],
     eq_star_robe: ['별무리 로브', E, 5, { def: 19, mag: 17, maxMp: 30 }, { magicDmg: 0.1 }, '밤마다 별자리가 조금씩 움직인다.'],
   },
@@ -497,7 +497,7 @@ const TABLE = {
     eq_relic_phoenix: ['불사조의 성흔석', E, 5, { maxHp: 50 }, { lastStand: 1, regenHp: 0.03 }, '재가 되어도 다시 붉어진다.'],
     eq_relic_seed: ['세계수의 씨앗', E, 5, { maxHp: 60 }, { heal: 0.2, regenHp: 0.04 }, '심을 곳을 아직 정하지 못했다.', 'worldtree'],
     eq_relic_tear: ['은월의 눈물', E, 5, { mag: 8, maxMp: 20 }, { mpCost: 0.15, magicDmg: 0.08 }, '호수 여왕이 딱 한 번 흘렸다는 눈물.', 'moon'],
-    eq_relic_crown: ['해골 왕의 눈', E, 5, { atk: 7, mag: 7 }, { execute: 0.25, lifesteal: 0.05 }, '아직도 왕좌를 바라보고 있다.', 'bone'],
+    eq_relic_crown: ['잿빛 왕의 눈', E, 5, { atk: 7, mag: 7 }, { execute: 0.25, lifesteal: 0.05 }, '아직도 왕좌를 바라보고 있다.', 'bone'],
     eq_relic_abyss: ['심연의 성흔', L, 6, { atk: 10, mag: 10 }, { allDmg: 0.2, guard: -0.1 }, '힘을 주는 대신 이름을 하나씩 가져간다. 받는 피해도 커진다.'],
   },
 };
@@ -542,7 +542,7 @@ const GEAR_SETS = Object.freeze({
   moon: { name: '은월의 노래', pieces: ['eq_tidal_codex', 'eq_siren_harp', 'eq_moon_robe', 'eq_moon_pendant', 'eq_relic_tear'], bonus: { 2: { stats: { mag: 8, maxMp: 15 } }, 3: { fx: { regenMp: 4, magicDmg: 0.12 } } } },
   thief: { name: '도적왕의 유산', pieces: ['eq_phantom_edge', 'eq_bandit_mask', 'eq_shadow_garb', 'eq_thief_gloves'], bonus: { 2: { stats: { eva: 0.05, spd: 3 } }, 3: { fx: { backDmg: 0.2, killCp: 20 } } } },
   worldtree: { name: '세계수의 품', pieces: ['eq_worldtree_staff', 'eq_worldtree_bow', 'eq_worldtree_mail', 'eq_relic_seed'], bonus: { 2: { stats: { maxHp: 70 } }, 3: { fx: { heal: 0.2, lastStand: 1 } } } },
-  bone: { name: '해골 왕의 위엄', pieces: ['eq_skull_mask', 'eq_bone_mail', 'eq_relic_crown'], bonus: { 2: { stats: { atk: 8, mag: 8 } }, 3: { fx: { lifesteal: 0.08, execute: 0.2 } } } },
+  bone: { name: '잿빛 왕의 위엄', pieces: ['eq_skull_mask', 'eq_bone_mail', 'eq_relic_crown'], bonus: { 2: { stats: { atk: 8, mag: 8 } }, 3: { fx: { lifesteal: 0.08, execute: 0.2 } } } },
   border: { name: '변경의 맹세', pieces: ['eq_oathkeeper', 'eq_bastion_lance', 'eq_border_helm', 'eq_border_plate'], bonus: { 2: { stats: { def: 8, maxHp: 50 } }, 3: { fx: { counter: 0.25, guard: 0.08 } } } },
   dawn: { name: '여명의 성자', pieces: ['eq_dawnsword', 'eq_dawnstaff', 'eq_dawn_tiara', 'eq_dawn_raiment', 'eq_dawn_ring'], bonus: { 2: { stats: { atk: 10, mag: 10, def: 10 } }, 3: { fx: { startCp: 40, cpGain: 0.2 } }, 4: { fx: { allDmg: 0.15, guard: 0.1 } } } },
 });
@@ -777,6 +777,8 @@ function collectGearFx(equipment, items) {
   total.guard = Math.max(-0.3, Math.min(0.4, total.guard || 0));
   total.mpCost = Math.min(0.5, total.mpCost || 0);
   total.double = Math.min(0.5, total.double || 0);
+  // 반격은 방어 자세라면 반드시 나간다. 장비만으로는 60%까지
+  if (total.counter) total.counter = Math.min(0.6, total.counter);
   return total;
 }
 
@@ -1270,7 +1272,7 @@ const LIST = [
   make('sk_hot_iron', '달군 쇠', { cpCost: 25, element: 'fire', power: 1.6, statusEffect: { id: 'burn', chance: 0.7, duration: 3 }, vfx: 'fire_slash', sfx: 'fire' }, '벌겋게 달군 망치로 내리쳐 화염 피해와 화상을 입힌다.'),
   make('sk_whetstone', '날 세우기', { cpCost: 20, targetType: 'ally', range: 3, minRange: 0, power: 0, buffEffect: { id: 'atk_up', duration: 4, value: 0.35 }, vfx: 'buff_gold', sfx: 'guard' }, '아군 1명의 무기를 갈아 4턴 동안 공격력을 35% 올린다.'),
   make('sk_ground_slam', '대지 울리기', { cpCost: 35, shape: 'square3x3', minRange: 0, centerOnSelf: true, power: 1.45, poiseBonus: 10, statusEffect: { id: 'slow', chance: 0.7, duration: 2 }, vfx: 'earth', sfx: 'ult_stone' }, '둘레 3×3의 적을 뒤흔들어 둔하게 만든다.'),
-  make('sk_forge_will', '꺼지지 않는 화로', { cpCost: 30, targetType: 'self', shape: 'self', range: 0, minRange: 0, power: 0, healRatio: 0.25, buffEffect: { id: 'atk_up', duration: 3, value: 0.45 }, extraBuff: { id: 'regen', duration: 3, value: 0.08 }, vfx: 'buff_gold', sfx: 'fire' }, '상처를 달구어 아물게 하고 공격력을 45% 올린다.'),
+  make('sk_forge_will', '꺼지지 않는 화로', { cpCost: 30, targetType: 'self', shape: 'self', range: 0, minRange: 0, power: 0, healRatio: 0.25, buffEffect: { id: 'atk_up', duration: 3, value: 0.45 }, extraBuff: { id: 'regen', duration: 3, value: 0.08 }, vfx: 'buff_gold', sfx: 'fire' }, '상처를 달구어 아물게 하고, 3턴 동안 공격력을 45% 올리며 차례마다 HP를 8% 회복한다.'),
   make('ult_earthsplitter', '대지를 가르는 망치', { ...ult, element: 'fire', shape: 'square3x3', range: 2, power: 3.5, hits: 2, poiseBonus: 60, delayAction: 25, statusEffect: { id: 'armor_break', chance: 1, duration: 3 }, vfx: 'ult_crimson' }, '3×3 범위를 산산이 부순다. 어떤 영창도 버티기 어렵고, 방어력까지 깎는다.'),
   // 가렛
   make('sk_snatch', '슬쩍하기', { cpCost: 10, power: 0.9, steal: 0.75 }, '적을 베며 물건을 훔친다. 적 하나에게서 한 번만 훔칠 수 있다.'),
@@ -2000,7 +2002,7 @@ const V9_ITEMS = {
   key_mine_key: { id: 'key_mine_key', name: '폐광 열쇠', type: 'key', price: 0, sellPrice: 0, desc: '대장장이 브론이 간직하던 낡은 열쇠. 바람결 폐광의 안쪽 문을 연다.' },
   key_pudding: { id: 'key_pudding', name: '특제 푸딩', type: 'key', price: 0, sellPrice: 0, desc: '여관 주인의 자랑. 슬라임도 이 냄새에는 걸음을 멈춘다.' },
   key_old_locket: { id: 'key_old_locket', name: '낡은 로켓', type: 'key', price: 0, sellPrice: 0, desc: '뚜껑 안쪽에 어린 남매의 초상이 들어 있다.' },
-  key_song_sheet: { id: 'key_song_sheet', name: '찢어진 악보', type: 'key', price: 0, sellPrice: 0, desc: '마지막 줄이 사라진 노래. 누군가 애타게 찾고 있다.' },
+  key_song_sheet: { id: 'key_song_sheet', name: '찢어진 악보', type: 'key', price: 0, sellPrice: 0, desc: '마지막 줄만 다른 글씨로 적힌 악보. 누군가 애타게 찾고 있다.' },
   key_star_map: { id: 'key_star_map', name: '별자리 지도', type: 'key', price: 0, sellPrice: 0, desc: '시련의 탑이 나타나는 밤하늘이 그려져 있다.' },
 };
 
@@ -2704,7 +2706,7 @@ const ELMHEART_EXTRA = {
       roam: 1.5, later: { valenDefeated: ['하늘이 맑아졌다며? 오늘 빵은 전부 공짜야!', '…농담이야. 반값.'], treantDefeated: ['숲에서 향기가 돌아왔어. 산딸기 파이를 다시 구울 수 있겠다!'] } }),
     folk('npc_elm_kid1', '개구쟁이 티나', 'folk_girl_green', 16, 21, ['나 봤어! 호숫가에서 분홍색 슬라임을 봤다니까!', '푸딩 냄새를 맡으면 나온대. 여관 아주머니 푸딩이 최고야.'], { roam: 2, later: { mongleJoined: ['우와, 진짜 분홍 슬라임이다! 만져 봐도 돼?', ['몽글이', 'slime_pudding', '뽀잉? …뽀잉!', '♪']] } }),
     folk('npc_elm_granny', '뜨개질하는 할머니', 'folk_granny', 27, 22, ['이 나이가 되면 바람만 맡아도 알아. 동쪽에서 쇠 비린내가 난다.', '폐광 쪽이지. 우리 영감이 거기서 일했단다. 문을 잠근 건 브론의 아버지였어.'], { later: { golemDefeated: ['골렘이 멈췄다고? …그 덩치가 우리 영감을 세 번이나 업고 나왔단다.', '고생 많았다고 전해 주렴. 아니, 이미 전해졌겠구나.'] } }),
-    folk('npc_elm_trainer', '훈련 교관 하겐', 'folk_captain', 33, 13, ['등 뒤를 잡으면 피해가 절반은 더 들어간다. 마주 보고 힘자랑하는 건 멋이지 전술이 아니야.', '아군이 적의 반대편에 서 있으면 협공이 터진다. 둘이 한 놈을 사이에 둬라.', '마주 설 자리가 없으면 곁에라도 붙어라. 한 놈에게 둘이 붙어 있으면, 한 사람이 칠 때 옆 사람도 거든다.', '보스가 바닥을 물들이면? 피하든가, 터지기 전에 끊어 버려. 영창 막대를 다 깎으면 놈이 휘청한다.'], {
+    folk('npc_elm_trainer', '훈련 교관 하겐', 'folk_captain', 33, 13, ['등 뒤를 잡으면 피해가 3할은 더 들어간다. 마주 보고 힘자랑하는 건 멋이지 전술이 아니야.', '아군이 적의 반대편에 서 있으면 협공이 터진다. 둘이 한 놈을 사이에 둬라.', '마주 설 자리가 없으면 곁에라도 붙어라. 한 놈에게 둘이 붙어 있으면, 한 사람이 칠 때 옆 사람도 거든다.', '보스가 바닥을 물들이면? 피하든가, 터지기 전에 끊어 버려. 영창 막대를 다 깎으면 놈이 휘청한다.'], {
       eventId: 'trainer', dir: 'down', later: null }),
     folk('npc_elm_orchard', '과수원지기 벨로', 'folk_dockhand', 38, 16, ['사과는 아직 멀었어. 대신 떨어진 건 마음대로 주워 가.', '나무 사이에 누가 상자를 숨겨 놨더라고. 나는 못 본 걸로 하지.'], { roam: 1.2 }),
     folk('npc_elm_fruit', '과일 장수 미아', 'npc_merchant', 30, 24, ['리베른에서 올라온 귤이에요! 바닷바람 맛이 나죠?', '남쪽 은월 호수를 돌아가면 항구 마을이 나와요. 늑대만 조심하세요.'], {}),
@@ -2763,7 +2765,7 @@ const ELM_ROOMS = {
   elm_chapel: make('elm_chapel', '엘름하트 성당', 'Elmheart Chapel', 'town', chapel.done(), {
     ...indoor(7, 13), theme: 'interior', portals: out('elmheart_town', 'from_chapel', 7, 13, '밖으로'),
     npcs: [
-      folk('npc_chapel_sister', '수녀 마르타', 'folk_nun', 5, 5, ['촛불은 이름을 잊힌 사람들을 위한 거예요. 이름을 아는 분은 마음속에 켜 두시면 되니까요.', S('마르타 자매님, 다녀올게요. 저녁 기도에는 꼭….', '...'), '저녁 기도는 빠져도 됩니다. 저녁밥은 빠지지 마세요.'], { later: { airaJoined: ['친구가 늘었군요. 초를 하나 더 켜겠습니다. 무사히 돌아오라는 초예요.'] } }),
+      folk('npc_chapel_sister', '수녀 마르타', 'folk_nun', 5, 5, ['촛불은 이름이 잊힌 사람들을 위한 거예요. 이름을 아는 분은 마음속에 켜 두시면 되니까요.', S('마르타 자매님, 다녀올게요. 저녁 기도에는 꼭….', '...'), '저녁 기도는 빠져도 됩니다. 저녁밥은 빠지지 마세요.'], { later: { airaJoined: ['친구가 늘었군요. 초를 하나 더 켜겠습니다. 무사히 돌아오라는 초예요.'] } }),
       folk('npc_chapel_old', '기도하는 노인', 'folk_grandpa', 9, 9, ['젊을 때 성흔이 나타난 친구가 있었지. 잘 웃는 녀석이었는데, 어느 날 교단이 데려갔어.', '그 친구 이름이… 발렌이었나, 그 딸이었나. 늙으면 이런 게 섞여.'], {}),
       { id: 'statue_chapel', name: '루미나 여신상', spriteId: 'statue_goddess', x: 7, y: 4, dir: 'down', isHealStatue: true, dialogueId: 'dlg_heal_statue' },
     ],
@@ -2800,7 +2802,7 @@ const ELM_ROOMS = {
   }),
   elm_farm: make('elm_farm', '요제프의 농가', "Josef's Farmhouse", 'hearth', farm.done(), {
     ...indoor(5, 8), portals: out('elmheart_town', 'from_farm', 5, 8, '밖으로'),
-    npcs: [folk('npc_farm_wife', '농부의 아내 안나', 'folk_baker', 4, 5, ['순무 스튜 드실래요? 순무가… 사흘째 순무뿐이라서요.', '슬라임 젤리를 세 덩이쯤 모으면 로즈 아주머니가 푸딩으로 만들어 주신대요.'], {})],
+    npcs: [folk('npc_farm_wife', '농부의 아내 안나', 'folk_baker', 4, 5, ['순무 스튜 드실래요? 순무가… 사흘째 순무뿐이라서요.', '말랑 젤리를 세 덩이쯤 모으면 로즈 아주머니가 푸딩으로 만들어 주신대요.'], {})],
     nodes: [search('sr_farm_crate', 1, 6, '순무 상자', { item: 'it_herb_small', qty: 3 }), search('sr_farm_barrel', 8, 6, '씨앗 통', { gold: 40 })],
   }),
   elm_study: make('elm_study', '떠돌이 학자의 서재', 'Scholar\'s Study', 'hearth', study.done(), {
@@ -2808,7 +2810,7 @@ const ELM_ROOMS = {
     npcs: [folk('npc_study_scholar', '학자 이졸데', 'folk_scholar_lady', 6, 5, ['몬스터 도감을 채우고 있죠? 이름만 적지 말고 마지막에 무엇을 떨어뜨렸는지도 봐 두세요.', '같은 세트 장비를 두 개, 세 개 모으면 숨은 힘이 깨어납니다. 강적마다 품고 있는 세트가 달라요.', '늑대 우두머리는 호수 서쪽, 골렘은 폐광 바닥, 왕은 유적 아래. …제가 싸운다는 건 아니고요.'], {})],
     nodes: [
       search('sr_study_1', 1, 2, '낡은 책', { text: '『협공의 기하학』 — "적을 가운데 두고 마주 서라. 우정은 직선 위에서 가장 세다."' }),
-      search('sr_study_2', 5, 2, '두꺼운 책', { text: '『속성론』 — "얼음은 물 위에서, 번개도 물 위에서. 불은 풀숲에서 조심하라."' }),
+      search('sr_study_2', 5, 2, '두꺼운 책', { text: '『속성론』 — "번개는 물 위에서, 불은 풀숲에서 조심하라."' }),
       search('sr_study_3', 11, 2, '책 뒤의 틈', { item: 'eq_field_notes' }), search('sr_study_pots', 1, 7, '잉크병', { item: 'it_ether_small' }),
     ],
   }),
@@ -2867,7 +2869,7 @@ const LIBERNE = make('liberne_harbor', '항구 마을 리베른', 'Liberne Harbo
     folk('npc_lib_child', '갈매기 쫓는 아이', 'folk_girl_red', 24, 20, ['갈매기가 내 모자를 물고 등대로 갔어! 별지기 할아버지가 또 안 돌려줄 거야.', '할아버지는 밤마다 호수 쪽만 봐. 탑이 보인대.'], { roam: 2.5 }),
     folk('npc_lib_worker', '하역 인부', 'folk_dockhand', 16, 23, ['밤마다 창고에서 물건이 사라져. 그런데 이상하지. 약이랑 담요만 없어진다니까.', '창고 문은 열려 있어. 우리가 안 잠가. …애들이 추울까 봐.'], { later: { garretJoined: ['외눈이 떠났다고? …섭섭하네. 창고가 너무 조용해.'] } }),
     folk('npc_lib_thief', '외눈의 사내', 'bandit_scout', 20, 14, null, { portrait: 'bandit_scout', eventId: 'garret_meet', hideFlag: 'garretMet' }),
-    folk('npc_lib_old', '그물 깁는 노인', 'folk_grandpa', 12, 24, ['바다는 다 기억해. 왕이 죽던 겨울에는 이 앞바다까지 얼었다고 내 할아버지의 할아버지가 그랬지.', '얼음 왕의 무덤은 유적 아래야. 불을 들고 가게.'], {}),
+    folk('npc_lib_old', '그물 깁는 노인', 'folk_grandpa', 12, 24, ['바다는 다 기억해. 왕이 죽던 겨울에는 이 앞바다까지 얼었다고 내 할아버지의 할아버지가 그랬지.', '잿빛 왕의 무덤은 유적 아래 있네. 불을 들고 가게.'], {}),
     folk('npc_lib_guard', '항만 경비 베르타', 'folk_guard_lady', 26, 3, ['리베른에 어서 와. 배는 당분간 못 떠. 바다 건너에서도 붉은 하늘이 보인다나.', '북쪽이 은월 호수, 그 너머가 엘름하트야.'], { later: { valenDefeated: ['하늘이 맑아졌으니 곧 배가 뜰 거야. 바다 건너가 궁금하지 않아?'] } }),
     folk('npc_lib_lovers', '떠나려는 청년', 'folk_traveler', 23, 34, ['이 부두 끝에 서면 결심이 설 줄 알았는데, 바람만 세네요.', K('어디로 가려고?'), '바다 건너로요. …내일요. 어제도 내일이라고 했지만.'], { later: { valenDefeated: ['내일 첫 배로 떠납니다. 이번엔 진짜예요. 짐도 쌌어요.'] } }),
     { id: 'statue_liberne', name: '물길의 여신상', spriteId: 'statue_goddess', x: 23, y: 18, dir: 'down', isHealStatue: true, dialogueId: 'dlg_heal_statue' },
@@ -3110,7 +3112,7 @@ const SWAMP = make('mist_swamp', '안개 늪', 'Mistveil Swamp', 'swamp', swamp.
   ],
   triggers: [
     zone('trg_swamp_hag', 5, 6, 4, 3, 'hagDefeated', {
-      dialogueId: talk('dlg_swamp_hag', '마녀 그리멜다', 'swamp_hag', ['내 등불을 켠 게 너희로구나. 반짝이는 손등이 넷, 다섯….', '그 성흔, 예쁘구나. 벽에 걸어 두면 겨울밤이 심심하지 않겠어.', K('거절하겠어.'), '호호, 다들 그렇게 말했지. 저 벽에 걸린 것들의 주인도.']),
+      dialogueId: talk('dlg_swamp_hag', '마녀 그리멜다', 'swamp_hag', ['내 등불을 켠 게 너희로구나. 반짝이는 손등이 여럿이로구나….', '그 성흔, 예쁘구나. 벽에 걸어 두면 겨울밤이 심심하지 않겠어.', K('거절하겠어.'), '호호, 다들 그렇게 말했지. 저 벽에 걸린 것들의 주인도.']),
       battleGroupId: 'grp_swamp_hag', afterDialogueId: talk('dlg_swamp_hag_after', '마녀 그리멜다', 'swamp_hag', ['아까워라… 아까워라…. 다 내 것인데….', S('안개로 흩어졌어요. 벽에 걸린 물건들은… 전부 잃어버린 사람들의 것이네요.'), K('로켓이 하나 있어. 뚜껑 안에 아이 둘이 그려져 있군.')]), winItems: ['key_old_locket'],
     }),
   ],
@@ -3175,7 +3177,7 @@ const TOWER = make('trial_tower', '시련의 탑', 'Tower of Trials', 'tower', t
   portals: [portal('pt_tower_out', 9, 17, 'moon_lake', 'from_tower', '호수로')],
   npcs: [
     { id: 'statue_tower', name: '별빛의 여신상', spriteId: 'statue_goddess', x: 4, y: 8, dir: 'down', isHealStatue: true, dialogueId: 'dlg_heal_statue' },
-    { id: 'npc_tower_lupo', name: '떠돌이 상인 루포', spriteId: 'folk_lupo', x: 14, y: 8, dir: 'left', shopType: 'wanderer', dialogueId: talk('dlg_tower_lupo', '떠돌이 상인 루포', 'folk_lupo', ['어떻게 먼저 와 있냐고? 길을 잃었다니까. 계단을 내려갔는데 올라와 있더라고.', '위층에서 주운 것도 팔아. 주인은… 안 물어보는 게 좋겠지?', { shop: 'wanderer' }]) },
+    { id: 'npc_tower_lupo', name: '떠돌이 상인 루포', spriteId: 'folk_lupo', x: 14, y: 8, dir: 'left', shopType: 'wanderer', dialogueId: talk('dlg_tower_lupo', '떠돌이 상인 루포', 'folk_lupo', ['어라, 여기서도 손님을 만나네? 길을 잃었다니까. 계단을 내려갔는데 올라와 있더라고.', '위층에서 주운 것도 팔아. 주인은… 안 물어보는 게 좋겠지?', { shop: 'wanderer' }]) },
   ],
   nodes: [
     eventNode('ev_tower_altar', 9, 5, '별의 제단', 'tower_altar', { action: '도전하기', repeat: true }),
@@ -6396,11 +6398,11 @@ const CAMP_TALKS = Object.freeze({
     },
     {
       lines: ['숲 마도사는 평생 한 그루를 정해서 말을 걸어요. 저는 엘더브랜치였어요.', '그래서 그날 불을 쏘는 게… 사실은 조금 아팠어요.', ['k', '네가 아니었으면 나무는 돌아오지 못했어.']],
-      ask: [{ label: '지금은 대답을 해?', reply: '네. 잎이 흔들리면 그게 대답이에요. 어제는 "밥은 먹었니" 였어요.', bond: 24 }, { label: '불은 이제 쓰지 말까?', reply: '아뇨! 숲에는 불이 지나가야 싹트는 씨앗도 있어요. 쓸 거예요. 제대로.', bond: 18 }],
+      ask: [{ label: '지금은 대답을 해?', reply: '네. 잎이 흔들리면 그게 대답이에요. 어제는 "밥은 먹었니"였어요.', bond: 24 }, { label: '불은 이제 쓰지 말까?', reply: '아뇨! 숲에는 불이 지나가야 싹트는 씨앗도 있어요. 쓸 거예요. 제대로.', bond: 18 }],
     },
     {
       lines: ['저 사실 숲을 떠난 게 처음이에요. 바다도, 항구도, 도시도 전부 책으로만 봤어요.', '책에는 냄새가 없었어요. 모닥불 냄새, 귤 냄새, 카이엔 망토의 먼지 냄새….'],
-      ask: [{ label: '…빨아 둘게', reply: '아, 아뇨! 나쁜 냄새라는 게 아니라! …여행 냄새예요. 좋아해요, 저는.', bond: 26 }, { label: '다음엔 어디로 갈까?', reply: '전부요! 지도에 있는 데 전부 다음에는 지도에 없는 데!', bond: 24 }],
+      ask: [{ label: '…빨아 둘게', reply: '아, 아뇨! 나쁜 냄새라는 게 아니라! …여행 냄새예요. 좋아해요, 저는.', bond: 26 }, { label: '다음엔 어디로 갈까?', reply: '전부요! 지도에 있는 데 전부, 다음에는 지도에 없는 데!', bond: 24 }],
     },
   ],
   marco: [
@@ -6410,7 +6412,7 @@ const CAMP_TALKS = Object.freeze({
     },
     {
       lines: ['어머니가 편지를 보내셨습니다. 읽어 드릴까요? "밥은 먹었니. 창은 닦았니. 밥은 먹었니."', ['k', '같은 말이 두 번인데.'], '중요한 건 두 번 쓰시는 분입니다.'],
-      ask: [{ label: '답장은?', reply: '"예. 예. 예." 라고 썼습니다. 사이에 하나를 더 넣었습니다. 잘 지낸다고.', bond: 20 }, { label: '같이 쓰자', reply: '기사님이 한 줄 써 주시면 액자에 넣으실 겁니다. …부탁드려도 되겠습니까?', bond: 24 }],
+      ask: [{ label: '답장은?', reply: '"예. 예. 예."라고 썼습니다. 사이에 하나를 더 넣었습니다. 잘 지낸다고.', bond: 20 }, { label: '같이 쓰자', reply: '기사님이 한 줄 써 주시면 액자에 넣으실 겁니다. …부탁드려도 되겠습니까?', bond: 24 }],
     },
     {
       lines: ['저는 성문을 지킨 게 아니었습니다. 그 안의 저녁 냄새를 지킨 거였습니다.', '이렇게 멀리 와서야 알았습니다. 냄새는 문을 떠나도 따라오더군요.'],
@@ -6423,12 +6425,12 @@ const CAMP_TALKS = Object.freeze({
       ask: [{ label: '그리운 노래였어', reply: '어머. 행진곡이었는데. …그래요, 행진은 원래 그리운 데로 가는 거죠.', bond: 22 }, { label: '졸았어', reply: '최고의 칭찬이네요! 자장가는 그렇게 듣는 거예요.', bond: 18 }],
     },
     {
-      lines: ['이 마지막 줄을 쓴 사람은 제 스승이에요. 완성하고 바로 떠났죠. 멀리.', '나는 그 줄을 읽기가 무서워서 일부러 잃어버린 건지도 몰라요.'],
+      lines: ['이 마지막 줄을 쓴 사람은 제 스승이에요. 완성하고 바로 떠났죠. 멀리.', '저는 그 줄을 읽기가 무서워서 일부러 잃어버린 건지도 몰라요.'],
       ask: [{ label: '읽어 보니 어땠어?', reply: '"끝은 네가 불러라." …참 게으른 양반이죠. 덕분에 울지도 못했어요.', bond: 24 }, { label: '무서우면 안 읽어도 돼', reply: '친절하네요. 하지만 이제 괜찮아요. 옆에 관객이 있으니까.', bond: 20 }],
     },
     {
       lines: ['당신들 이야기를 노래로 쓰고 있어요. 문제가 하나 있는데요.', '주인공이 자꾸 다른 사람을 앞에 세워요. 자기 이야기인데도.'],
-      ask: [{ label: '그게 맞는 노래 같은데', reply: '흠. …그러네요. 제목을 바꿔야겠어요. 《한 사람의 노래》에서 《다 같이》로.', bond: 26 }, { label: '주인공을 바꿔도 돼', reply: '안 돼요. 관객은 끝까지 당신이 나오길 기다릴 거예요. 나처럼.', bond: 24 }],
+      ask: [{ label: '그게 맞는 노래 같은데', reply: '흠. …그러네요. 제목을 바꿔야겠어요. 《한 사람의 노래》에서 《다 같이》로.', bond: 26 }, { label: '주인공을 바꿔도 돼', reply: '안 돼요. 관객은 끝까지 당신이 나오길 기다릴 거예요. 저처럼.', bond: 24 }],
     },
   ],
   bron: [
@@ -6479,7 +6481,7 @@ const CAMP_TALKS = Object.freeze({
 const CAMP_IDLE = Object.freeze({
   seria: ['따뜻한 차를 끓였어요. 오늘은 조금 일찍 자요, 우리.', '별이 많네요. 세다가 잠들면 되겠어요.'],
   raven: ['망은 내가 볼게. 낮에 잤거든. 마차에서.', '화살 손질 중이야. 말 걸어도 돼. 대답은 안 할 수도 있고.'],
-  aira: ['장작에게 고맙다고 했어요. 대답은 "탁" 이었어요.', '이 풀, 먹을 수 있어요! …아마도요!'],
+  aira: ['장작에게 고맙다고 했어요. 대답은 "탁"이었어요.', '이 풀, 먹을 수 있어요! …아마도요!'],
   marco: ['교대 시간까지 세 시간 남았습니다. …아, 교대가 없군요.', '창은 닦았습니다. 밥도 먹었습니다.'],
   ellen: ['한 곡 할까요? 신청곡도 받아요. 모르는 곡이면 지어낼게요.', '불꽃 튀는 소리에 박자가 있어요. 들려요?'],
   bron: ['검 이리 줘. 쉬는 동안 날이나 세우자.', '이 냄비, 누가 만들었는지 형편없군. …내가 만든 거네.'],
@@ -6532,7 +6534,7 @@ const SKILL_LIST = [
   skill('sk_golem_fist', '바위 주먹', { power: 1.4, range: 1, knockback: 1, vfx: 'hit', sfx: 'hit' }, '육중한 주먹으로 밀쳐 낸다.'),
   // 은월 호수의 여왕
   skill('sk_tidal_rows', '은빛 물마루', { ...cast, ...spell, element: 'ice', pattern: 'rows', power: 1.45, poise: 76, statusEffect: { id: 'slow', chance: 0.5, duration: 2 }, vfx: 'ice_shard', sfx: 'ice', castHint: '한 줄 옆으로 비켜라' }, '한 줄 걸러 거센 물결이 밀려온다.'),
-  skill('sk_moonlit_court', '달빛 무도회', { ...cast, ...spell, element: 'holy', pattern: 'checker', power: 1.5, poise: 82, vfx: 'holy_beam', castHint: '빛이 비지 않은 칸으로 한 걸음' }, '바둑판처럼 달빛이 내리꽂힌다.'),
+  skill('sk_moonlit_court', '달빛 무도회', { ...cast, ...spell, element: 'holy', pattern: 'checker', power: 1.5, poise: 82, vfx: 'holy_beam', castHint: '달빛이 비치지 않는 칸으로 한 걸음' }, '바둑판처럼 달빛이 내리꽂힌다.'),
   skill('sk_moon_tide', '달물결', { ...spell, element: 'ice', mpCost: 8, shape: 'cross', range: 3, power: 0.9, statusEffect: { id: 'slow', chance: 0.35, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '달빛 어린 물결이 십자로 번진다.'),
   skill('sk_queens_kiss', '여왕의 입맞춤', { ...spell, element: 'ice', mpCost: 8, range: 3, power: 1.4, healRatio: 0, statusEffect: { id: 'blind', chance: 0.4, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '차가운 물방울이 눈을 가린다.'),
   // 잿빛 왕
@@ -6829,7 +6831,7 @@ const NIGHTS = [
 function innStay(state, ctx, keeper, price) {
   const mates = NIGHTS.filter(([id]) => has(state, id));
   const pick = mates[Math.floor(ctx.rng.next() * mates.length)] || ['k', '푹 잤다. 몸이 가볍다.'];
-  return [tell('하룻밤', '이불에서 햇볕 냄새가 난다. 눈을 감았다 뜨니, 벌써 아침이었다.'), { ...say(keeper, '좋은 아침이에요. 잘 주무셨어요?'), onEnter: { type: 'effects', list: [{ rest: 1 }, { bond: 'all', amount: 5 }, { sfx: 'heal' }, { notice: '모두 기운을 되찾았다! (인연이 조금 깊어졌다)' }] } }, say(pick[0], pick[1])];
+  return [tell('하룻밤', '이불에서 햇볕 냄새가 난다. 눈을 감았다 뜨니, 벌써 아침이었다.'), { ...say(keeper, keeper === BARDO ? '잘 잤소? 아침 바람이 좋구려.' : '좋은 아침이에요. 잘 주무셨어요?'), onEnter: { type: 'effects', list: [{ rest: 1 }, { bond: 'all', amount: 5 }, { sfx: 'heal' }, { notice: '모두 기운을 되찾았다! (인연이 조금 깊어졌다)' }] } }, say(pick[0], pick[1])];
 }
 
 const ROSE = ['여관 주인 로즈', 'folk_innkeeper'];
@@ -6987,7 +6989,7 @@ const EVENTS = Object.freeze({
   inn_liberne(state, ctx) {
     return inn(state, ctx, BARDO, '물고기 꼬리에 잘 왔소. 술은 안 파오, 손님들은 주스요.', 60, [
       opt('떠도는 소문을 묻는다', [
-        say(BARDO, state.flags.garretJoined ? '외눈 친구가 일행이라고? 허, 그 녀석 술값은 내고 갔나 모르겠네.' : '창고에 외눈 사내가 산다오. 소매치기지. 그런데 이상하게 아무도 신고를 안 해.'),
+        say(BARDO, state.flags.garretJoined ? '외눈 친구가 일행이라고? 허, 그 녀석 외상값은 갚고 갔나 모르겠네.' : '창고에 외눈 사내가 산다오. 소매치기지. 그런데 이상하게 아무도 신고를 안 해.'),
         say(BARDO, state.flags.lakeQueenDefeated ? '호수가 잔잔해졌다지? 뱃사람들이 당신들 이름으로 건배하더군. 주스로.' : '호수 한가운데 탑에 가려면 다리를 건너야 하는데, 다리에는 여왕이 산다오. 사랑이 많은 분이지. 무섭게.'),
       ]),
     ]);
@@ -7222,7 +7224,7 @@ const EVENTS = Object.freeze({
     const from = Math.floor(t.best / 5) * 5 + 1;
     const start = (floor) => [{ tower: { floor, pot: { gold: 0, items: {} } } }, climb(floor)];
     const prizes = Object.entries(TOWER_FIRST_PRIZES).map(([f, id]) => `${f}층 ${t.best >= Number(f) ? '(받음)' : itemName(id)}`).join(' · ');
-    return [ask({ ...tell(STELE, t.best ? `제단의 별이 ${Math.min(t.best, 25)}개 켜져 있다. 최고 기록은 ${t.best}층.` : '제단에 별 모양의 홈이 파여 있다. 손을 얹으면 계단이 나타날 것 같다.'), choiceTitle: '시련의 탑' }, [
+    return [ask({ ...tell(STELE, t.best ? `제단의 별이 ${Math.min(t.best, 30)}개 켜져 있다. 최고 기록은 ${t.best}층.` : '제단에 별 모양의 홈이 파여 있다. 손을 얹으면 계단이 나타날 것 같다.'), choiceTitle: '시련의 탑' }, [
       opt('1층부터 도전한다', null, start(1)), from > 1 && opt(`${from}층부터 도전한다`, null, start(from)), opt('첫 돌파 선물을 본다', [tell(STELE, prizes)]), leave('돌아간다'),
     ])];
   },
@@ -7314,7 +7316,7 @@ const DIALOGUES = Object.freeze({
       speaker: '도적 두목',
       portraitId: 'bandit_scout',
       emote: 'anger',
-      text: '거기 멈춰! 여긴 우리 붉은 송곳니 단의 구역이다. 짐 보따리를 곱게 내놓고 가시지!',
+      text: '거기 멈춰! 여긴 우리 붉은 송곳니 단의 구역이다. 짐보따리를 곱게 내놓고 가시지!',
     },
     {
       speaker: '레이븐',
@@ -7345,7 +7347,7 @@ const DIALOGUES = Object.freeze({
     {
       speaker: '카이엔',
       portraitId: 'kaien',
-      text: '대단한 활 솜씨였어. 나는 왕립 변경기사 카이엔, 이쪽은 성령사제 세리아다. 혹시 실피드 숲 쪽으로 가는 길인가?',
+      text: '대단한 활 솜씨였어. 나는 왕립 변경기사 카이엔, 이쪽은 정령사제 세리아다. 혹시 실피드 숲 쪽으로 가는 길인가?',
     },
     {
       speaker: '레이븐',
@@ -7356,7 +7358,7 @@ const DIALOGUES = Object.freeze({
       speaker: '세리아',
       portraitId: 'seria',
       emote: 'heart',
-      text: '정말 든든해요, 레이븐 씨! 이제 셋이서 힘을 합치면 어떤 위기도 헤쳐나갈 수 있을 거예요!',
+      text: '정말 든든해요, 레이븐 씨! 이제 셋이서 힘을 합치면 어떤 위기도 헤쳐 나갈 수 있을 거예요!',
       action: { type: 'recruit', heroId: 'raven', level: 3 },
     },
   ],
@@ -7468,7 +7470,7 @@ const DIALOGUES = Object.freeze({
       speaker: '수호대장 카르곤',
       portraitId: 'cult_captain',
       emote: 'anger',
-      text: '어리석은 햇병아리들이 여기까지 기어들어왔군. 대사교 발렌 님의 위대한 강림을 방해할 순 없다!',
+      text: '변경의 검을 여기까지 들고 왔나. 배짱은 가상하다만, 대사교께 가려면 먼저 내 창을 넘어라.',
     },
     {
       speaker: '카이엔',
@@ -7494,7 +7496,7 @@ const DIALOGUES = Object.freeze({
       speaker: '세리아',
       portraitId: 'seria',
       emote: '!',
-      text: '그만두세요, 발렌! 고대 비문에도 경고되어 있었어요—심연의 성흔은 구원이 아니라 대륙 전체를 태울 파멸의 불씨라고요!',
+      text: '그만두세요, 발렌! 심연의 성흔은 구원이 아니에요. 대륙 전체를 태울 파멸의 불씨일 뿐이라고요!',
     },
     {
       speaker: '레이븐',
@@ -7545,7 +7547,7 @@ const DIALOGUES = Object.freeze({
     {
       speaker: '레이븐',
       portraitId: 'raven',
-      text: '휴우, 험한 여정이었지만 꽤 멋진 팀워크였어. 다음엔 술 한잔 거하게 사라고, 카이엔!',
+      text: '휴우, 험한 여정이었지만 손발 하나는 잘 맞았지. 다음엔 술 한잔 거하게 사라고, 카이엔!',
     },
     {
       speaker: '아이라',
@@ -7577,7 +7579,7 @@ const DIALOGUES = Object.freeze({
     {
       speaker: '대장장이 브론',
       portraitId: 'npc_smith',
-      text: '하하! 전장에 나가려면 무딘 칼부터 갈아야지! 최고급 검과 활, 갑옷까지 전부 준비되어 있으니 천천히 골라보라고!',
+      text: '무딘 칼 들고 나가면 목숨만 아깝다. 검이든 갑옷이든, 필요한 걸 골라 봐.',
       action: { type: 'open_shop', shopType: 'weapon' },
     },
   ],
@@ -7586,7 +7588,7 @@ const DIALOGUES = Object.freeze({
     {
       speaker: '도구상 마리나',
       portraitId: 'npc_merchant',
-      text: '여행의 기본은 든든한 비상약과 마력수예요! 홍염 폭탄 같은 전략 아이템도 챙겨 두시면 분명 큰 도움이 될 거예요.',
+      text: '길을 나설 땐 약초랑 마력수를 넉넉히 챙기세요! 급할 땐 홍염 폭탄 하나가 큰 힘이 될 거예요.',
       action: { type: 'open_shop', shopType: 'item' },
     },
   ],
@@ -7774,7 +7776,7 @@ const DIALOGUES = Object.freeze({
       speaker: '마을 장로 하워드',
       portraitId: 'npc_elder',
       emote: 'sweat',
-      text: '땅이 울리는 걸 느꼈네. 성소 문이 열린 게로군. ...자네들 몫의 저녁을 비워 두겠네. 식기 전에 돌아오게.',
+      text: '땅이 울리는 걸 느꼈네. 성소 문이 열린 게로군. ...자네들 몫의 저녁을 남겨 두겠네. 식기 전에 돌아오게.',
     },
   ],
 
@@ -7859,9 +7861,11 @@ const DIALOGUES = Object.freeze({
   dlg_heal_statue: [
     {
       speaker: '루미나 여신상',
+      // 여신상과 치유석이 여러 곳에 있다. 그 자리의 이름으로 말한다
+      nodeSpeaker: true,
       portraitId: 'statue_goddess',
       emote: 'heart',
-      text: '따스한 성령의 빛이 온몸을 감싼다. 파티 전원의 HP와 MP가 완전히 회복되었다!',
+      text: '따스한 빛이 온몸을 감싼다. 일행 모두의 HP와 MP가 가득 찼다!',
       action: { type: 'heal_party' },
     },
   ],
@@ -7887,7 +7891,7 @@ const DIALOGUES = Object.freeze({
   dlg_tablet_1: [
     {
       speaker: '고대 비문 I',
-      portraitId: 'seria',
+      portraitId: null,
       emote: '...',
       text: '《창세의 성흔》: 태초에 에스텔리아의 대지를 지탱하던 두 빛이 있었으니, 하나는 창공의 축복이요 다른 하나는 심연의 불꽃이라.',
     },
@@ -7896,7 +7900,7 @@ const DIALOGUES = Object.freeze({
   dlg_tablet_2: [
     {
       speaker: '고대 비문 II',
-      portraitId: 'aira',
+      portraitId: null,
       emote: '!',
       text: '《붉은 사도》: 탐욕에 눈먼 자가 심연의 봉인을 열면, 성흔은 검게 물들어 산 자의 영혼을 집어삼키리라.',
     },
@@ -7905,7 +7909,7 @@ const DIALOGUES = Object.freeze({
   dlg_tablet_3: [
     {
       speaker: '고대 비문 III',
-      portraitId: 'kaien',
+      portraitId: null,
       emote: '...',
       text: '《왕가의 맹세》: 어둠이 제단을 뒤덮는 날, 두 개의 봉인석을 밝혀 빛의 검과 정령의 노래로 심연을 잠재우라.',
     },
@@ -7917,14 +7921,14 @@ const DIALOGUES = Object.freeze({
   dlg_woods_stele_hint: [
     {
       speaker: '정령의 삼중주 비석',
-      portraitId: 'statue_goddess',
+      portraitId: null,
       emote: '...',
       text: '《새벽의 빛이 숲을 깨우고, 한낮의 태양이 하늘을 채우며, 황혼의 노을이 잠들리라》 — 세 정령석을 새벽 → 한낮 → 황혼 순서대로 깨워라.',
     },
     {
       speaker: '세리아',
       portraitId: 'seria',
-      text: '순서가 어긋나면 빛이 흩어지는 것 같아요. 북서쪽의 새벽 정령석부터 시계 방향으로 차례차례 울려 보아요!',
+      text: '순서가 어긋나면 빛이 흩어지는 것 같아요. 북서쪽의 새벽 정령석부터 시계 방향으로 차례대로 울려 봐요!',
     },
   ],
 
@@ -7936,17 +7940,16 @@ const DIALOGUES = Object.freeze({
       text: '세 정령석의 음색이 하나로 어우러졌어요! 숲의 정령이 우리에게 따스한 축복을 내리고 있어요!',
     },
     {
-      speaker: '카이엔',
-      portraitId: 'kaien',
-      emote: 'heart',
-      text: '파티 전원의 생명력과 마력이 한층 깊어졌다! (전원 최대 HP +18, 최대 MP +10, 고순도 에테르 +1, 150 G 획득!)',
+      speaker: '숲의 축복',
+      portraitId: null,
+      text: '일행 모두의 생명력과 마력이 한층 깊어졌다! (전원 최대 HP +18, 최대 MP +10, 고순도 에테르 +1, 150 G 획득!)',
     },
   ],
 
   dlg_ruins_plaque_hint: [
     {
       speaker: '사방 공명의 석판',
-      portraitId: 'kaien',
+      portraitId: null,
       emote: '...',
       text: '《양 끝은 붉은 홍연으로 불타고, 안쪽 둘은 맑은 창공으로 가라앉을 때 성흔의 비보가 열리리라》 — 한 돌을 만지면 양옆의 돌도 함께 반전된다.',
     },
@@ -7966,10 +7969,9 @@ const DIALOGUES = Object.freeze({
       text: '사방의 공명석이 완벽한 대칭을 이뤘어요! 고대 마력진에서 찬란한 별빛이 피어오릅니다!',
     },
     {
-      speaker: '카이엔',
-      portraitId: 'kaien',
-      emote: 'heart',
-      text: '아스트랄 성흔의 가호가 검과 지팡이에 깃들었다! (파티 전원 공격력 +3, 마력 +3, 「성흔의 고대서」 획득!)',
+      speaker: '성흔의 가호',
+      portraitId: null,
+      text: '아스트랄 성흔의 가호가 검과 지팡이에 깃들었다! (일행 모두 공격력 +3, 마력 +3, 「성흔의 고대서」 획득!)',
     },
   ],
 });
@@ -15795,7 +15797,7 @@ const QUESTS = Object.freeze({
     id: 'q_goblin_miners', title: '밤마다 울리는 곡괭이', giverNpcId: 'npc_guild_greg', client: '장로 하워드', recommendedLevel: 4, requires: 'ravenJoined',
     type: 'kill', targetId: 'goblin_miner', requiredCount: 5,
     rewardGold: 320, rewardXp: 160, rewardItems: [{ itemId: 'it_thunder_bomb', qty: 3 }],
-    desc: '문 닫은 지 십 년 된 폐광에서 밤마다 곡괭이 소리가 들린다. 고블린 광부 5마리를 몰아내고 마을이 잠들 수 있게 해 주자.',
+    desc: '문 닫은 지 서른 해 된 폐광에서 밤마다 곡괭이 소리가 들린다. 고블린 광부 5마리를 몰아내고 마을이 잠들 수 있게 해 주자.',
   },
   q_iron_ore: {
     id: 'q_iron_ore', title: '토비의 첫 작품', giverNpcId: 'npc_guild_greg', client: '견습 대장장이 토비', recommendedLevel: 4, requires: 'mineKeyGiven',
@@ -15807,7 +15809,7 @@ const QUESTS = Object.freeze({
     id: 'q_gold_slime', title: '반짝이는 소문', giverNpcId: 'npc_guild_greg', client: '떠돌이 상인 루포', recommendedLevel: 5, requires: 'ravenJoined',
     type: 'kill', targetId: 'slime_gold', requiredCount: 1,
     rewardGold: 500, rewardXp: 220, rewardItems: [{ itemId: 'eq_treasure_compass', qty: 1 }],
-    desc: '바람결 가도 서쪽 풀밭에 이따금 금빛 슬라임이 나타난다. 겁이 많아 두 번 움직이면 달아나니, 차례를 앞당겨 단번에 잡아야 한다.',
+    desc: '바람결 가도 서쪽 풀밭에 이따금 황금 슬라임이 나타난다. 겁이 많아 두 번 움직이면 달아나니, 차례를 앞당겨 단번에 잡아야 한다.',
   },
   q_red_mane: {
     id: 'q_red_mane', title: '붉은 갈기를 쫓아', giverNpcId: 'npc_guild_greg', client: '활을 내려놓은 사냥꾼', recommendedLevel: 6, requires: 'ravenJoined',
@@ -21456,7 +21458,7 @@ const SKILLS = Object.freeze({
     hits: 1,
     vfx: 'shield_holy',
     sfx: 'buff',
-    desc: '십자 범위 아군에게 2턴간 피해를 경감하는 성스러운 보호막을 씌운다.',
+    desc: '십자 범위 아군에게 2턴간 최대 HP의 35%만큼 피해를 막아 주는 보호막을 씌운다.',
   },
   sk_celestial_choir: {
     id: 'sk_celestial_choir',
@@ -21502,7 +21504,7 @@ const SKILLS = Object.freeze({
     comboMult: 1.25,
     vfx: 'holy_burst',
     sfx: 'thunder',
-    desc: '십자 범위 적들에게 성속성 심판 광선을 내린다. 상태이상 적에게 1.25배 연계 피해.',
+    desc: '십자 범위 적들에게 성속성 심판 광선을 내린다. 화상·둔화·기절·중독 상태의 적에게 1.25배 연계 피해.',
   },
   ult_saint_miracle: {
     id: 'ult_saint_miracle',
@@ -21740,7 +21742,7 @@ const SKILLS = Object.freeze({
     comboMult: 1.35,
     vfx: 'thunder_arc',
     sfx: 'thunder',
-    desc: '직선 4칸을 뇌전으로 관통해 기절을 유발한다. 상태이상 적에게 1.35배 연계 피해.',
+    desc: '직선 4칸을 뇌전으로 관통해 45% 확률로 기절시킨다. 둔화·중독·화상 상태의 적에게 1.35배 연계 피해.',
   },
   sk_arcane_surge: {
     id: 'sk_arcane_surge',
@@ -21786,7 +21788,7 @@ const SKILLS = Object.freeze({
     hits: 1,
     vfx: 'meteor_flare',
     sfx: 'fire',
-    desc: '하늘에서 작열하는 유성우를 내려 3x3 범위의 적을 잿더미로 만든다.',
+    desc: '하늘에서 작열하는 유성우를 내려 3×3 범위의 적을 잿더미로 만든다.',
   },
   ult_astral_cataclysm: {
     id: 'ult_astral_cataclysm',
@@ -21966,7 +21968,7 @@ const SKILLS = Object.freeze({
     hits: 1,
     vfx: 'stone_slam',
     sfx: 'hit',
-    desc: '육중한 돌주먹으로 내려쳐 대상을 기절시킨다.',
+    desc: '육중한 돌주먹으로 내려쳐 25% 확률로 대상을 기절시킨다.',
   },
   sk_enemy_heal: {
     id: 'sk_enemy_heal',
@@ -22010,7 +22012,7 @@ const SKILLS = Object.freeze({
     hits: 1,
     vfx: 'fire_burst',
     sfx: 'fire',
-    desc: '붉은 성흔의 폭염을 일으켜 3x3 범위의 적들을 불태운다.',
+    desc: '붉은 성흔의 폭염을 일으켜 3×3 범위의 적들을 불태운다.',
   },
   sk_abyssal_nova: {
     id: 'sk_abyssal_nova',
@@ -24096,7 +24098,7 @@ const ULTIMATES = Object.freeze({
     hitAt: [1.15],
     finalAt: 1.75,
     hideCaster: [0.3, 2.15],
-    shout: '뿌우우우우우—!',
+    shout: '뽀이이이이잉—!',
     sfx: [[0, 'ult_bounce'], [0.35, 'ult_charge'], [1.15, 'ult_stone'], [1.75, 'ult_bounce']],
   },
   // 적의 대기술
@@ -24187,7 +24189,7 @@ const BOSS_SCRIPTS = Object.freeze({
 
   cult_captain: {
     title: '성흔교단 수호대장',
-    tagline: '"이 문을 지나려면 내 검부터 넘어라"',
+    tagline: '"이 문을 지나려면 내 창부터 넘어라"',
     phases: [
       {
         name: '문지기의 검',
@@ -25432,8 +25434,11 @@ function chooseHeroAutoAction(engine) {
       const flankScore = flank.flank === 'BACK' ? 28 : flank.flank === 'SIDE' ? 12 : 0;
       const prioScore = prioritySet.has(e) ? 35 : (priorityTargets !== enemies ? -40 : 0);
       const killScore = estDmg >= e.hp ? 85 : 0;
-      const partner = findPincerPartner({ ...hero, col: tile.col, row: tile.row }, e, engine.units);
-      const side = partner ? null : findSurroundPartner({ ...hero, col: tile.col, row: tile.row }, e, engine.units);
+      // 엔진의 따라 치기와 같은 규칙: 기절한 동료는 거들지 못한다
+      const awake = (u) => !engine.hasStatus?.(u, 'stun');
+      const straight = findPincerPartner({ ...hero, col: tile.col, row: tile.row }, e, engine.units);
+      const partner = straight && awake(straight) ? straight : null;
+      const side = partner ? null : findSurroundPartner({ ...hero, col: tile.col, row: tile.row }, e, engine.units, awake);
       const score = estDmg + flankScore + prioScore + killScore + posScore +
         (partner ? 24 : side ? 12 : 0) + breakBonus(e, null, flank.flank, (e.weaknesses || []).includes(hero.element));
       if (score > bestScore) {
@@ -28105,6 +28110,7 @@ class BattleEngine {
           willBreak: calc.willBreak,
           pincer: calc.pincer,
           counter: calc.counter,
+          counterChance: calc.counterChance,
           knockInto: calc.knockInto,
           delay: calc.delay,
         });
@@ -28744,11 +28750,26 @@ class BattleEngine {
   }
 
   _getPincerDamage(partner, target, lead = null, surround = false) {
-    const atk = Math.max(safeNum(partner.atk, 10), Math.round(safeNum(partner.mag, 10) * 0.8));
+    const atk = Math.max(
+      safeNum(partner.atk, 10) * this._getBuffMult(partner, 'atk_up'),
+      safeNum(partner.mag, 10) * 0.8 * this._getBuffMult(partner, 'mag_up'),
+    );
     const bond = Math.max(partner.gear?.pincer || 0, lead?.gear?.pincer || 0);
     // 동료의 협공은 적의 협공보다 세다(근접 편성 보상). 곁에서 거드는 에워싸기는 그 60%
     const rate = (partner.team === 'hero' ? 0.55 : 0.42) * (surround ? 0.6 : 1);
-    return Math.max(1, Math.round((atk * 1.65 - safeNum(target.def, 8) * 0.85) * rate * (1 + bond)));
+    // 본 타격처럼 공격 강화, 방어 강화, 갑옷 깨기, 방어 자세를 따른다
+    return Math.max(1, Math.round((atk * 1.65 - this._getGuardedDef(target) * 0.85) * rate * (1 + bond) * (target.defending ? 0.6 : 1)));
+  }
+
+  /** 협공과 반격이 보는 방어력: 방어 강화와 갑옷 깨기를 반영한다. */
+  _getGuardedDef(unit) {
+    return safeNum(unit.def, 8) * this._getBuffMult(unit, 'def_up') * getArmorMult(unit);
+  }
+
+  /** 반격 피해. 동료의 반격은 적의 반격보다 세다(버티는 전열의 보상). */
+  _getCounterDamage(defender, attacker) {
+    const atk = safeNum(defender.atk, 10) * this._getBuffMult(defender, 'atk_up');
+    return Math.max(1, Math.round((atk * 1.65 - this._getGuardedDef(attacker) * 0.85) * (defender.team === 'hero' ? 0.75 : 0.60)));
   }
 
   _canCounter(defender, attacker, skill, flankId, { gear = false } = {}) {
@@ -28804,8 +28825,19 @@ class BattleEngine {
       * (!isMagic && !isUlt && isBlinded(attacker) ? 1 - BLIND_MISS : 1);
     const critChance = attacker.turnBonus === 'crit' ? 1 : Math.min(0.95, safeNum(attacker.crit, 0.08) + flank.critBonus);
 
+    // 밀치기는 본 타격 뒤에 대상을 옮긴다. 옮겨진 대상에게는 협공도 반격도 이어지지 않는다
+    const sureKill = Math.floor(dmg * 0.95) >= safeNum(target.hp, 0);
+    let knockInto = null;
+    let knockMoves = false;
+    if ((skill?.knockback || 0) > 0) {
+      const canMove = target.mov > 0 && !target.isBoss;
+      const kb = canMove ? getKnockbackDestination(this.grid, attacker, target, this.units) : { blocked: true };
+      knockInto = kb.blocked ? 'crash' : (getTerrainAt(this.grid, kb.col, kb.row)?.type || 'move');
+      knockMoves = canMove && !kb.blocked && !sureKill;
+    }
+
     const singleTarget = !skill || (skill.shape || 'single') === 'single';
-    const follow = !isMagic && singleTarget ? this._findFollowupPartner(attacker, target) : null;
+    const follow = !isMagic && singleTarget && !knockMoves ? this._findFollowupPartner(attacker, target) : null;
     const pincer = follow
       ? {
         unit: follow.unit,
@@ -28821,12 +28853,9 @@ class BattleEngine {
       willBreak = poise >= target.casting.poise;
     }
 
-    let knockInto = null;
-    if ((skill?.knockback || 0) > 0) {
-      const canMove = target.mov > 0 && !target.isBoss;
-      const kb = canMove ? getKnockbackDestination(this.grid, attacker, target, this.units) : { blocked: true };
-      knockInto = kb.blocked ? 'crash' : (getTerrainAt(this.grid, kb.col, kb.row)?.type || 'move');
-    }
+    // 방어 자세면 반드시, 반격 장비만 있으면 그 확률로 되받아친다
+    const canCounter = !sureKill && !knockMoves && this._canCounter(target, attacker, skill, flank.flank, { gear: true });
+    const counterChance = canCounter ? (target.defending ? 1 : Math.min(1, safeNum(target.gear?.counter, 0))) : 0;
 
     let delay = 0;
     if ((skill?.delayAction || 0) > 0) {
@@ -28850,7 +28879,8 @@ class BattleEngine {
       willBreak,
       knockInto,
       delay,
-      counter: this._canCounter(target, attacker, skill, flank.flank),
+      counter: counterChance > 0,
+      counterChance,
     };
   }
 
@@ -29075,9 +29105,7 @@ class BattleEngine {
       attacker.hp > 0 && this._canCounter(target, attacker, skill, flankId, { gear: true }) &&
       (target.defending || this.rng.chance(target.gear.counter))
     ) {
-      // 동료의 반격은 적의 반격보다 세다(버티는 전열의 보상)
-      const raw = Math.max(1, Math.round((safeNum(target.atk, 10) * 1.65 - safeNum(attacker.def, 8) * 0.85) * (target.team === 'hero' ? 0.75 : 0.60)));
-      const dealt = this._applyDamage(target, attacker, raw, { suppressFloatingText: true, isDot: true });
+      const dealt = this._applyDamage(target, attacker, this._getCounterDamage(target, attacker), { suppressFloatingText: true, isDot: true });
       if (target.team === 'hero') this.tactics.counters += 1;
       this._pushFollowup({
         unit: target,
@@ -29631,7 +29659,7 @@ class BattleEngine {
       }
       const struck = [];
       for (const t of tiles) {
-        if (!skill.pattern) this._emitVfx(skill.vfx || 'hit', t.col, t.row);
+        if (!skill.pattern || !ult) this._emitVfx(skill.vfx || 'hit', t.col, t.row);
         const target = this.getUnitAt(t.col, t.row);
         // 예고 칸은 피아를 가리지 않는다. 적을 밀어 넣으면 적이 맞는다. 전장 전체 기술만은 부하를 비켜 간다.
         if (target && target !== enemy && !struck.includes(target) && (!skill.pattern || target.team === 'hero')) {
@@ -29935,6 +29963,7 @@ class BattleEngine {
       if (hero.level > fromLevel) {
         levelUps.push({
           heroId: hero.id,
+          portraitId: hero.portraitId || battleUnit?.portraitId || hero.id,
           name: hero.name,
           fromLevel,
           toLevel: hero.level,
@@ -31800,7 +31829,7 @@ class BattleUI {
     if (targets.length > 0 && !hasTile(targets, col, row)) return null;
     const map = new Map();
     for (const p of battleEngine.estimateActionPreview(col, row) || []) {
-      const shift = (p.delay || 0) + (p.willBreak ? 45 : 0);
+      const shift = p.delay || 0;
       if (shift > 0 && p.unit) map.set(p.unit.id, shift);
     }
     return map.size > 0 ? map : null;
@@ -32052,7 +32081,8 @@ class BattleUI {
         const left = Math.max(0, Math.round((target.casting.poise ?? 0) - (prediction.poise ?? 0)));
         line(prediction.willBreak ? `저지 성공! ${target.casting.skillName} 무산` : `${target.casting.skillName} 저지까지 ${left} 남음`, 111, prediction.willBreak ? THEME_COLORS.positive : '#ffb14a', { bold: true });
       } else if (prediction.counter) {
-        line('⚠ 정면 공격은 반격당할 수 있다', 111, '#ff9a8a');
+        const chance = prediction.counterChance ?? 1;
+        line(chance >= 1 ? '⚠ 정면 공격은 반격당한다' : `⚠ 정면 공격은 ${Math.round(chance * 100)}% 확률로 반격당한다`, 111, '#ff9a8a');
       } else if (prediction.knockInto) {
         const into = TERRAIN_TYPES[prediction.knockInto]?.name;
         line(prediction.knockInto === 'crash' ? '밀쳐서 충돌 피해' : into ? fixJosa(`${into}(으)로 밀어 넣는다`) : '한 칸 밀어낸다', 111, '#9ce8ff');
@@ -33039,7 +33069,7 @@ class BattleUI {
     } else {
       levelUps.slice(0, bondUps.length ? 3 : 4).forEach((lu, idx) => {
         const ly = my + 202 + idx * 46;
-        const portrait = resolvePortrait(renderer, lu.heroId || lu.portraitId);
+        const portrait = resolvePortrait(renderer, lu.portraitId || lu.heroId);
         drawPortraitBox(ctx, portrait, mx + 364, ly, 38, lu.name || lu.heroId || '?', THEME_COLORS.positive);
         ctx.font = `bold 15px ${FONT_FAMILY}`;
         drawTextShadow(
@@ -33299,7 +33329,7 @@ __exports.BattleUI = BattleUI;
 const EPILOGUES = Object.freeze({
   kaien: [
     '카이엔은 변경으로 돌아갔다. 손등의 성흔은 더 이상 아프지 않았고, 가끔 저녁놀과 같은 빛을 냈다.',
-    '카이엔은 변경으로 돌아갔다. 다만 이제는 혼자 성문을 지키지 않는다. 교대하러 오는 발소리가 늘 하나쯤 더 있었다.',
+    '카이엔은 변경으로 돌아갔다. 다만 이제는 혼자 성문을 지키지 않았다. 교대하러 오는 발소리가 늘 하나쯤 더 있었다.',
   ],
   seria: [
     '세리아는 성당의 종을 다시 울렸다. 마을 사람들은 종소리가 전보다 조금 밝아졌다고 말한다.',
@@ -36201,7 +36231,7 @@ class MenuUI {
 
     // Ornate game logo plaque
     drawWindow(ctx, 210, 88, 860, 210, { alpha: 0.88, filigree: true });
-    drawCrestRibbon(ctx, DISPLAY_WIDTH / 2, 88, 340, 'CHRONICLE OF ESTELLIA');
+    drawCrestRibbon(ctx, DISPLAY_WIDTH / 2, 88, 340, 'CHRONICLES OF ESTELLIA');
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -38431,7 +38461,9 @@ class MobileOverlayController {
     const hasPrompt = Boolean(this._deferredPrompt);
     const mobile = this._isMobileViewport();
     const showInstallPill = !standalone && (hasPrompt || (isIos && mobile));
-    const showBanner = showInstallPill && mobile && !this._readBannerDismissed();
+    // 안내 띠는 타이틀에서만 띄운다. 마을과 전투에서는 메뉴 단추와 전투 정보를 가린다
+    const onTitle = !this._shownScene || this._shownScene === SCENES.TITLE;
+    const showBanner = showInstallPill && mobile && onTitle && !this._readBannerDismissed();
 
     if (this.els.btnInstallApp) {
       this.els.btnInstallApp.hidden = !showInstallPill;
@@ -38549,6 +38581,7 @@ class MobileOverlayController {
       document.body?.classList?.toggle?.('pad-compact', scene !== SCENES.FIELD);
       document.body?.classList?.toggle?.('scene-battle', scene === SCENES.BATTLE);
       if (this.els.btnSprint) this.els.btnSprint.textContent = scene === SCENES.BATTLE ? '빠르게' : '달리기';
+      this._syncInstallUi();
     }
     let [hintA, hintB] = SCENE_HINTS[scene] || ['확인', '취소'];
     if (scene === SCENES.BATTLE) {
@@ -39152,7 +39185,12 @@ class GameApp {
         this.saveManager.save(SAVE_SLOTS.AUTO, this.gameState, nextMap.name);
       },
       onDialogue: (dialogueId, ctx) => {
-        this.startDialogue(dialogueId, ctx, SCENES.FIELD);
+        // 여러 곳에 놓인 같은 사물(여신상, 치유석)은 그 자리의 이름으로 말한다
+        const raw = typeof dialogueId === 'string' && ctx?.node?.name ? getDialogue(dialogueId) : null;
+        const steps = raw?.some((s) => s.nodeSpeaker)
+          ? raw.map((s) => (s.nodeSpeaker ? { ...s, speaker: ctx.node.name } : s))
+          : dialogueId;
+        this.startDialogue(steps, ctx, SCENES.FIELD);
       },
       onTrigger: (trg) => {
         if (trg.eventId) {

@@ -474,7 +474,7 @@ const V9_ITEMS = {
   key_mine_key: { id: 'key_mine_key', name: '폐광 열쇠', type: 'key', price: 0, sellPrice: 0, desc: '대장장이 브론이 간직하던 낡은 열쇠. 바람결 폐광의 안쪽 문을 연다.' },
   key_pudding: { id: 'key_pudding', name: '특제 푸딩', type: 'key', price: 0, sellPrice: 0, desc: '여관 주인의 자랑. 슬라임도 이 냄새에는 걸음을 멈춘다.' },
   key_old_locket: { id: 'key_old_locket', name: '낡은 로켓', type: 'key', price: 0, sellPrice: 0, desc: '뚜껑 안쪽에 어린 남매의 초상이 들어 있다.' },
-  key_song_sheet: { id: 'key_song_sheet', name: '찢어진 악보', type: 'key', price: 0, sellPrice: 0, desc: '마지막 줄이 사라진 노래. 누군가 애타게 찾고 있다.' },
+  key_song_sheet: { id: 'key_song_sheet', name: '찢어진 악보', type: 'key', price: 0, sellPrice: 0, desc: '마지막 줄만 다른 글씨로 적힌 악보. 누군가 애타게 찾고 있다.' },
   key_star_map: { id: 'key_star_map', name: '별자리 지도', type: 'key', price: 0, sellPrice: 0, desc: '시련의 탑이 나타나는 밤하늘이 그려져 있다.' },
 };
 

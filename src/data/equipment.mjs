@@ -156,7 +156,7 @@ const TABLE = {
   hat: {
     eq_lucky_ribbon: ['네잎 리본', U, 2, { def: 3, crit: 0.04 }, { luck: 0.15 }, '묶는 법을 알면 길을 잃지 않는다.'],
     eq_slime_cap: ['말랑 모자', R, 2, { def: 4, maxHp: 45 }, { regenHp: 0.03 }, '머리 위에서 가끔 하품한다.'],
-    eq_skull_mask: ['해골 왕의 가면', E, 5, { def: 12, atk: 8, mag: 8 }, { immune: ['poison'], lifesteal: 0.05 }, '쓰면 죽은 자들이 길을 비킨다.', 'bone'],
+    eq_skull_mask: ['잿빛 왕의 가면', E, 5, { def: 12, atk: 8, mag: 8 }, { immune: ['poison'], lifesteal: 0.05 }, '쓰면 죽은 자들이 길을 비킨다.', 'bone'],
     eq_dawn_tiara: ['여명의 관', L, 6, { def: 16, maxHp: 60, maxMp: 20 }, { startCp: 30, guard: 0.05 }, '에스텔리아의 첫 여왕이 전장에 쓰고 나간 관.', 'dawn'],
   },
 
@@ -165,14 +165,14 @@ const TABLE = {
     eq_thorn_plate: ['가시 갑주', R, 3, { def: 17, maxHp: 45 }, { thorns: 0.28 }, '껴안을 수 없는 대신 맞지도 않는다.'],
     eq_golem_plate: ['골렘 장갑', E, 4, { def: 26, maxHp: 80, spd: -2 }, { guard: 0.06 }, '폐광 깊은 곳에서 걸어 나온 바위.', 'golem'],
     eq_border_plate: ['변경기사 갑주', E, 5, { def: 26, maxHp: 90 }, { counter: 0.25 }, '안쪽에 작은 글씨로 “돌아올 것”이라 쓰여 있다.', 'border'],
-    eq_bone_mail: ['해골 왕의 갑주', E, 5, { def: 23, maxHp: 70, atk: 6 }, { immune: ['burn'], execute: 0.1 }, '주인을 묻은 뒤에도 자리를 지킨 갑옷.', 'bone'],
+    eq_bone_mail: ['잿빛 왕의 갑주', E, 5, { def: 23, maxHp: 70, atk: 6 }, { immune: ['burn'], execute: 0.1 }, '주인을 묻은 뒤에도 자리를 지킨 갑옷.', 'bone'],
   },
   light: {
     eq_wolf_coat: ['서리늑대 외투', R, 3, { def: 14, spd: 4, maxHp: 30 }, { elemGuard: { ice: 0.35 } }, '겨울이 이 털을 부러워했다.', 'wolf'],
     eq_shadow_garb: ['그림자 옷', E, 4, { def: 17, spd: 5, eva: 0.07 }, { firstTurn: 25 }, '빨래를 널면 잃어버리기 쉽다.', 'thief'],
   },
   robe: {
-    eq_phoenix_robe: ['불새 로브', R, 3, { def: 13, mag: 8, maxHp: 20 }, { elem: { fire: 0.12 }, elemGuard: { fire: 0.35 } }, '해질녘 하늘빛 깃털로 짰다.'],
+    eq_phoenix_robe: ['불새 로브', R, 3, { def: 13, mag: 8, maxHp: 20 }, { elem: { fire: 0.12 }, elemGuard: { fire: 0.35 } }, '해 질 녘 하늘빛 깃털로 짰다.'],
     eq_moon_robe: ['은월 로브', R, 4, { def: 15, mag: 10, maxMp: 20 }, { regenMp: 3 }, '호수에 담갔다 건지면 달빛이 남는다.', 'moon'],
     eq_star_robe: ['별무리 로브', E, 5, { def: 19, mag: 17, maxMp: 30 }, { magicDmg: 0.1 }, '밤마다 별자리가 조금씩 움직인다.'],
   },
@@ -225,7 +225,7 @@ const TABLE = {
     eq_relic_phoenix: ['불사조의 성흔석', E, 5, { maxHp: 50 }, { lastStand: 1, regenHp: 0.03 }, '재가 되어도 다시 붉어진다.'],
     eq_relic_seed: ['세계수의 씨앗', E, 5, { maxHp: 60 }, { heal: 0.2, regenHp: 0.04 }, '심을 곳을 아직 정하지 못했다.', 'worldtree'],
     eq_relic_tear: ['은월의 눈물', E, 5, { mag: 8, maxMp: 20 }, { mpCost: 0.15, magicDmg: 0.08 }, '호수 여왕이 딱 한 번 흘렸다는 눈물.', 'moon'],
-    eq_relic_crown: ['해골 왕의 눈', E, 5, { atk: 7, mag: 7 }, { execute: 0.25, lifesteal: 0.05 }, '아직도 왕좌를 바라보고 있다.', 'bone'],
+    eq_relic_crown: ['잿빛 왕의 눈', E, 5, { atk: 7, mag: 7 }, { execute: 0.25, lifesteal: 0.05 }, '아직도 왕좌를 바라보고 있다.', 'bone'],
     eq_relic_abyss: ['심연의 성흔', L, 6, { atk: 10, mag: 10 }, { allDmg: 0.2, guard: -0.1 }, '힘을 주는 대신 이름을 하나씩 가져간다. 받는 피해도 커진다.'],
   },
 };
@@ -270,7 +270,7 @@ export const GEAR_SETS = Object.freeze({
   moon: { name: '은월의 노래', pieces: ['eq_tidal_codex', 'eq_siren_harp', 'eq_moon_robe', 'eq_moon_pendant', 'eq_relic_tear'], bonus: { 2: { stats: { mag: 8, maxMp: 15 } }, 3: { fx: { regenMp: 4, magicDmg: 0.12 } } } },
   thief: { name: '도적왕의 유산', pieces: ['eq_phantom_edge', 'eq_bandit_mask', 'eq_shadow_garb', 'eq_thief_gloves'], bonus: { 2: { stats: { eva: 0.05, spd: 3 } }, 3: { fx: { backDmg: 0.2, killCp: 20 } } } },
   worldtree: { name: '세계수의 품', pieces: ['eq_worldtree_staff', 'eq_worldtree_bow', 'eq_worldtree_mail', 'eq_relic_seed'], bonus: { 2: { stats: { maxHp: 70 } }, 3: { fx: { heal: 0.2, lastStand: 1 } } } },
-  bone: { name: '해골 왕의 위엄', pieces: ['eq_skull_mask', 'eq_bone_mail', 'eq_relic_crown'], bonus: { 2: { stats: { atk: 8, mag: 8 } }, 3: { fx: { lifesteal: 0.08, execute: 0.2 } } } },
+  bone: { name: '잿빛 왕의 위엄', pieces: ['eq_skull_mask', 'eq_bone_mail', 'eq_relic_crown'], bonus: { 2: { stats: { atk: 8, mag: 8 } }, 3: { fx: { lifesteal: 0.08, execute: 0.2 } } } },
   border: { name: '변경의 맹세', pieces: ['eq_oathkeeper', 'eq_bastion_lance', 'eq_border_helm', 'eq_border_plate'], bonus: { 2: { stats: { def: 8, maxHp: 50 } }, 3: { fx: { counter: 0.25, guard: 0.08 } } } },
   dawn: { name: '여명의 성자', pieces: ['eq_dawnsword', 'eq_dawnstaff', 'eq_dawn_tiara', 'eq_dawn_raiment', 'eq_dawn_ring'], bonus: { 2: { stats: { atk: 10, mag: 10, def: 10 } }, 3: { fx: { startCp: 40, cpGain: 0.2 } }, 4: { fx: { allDmg: 0.15, guard: 0.1 } } } },
 });
@@ -505,6 +505,8 @@ export function collectGearFx(equipment, items) {
   total.guard = Math.max(-0.3, Math.min(0.4, total.guard || 0));
   total.mpCost = Math.min(0.5, total.mpCost || 0);
   total.double = Math.min(0.5, total.double || 0);
+  // 반격은 방어 자세라면 반드시 나간다. 장비만으로는 60%까지
+  if (total.counter) total.counter = Math.min(0.6, total.counter);
   return total;
 }
 

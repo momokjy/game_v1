@@ -105,7 +105,7 @@ export const ELMHEART_EXTRA = {
       roam: 1.5, later: { valenDefeated: ['하늘이 맑아졌다며? 오늘 빵은 전부 공짜야!', '…농담이야. 반값.'], treantDefeated: ['숲에서 향기가 돌아왔어. 산딸기 파이를 다시 구울 수 있겠다!'] } }),
     folk('npc_elm_kid1', '개구쟁이 티나', 'folk_girl_green', 16, 21, ['나 봤어! 호숫가에서 분홍색 슬라임을 봤다니까!', '푸딩 냄새를 맡으면 나온대. 여관 아주머니 푸딩이 최고야.'], { roam: 2, later: { mongleJoined: ['우와, 진짜 분홍 슬라임이다! 만져 봐도 돼?', ['몽글이', 'slime_pudding', '뽀잉? …뽀잉!', '♪']] } }),
     folk('npc_elm_granny', '뜨개질하는 할머니', 'folk_granny', 27, 22, ['이 나이가 되면 바람만 맡아도 알아. 동쪽에서 쇠 비린내가 난다.', '폐광 쪽이지. 우리 영감이 거기서 일했단다. 문을 잠근 건 브론의 아버지였어.'], { later: { golemDefeated: ['골렘이 멈췄다고? …그 덩치가 우리 영감을 세 번이나 업고 나왔단다.', '고생 많았다고 전해 주렴. 아니, 이미 전해졌겠구나.'] } }),
-    folk('npc_elm_trainer', '훈련 교관 하겐', 'folk_captain', 33, 13, ['등 뒤를 잡으면 피해가 절반은 더 들어간다. 마주 보고 힘자랑하는 건 멋이지 전술이 아니야.', '아군이 적의 반대편에 서 있으면 협공이 터진다. 둘이 한 놈을 사이에 둬라.', '마주 설 자리가 없으면 곁에라도 붙어라. 한 놈에게 둘이 붙어 있으면, 한 사람이 칠 때 옆 사람도 거든다.', '보스가 바닥을 물들이면? 피하든가, 터지기 전에 끊어 버려. 영창 막대를 다 깎으면 놈이 휘청한다.'], {
+    folk('npc_elm_trainer', '훈련 교관 하겐', 'folk_captain', 33, 13, ['등 뒤를 잡으면 피해가 3할은 더 들어간다. 마주 보고 힘자랑하는 건 멋이지 전술이 아니야.', '아군이 적의 반대편에 서 있으면 협공이 터진다. 둘이 한 놈을 사이에 둬라.', '마주 설 자리가 없으면 곁에라도 붙어라. 한 놈에게 둘이 붙어 있으면, 한 사람이 칠 때 옆 사람도 거든다.', '보스가 바닥을 물들이면? 피하든가, 터지기 전에 끊어 버려. 영창 막대를 다 깎으면 놈이 휘청한다.'], {
       eventId: 'trainer', dir: 'down', later: null }),
     folk('npc_elm_orchard', '과수원지기 벨로', 'folk_dockhand', 38, 16, ['사과는 아직 멀었어. 대신 떨어진 건 마음대로 주워 가.', '나무 사이에 누가 상자를 숨겨 놨더라고. 나는 못 본 걸로 하지.'], { roam: 1.2 }),
     folk('npc_elm_fruit', '과일 장수 미아', 'npc_merchant', 30, 24, ['리베른에서 올라온 귤이에요! 바닷바람 맛이 나죠?', '남쪽 은월 호수를 돌아가면 항구 마을이 나와요. 늑대만 조심하세요.'], {}),
@@ -164,7 +164,7 @@ const ELM_ROOMS = {
   elm_chapel: make('elm_chapel', '엘름하트 성당', 'Elmheart Chapel', 'town', chapel.done(), {
     ...indoor(7, 13), theme: 'interior', portals: out('elmheart_town', 'from_chapel', 7, 13, '밖으로'),
     npcs: [
-      folk('npc_chapel_sister', '수녀 마르타', 'folk_nun', 5, 5, ['촛불은 이름을 잊힌 사람들을 위한 거예요. 이름을 아는 분은 마음속에 켜 두시면 되니까요.', S('마르타 자매님, 다녀올게요. 저녁 기도에는 꼭….', '...'), '저녁 기도는 빠져도 됩니다. 저녁밥은 빠지지 마세요.'], { later: { airaJoined: ['친구가 늘었군요. 초를 하나 더 켜겠습니다. 무사히 돌아오라는 초예요.'] } }),
+      folk('npc_chapel_sister', '수녀 마르타', 'folk_nun', 5, 5, ['촛불은 이름이 잊힌 사람들을 위한 거예요. 이름을 아는 분은 마음속에 켜 두시면 되니까요.', S('마르타 자매님, 다녀올게요. 저녁 기도에는 꼭….', '...'), '저녁 기도는 빠져도 됩니다. 저녁밥은 빠지지 마세요.'], { later: { airaJoined: ['친구가 늘었군요. 초를 하나 더 켜겠습니다. 무사히 돌아오라는 초예요.'] } }),
       folk('npc_chapel_old', '기도하는 노인', 'folk_grandpa', 9, 9, ['젊을 때 성흔이 나타난 친구가 있었지. 잘 웃는 녀석이었는데, 어느 날 교단이 데려갔어.', '그 친구 이름이… 발렌이었나, 그 딸이었나. 늙으면 이런 게 섞여.'], {}),
       { id: 'statue_chapel', name: '루미나 여신상', spriteId: 'statue_goddess', x: 7, y: 4, dir: 'down', isHealStatue: true, dialogueId: 'dlg_heal_statue' },
     ],
@@ -201,7 +201,7 @@ const ELM_ROOMS = {
   }),
   elm_farm: make('elm_farm', '요제프의 농가', "Josef's Farmhouse", 'hearth', farm.done(), {
     ...indoor(5, 8), portals: out('elmheart_town', 'from_farm', 5, 8, '밖으로'),
-    npcs: [folk('npc_farm_wife', '농부의 아내 안나', 'folk_baker', 4, 5, ['순무 스튜 드실래요? 순무가… 사흘째 순무뿐이라서요.', '슬라임 젤리를 세 덩이쯤 모으면 로즈 아주머니가 푸딩으로 만들어 주신대요.'], {})],
+    npcs: [folk('npc_farm_wife', '농부의 아내 안나', 'folk_baker', 4, 5, ['순무 스튜 드실래요? 순무가… 사흘째 순무뿐이라서요.', '말랑 젤리를 세 덩이쯤 모으면 로즈 아주머니가 푸딩으로 만들어 주신대요.'], {})],
     nodes: [search('sr_farm_crate', 1, 6, '순무 상자', { item: 'it_herb_small', qty: 3 }), search('sr_farm_barrel', 8, 6, '씨앗 통', { gold: 40 })],
   }),
   elm_study: make('elm_study', '떠돌이 학자의 서재', 'Scholar\'s Study', 'hearth', study.done(), {
@@ -209,7 +209,7 @@ const ELM_ROOMS = {
     npcs: [folk('npc_study_scholar', '학자 이졸데', 'folk_scholar_lady', 6, 5, ['몬스터 도감을 채우고 있죠? 이름만 적지 말고 마지막에 무엇을 떨어뜨렸는지도 봐 두세요.', '같은 세트 장비를 두 개, 세 개 모으면 숨은 힘이 깨어납니다. 강적마다 품고 있는 세트가 달라요.', '늑대 우두머리는 호수 서쪽, 골렘은 폐광 바닥, 왕은 유적 아래. …제가 싸운다는 건 아니고요.'], {})],
     nodes: [
       search('sr_study_1', 1, 2, '낡은 책', { text: '『협공의 기하학』 — "적을 가운데 두고 마주 서라. 우정은 직선 위에서 가장 세다."' }),
-      search('sr_study_2', 5, 2, '두꺼운 책', { text: '『속성론』 — "얼음은 물 위에서, 번개도 물 위에서. 불은 풀숲에서 조심하라."' }),
+      search('sr_study_2', 5, 2, '두꺼운 책', { text: '『속성론』 — "번개는 물 위에서, 불은 풀숲에서 조심하라."' }),
       search('sr_study_3', 11, 2, '책 뒤의 틈', { item: 'eq_field_notes' }), search('sr_study_pots', 1, 7, '잉크병', { item: 'it_ether_small' }),
     ],
   }),
@@ -268,7 +268,7 @@ const LIBERNE = make('liberne_harbor', '항구 마을 리베른', 'Liberne Harbo
     folk('npc_lib_child', '갈매기 쫓는 아이', 'folk_girl_red', 24, 20, ['갈매기가 내 모자를 물고 등대로 갔어! 별지기 할아버지가 또 안 돌려줄 거야.', '할아버지는 밤마다 호수 쪽만 봐. 탑이 보인대.'], { roam: 2.5 }),
     folk('npc_lib_worker', '하역 인부', 'folk_dockhand', 16, 23, ['밤마다 창고에서 물건이 사라져. 그런데 이상하지. 약이랑 담요만 없어진다니까.', '창고 문은 열려 있어. 우리가 안 잠가. …애들이 추울까 봐.'], { later: { garretJoined: ['외눈이 떠났다고? …섭섭하네. 창고가 너무 조용해.'] } }),
     folk('npc_lib_thief', '외눈의 사내', 'bandit_scout', 20, 14, null, { portrait: 'bandit_scout', eventId: 'garret_meet', hideFlag: 'garretMet' }),
-    folk('npc_lib_old', '그물 깁는 노인', 'folk_grandpa', 12, 24, ['바다는 다 기억해. 왕이 죽던 겨울에는 이 앞바다까지 얼었다고 내 할아버지의 할아버지가 그랬지.', '얼음 왕의 무덤은 유적 아래야. 불을 들고 가게.'], {}),
+    folk('npc_lib_old', '그물 깁는 노인', 'folk_grandpa', 12, 24, ['바다는 다 기억해. 왕이 죽던 겨울에는 이 앞바다까지 얼었다고 내 할아버지의 할아버지가 그랬지.', '잿빛 왕의 무덤은 유적 아래 있네. 불을 들고 가게.'], {}),
     folk('npc_lib_guard', '항만 경비 베르타', 'folk_guard_lady', 26, 3, ['리베른에 어서 와. 배는 당분간 못 떠. 바다 건너에서도 붉은 하늘이 보인다나.', '북쪽이 은월 호수, 그 너머가 엘름하트야.'], { later: { valenDefeated: ['하늘이 맑아졌으니 곧 배가 뜰 거야. 바다 건너가 궁금하지 않아?'] } }),
     folk('npc_lib_lovers', '떠나려는 청년', 'folk_traveler', 23, 34, ['이 부두 끝에 서면 결심이 설 줄 알았는데, 바람만 세네요.', K('어디로 가려고?'), '바다 건너로요. …내일요. 어제도 내일이라고 했지만.'], { later: { valenDefeated: ['내일 첫 배로 떠납니다. 이번엔 진짜예요. 짐도 쌌어요.'] } }),
     { id: 'statue_liberne', name: '물길의 여신상', spriteId: 'statue_goddess', x: 23, y: 18, dir: 'down', isHealStatue: true, dialogueId: 'dlg_heal_statue' },

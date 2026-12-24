@@ -266,7 +266,7 @@ export const SKILLS = Object.freeze({
     hits: 1,
     vfx: 'shield_holy',
     sfx: 'buff',
-    desc: '십자 범위 아군에게 2턴간 피해를 경감하는 성스러운 보호막을 씌운다.',
+    desc: '십자 범위 아군에게 2턴간 최대 HP의 35%만큼 피해를 막아 주는 보호막을 씌운다.',
   },
   sk_celestial_choir: {
     id: 'sk_celestial_choir',
@@ -312,7 +312,7 @@ export const SKILLS = Object.freeze({
     comboMult: 1.25,
     vfx: 'holy_burst',
     sfx: 'thunder',
-    desc: '십자 범위 적들에게 성속성 심판 광선을 내린다. 상태이상 적에게 1.25배 연계 피해.',
+    desc: '십자 범위 적들에게 성속성 심판 광선을 내린다. 화상·둔화·기절·중독 상태의 적에게 1.25배 연계 피해.',
   },
   ult_saint_miracle: {
     id: 'ult_saint_miracle',
@@ -550,7 +550,7 @@ export const SKILLS = Object.freeze({
     comboMult: 1.35,
     vfx: 'thunder_arc',
     sfx: 'thunder',
-    desc: '직선 4칸을 뇌전으로 관통해 기절을 유발한다. 상태이상 적에게 1.35배 연계 피해.',
+    desc: '직선 4칸을 뇌전으로 관통해 45% 확률로 기절시킨다. 둔화·중독·화상 상태의 적에게 1.35배 연계 피해.',
   },
   sk_arcane_surge: {
     id: 'sk_arcane_surge',
@@ -596,7 +596,7 @@ export const SKILLS = Object.freeze({
     hits: 1,
     vfx: 'meteor_flare',
     sfx: 'fire',
-    desc: '하늘에서 작열하는 유성우를 내려 3x3 범위의 적을 잿더미로 만든다.',
+    desc: '하늘에서 작열하는 유성우를 내려 3×3 범위의 적을 잿더미로 만든다.',
   },
   ult_astral_cataclysm: {
     id: 'ult_astral_cataclysm',
@@ -776,7 +776,7 @@ export const SKILLS = Object.freeze({
     hits: 1,
     vfx: 'stone_slam',
     sfx: 'hit',
-    desc: '육중한 돌주먹으로 내려쳐 대상을 기절시킨다.',
+    desc: '육중한 돌주먹으로 내려쳐 25% 확률로 대상을 기절시킨다.',
   },
   sk_enemy_heal: {
     id: 'sk_enemy_heal',
@@ -820,7 +820,7 @@ export const SKILLS = Object.freeze({
     hits: 1,
     vfx: 'fire_burst',
     sfx: 'fire',
-    desc: '붉은 성흔의 폭염을 일으켜 3x3 범위의 적들을 불태운다.',
+    desc: '붉은 성흔의 폭염을 일으켜 3×3 범위의 적들을 불태운다.',
   },
   sk_abyssal_nova: {
     id: 'sk_abyssal_nova',

@@ -2614,6 +2614,7 @@ export class BattleEngine {
           willBreak: calc.willBreak,
           pincer: calc.pincer,
           counter: calc.counter,
+          counterChance: calc.counterChance,
           knockInto: calc.knockInto,
           delay: calc.delay,
         });
@@ -3253,11 +3254,26 @@ export class BattleEngine {
   }
 
   _getPincerDamage(partner, target, lead = null, surround = false) {
-    const atk = Math.max(safeNum(partner.atk, 10), Math.round(safeNum(partner.mag, 10) * 0.8));
+    const atk = Math.max(
+      safeNum(partner.atk, 10) * this._getBuffMult(partner, 'atk_up'),
+      safeNum(partner.mag, 10) * 0.8 * this._getBuffMult(partner, 'mag_up'),
+    );
     const bond = Math.max(partner.gear?.pincer || 0, lead?.gear?.pincer || 0);
     // 동료의 협공은 적의 협공보다 세다(근접 편성 보상). 곁에서 거드는 에워싸기는 그 60%
     const rate = (partner.team === 'hero' ? 0.55 : 0.42) * (surround ? 0.6 : 1);
-    return Math.max(1, Math.round((atk * 1.65 - safeNum(target.def, 8) * 0.85) * rate * (1 + bond)));
+    // 본 타격처럼 공격 강화, 방어 강화, 갑옷 깨기, 방어 자세를 따른다
+    return Math.max(1, Math.round((atk * 1.65 - this._getGuardedDef(target) * 0.85) * rate * (1 + bond) * (target.defending ? 0.6 : 1)));
+  }
+
+  /** 협공과 반격이 보는 방어력: 방어 강화와 갑옷 깨기를 반영한다. */
+  _getGuardedDef(unit) {
+    return safeNum(unit.def, 8) * this._getBuffMult(unit, 'def_up') * getArmorMult(unit);
+  }
+
+  /** 반격 피해. 동료의 반격은 적의 반격보다 세다(버티는 전열의 보상). */
+  _getCounterDamage(defender, attacker) {
+    const atk = safeNum(defender.atk, 10) * this._getBuffMult(defender, 'atk_up');
+    return Math.max(1, Math.round((atk * 1.65 - this._getGuardedDef(attacker) * 0.85) * (defender.team === 'hero' ? 0.75 : 0.60)));
   }
 
   _canCounter(defender, attacker, skill, flankId, { gear = false } = {}) {
@@ -3313,8 +3329,19 @@ export class BattleEngine {
       * (!isMagic && !isUlt && isBlinded(attacker) ? 1 - BLIND_MISS : 1);
     const critChance = attacker.turnBonus === 'crit' ? 1 : Math.min(0.95, safeNum(attacker.crit, 0.08) + flank.critBonus);
 
+    // 밀치기는 본 타격 뒤에 대상을 옮긴다. 옮겨진 대상에게는 협공도 반격도 이어지지 않는다
+    const sureKill = Math.floor(dmg * 0.95) >= safeNum(target.hp, 0);
+    let knockInto = null;
+    let knockMoves = false;
+    if ((skill?.knockback || 0) > 0) {
+      const canMove = target.mov > 0 && !target.isBoss;
+      const kb = canMove ? getKnockbackDestination(this.grid, attacker, target, this.units) : { blocked: true };
+      knockInto = kb.blocked ? 'crash' : (getTerrainAt(this.grid, kb.col, kb.row)?.type || 'move');
+      knockMoves = canMove && !kb.blocked && !sureKill;
+    }
+
     const singleTarget = !skill || (skill.shape || 'single') === 'single';
-    const follow = !isMagic && singleTarget ? this._findFollowupPartner(attacker, target) : null;
+    const follow = !isMagic && singleTarget && !knockMoves ? this._findFollowupPartner(attacker, target) : null;
     const pincer = follow
       ? {
         unit: follow.unit,
@@ -3330,12 +3357,9 @@ export class BattleEngine {
       willBreak = poise >= target.casting.poise;
     }
 
-    let knockInto = null;
-    if ((skill?.knockback || 0) > 0) {
-      const canMove = target.mov > 0 && !target.isBoss;
-      const kb = canMove ? getKnockbackDestination(this.grid, attacker, target, this.units) : { blocked: true };
-      knockInto = kb.blocked ? 'crash' : (getTerrainAt(this.grid, kb.col, kb.row)?.type || 'move');
-    }
+    // 방어 자세면 반드시, 반격 장비만 있으면 그 확률로 되받아친다
+    const canCounter = !sureKill && !knockMoves && this._canCounter(target, attacker, skill, flank.flank, { gear: true });
+    const counterChance = canCounter ? (target.defending ? 1 : Math.min(1, safeNum(target.gear?.counter, 0))) : 0;
 
     let delay = 0;
     if ((skill?.delayAction || 0) > 0) {
@@ -3359,7 +3383,8 @@ export class BattleEngine {
       willBreak,
       knockInto,
       delay,
-      counter: this._canCounter(target, attacker, skill, flank.flank),
+      counter: counterChance > 0,
+      counterChance,
     };
   }
 
@@ -3584,9 +3609,7 @@ export class BattleEngine {
       attacker.hp > 0 && this._canCounter(target, attacker, skill, flankId, { gear: true }) &&
       (target.defending || this.rng.chance(target.gear.counter))
     ) {
-      // 동료의 반격은 적의 반격보다 세다(버티는 전열의 보상)
-      const raw = Math.max(1, Math.round((safeNum(target.atk, 10) * 1.65 - safeNum(attacker.def, 8) * 0.85) * (target.team === 'hero' ? 0.75 : 0.60)));
-      const dealt = this._applyDamage(target, attacker, raw, { suppressFloatingText: true, isDot: true });
+      const dealt = this._applyDamage(target, attacker, this._getCounterDamage(target, attacker), { suppressFloatingText: true, isDot: true });
       if (target.team === 'hero') this.tactics.counters += 1;
       this._pushFollowup({
         unit: target,
@@ -4140,7 +4163,7 @@ export class BattleEngine {
       }
       const struck = [];
       for (const t of tiles) {
-        if (!skill.pattern) this._emitVfx(skill.vfx || 'hit', t.col, t.row);
+        if (!skill.pattern || !ult) this._emitVfx(skill.vfx || 'hit', t.col, t.row);
         const target = this.getUnitAt(t.col, t.row);
         // 예고 칸은 피아를 가리지 않는다. 적을 밀어 넣으면 적이 맞는다. 전장 전체 기술만은 부하를 비켜 간다.
         if (target && target !== enemy && !struck.includes(target) && (!skill.pattern || target.team === 'hero')) {
@@ -4444,6 +4467,7 @@ export class BattleEngine {
       if (hero.level > fromLevel) {
         levelUps.push({
           heroId: hero.id,
+          portraitId: hero.portraitId || battleUnit?.portraitId || hero.id,
           name: hero.name,
           fromLevel,
           toLevel: hero.level,

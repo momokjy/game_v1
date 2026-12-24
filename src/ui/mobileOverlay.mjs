@@ -457,7 +457,9 @@ export class MobileOverlayController {
     const hasPrompt = Boolean(this._deferredPrompt);
     const mobile = this._isMobileViewport();
     const showInstallPill = !standalone && (hasPrompt || (isIos && mobile));
-    const showBanner = showInstallPill && mobile && !this._readBannerDismissed();
+    // 안내 띠는 타이틀에서만 띄운다. 마을과 전투에서는 메뉴 단추와 전투 정보를 가린다
+    const onTitle = !this._shownScene || this._shownScene === SCENES.TITLE;
+    const showBanner = showInstallPill && mobile && onTitle && !this._readBannerDismissed();
 
     if (this.els.btnInstallApp) {
       this.els.btnInstallApp.hidden = !showInstallPill;
@@ -575,6 +577,7 @@ export class MobileOverlayController {
       document.body?.classList?.toggle?.('pad-compact', scene !== SCENES.FIELD);
       document.body?.classList?.toggle?.('scene-battle', scene === SCENES.BATTLE);
       if (this.els.btnSprint) this.els.btnSprint.textContent = scene === SCENES.BATTLE ? '빠르게' : '달리기';
+      this._syncInstallUi();
     }
     let [hintA, hintB] = SCENE_HINTS[scene] || ['확인', '취소'];
     if (scene === SCENES.BATTLE) {
