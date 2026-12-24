@@ -4489,6 +4489,20 @@ class InputManager {
     };
     this._attached = false;
     this._onFirstGesture = null;
+    // HTML 창(저장 백업)이 떠 있는 동안에는 키를 게임에 넘기지 않는다. 창 안의 단추가 Enter·Space를 받아야 한다
+    this._suspended = false;
+  }
+
+  setSuspended(on) {
+    const next = Boolean(on);
+    if (next === this._suspended) return;
+    this._suspended = next;
+    // 창을 여닫을 때 누르고 있던 키가 게임에 남지 않게 비운다
+    this.clearAll();
+  }
+
+  isSuspended() {
+    return this._suspended;
   }
 
   attach(targetWindow = typeof window !== 'undefined' ? window : null) {
@@ -4540,6 +4554,7 @@ class InputManager {
   }
 
   _onKeyDown(e) {
+    if (this._suspended) return;
     if (BLOCKED_KEYS.has(e.code) || BLOCKED_KEYS.has(e.key)) {
       if (typeof e.preventDefault === 'function') e.preventDefault();
     }
@@ -4552,6 +4567,7 @@ class InputManager {
   }
 
   _onKeyUp(e) {
+    if (this._suspended) return;
     const code = e.code || e.key;
     this.heldKeys.delete(code);
   }
@@ -4723,6 +4739,7 @@ class InputManager {
   }
 
   tapKey(code) {
+    if (this._suspended) return;
     this.justPressedKeys.add(code);
   }
 
@@ -4820,6 +4837,129 @@ __exports.InputManager = InputManager;
 const { SAVE_SLOTS, SCENES } = __require('src/core/constants.mjs');
 
 const STORAGE_PREFIX = 'crimson_stigma_estellia_save_v1_';
+// 백업을 불러오기 직전의 저장 4칸을 한 벌 남겨 두는 자리. 한 번 되돌릴 수 있다
+const UNDO_KEY = `${STORAGE_PREFIX}undo_import`;
+const BACKUP_FORMAT = 'estellia-save-backup';
+const BACKUP_VERSION = 1;
+// 저장 한 칸은 수십 KB다. 이보다 큰 파일은 이 게임의 백업이 아니다
+const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
+
+const SLOT_ORDER = Object.freeze([SAVE_SLOTS.AUTO, SAVE_SLOTS.SLOT_1, SAVE_SLOTS.SLOT_2, SAVE_SLOTS.SLOT_3]);
+const SAVE_SLOT_LABELS = Object.freeze({
+  [SAVE_SLOTS.AUTO]: '자동 저장',
+  [SAVE_SLOTS.SLOT_1]: '슬롯 1',
+  [SAVE_SLOTS.SLOT_2]: '슬롯 2',
+  [SAVE_SLOTS.SLOT_3]: '슬롯 3',
+});
+
+/** 백업 파일을 읽거나 쓰지 못했을 때. message는 그대로 화면에 보여 준다 */
+class SaveBackupError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'SaveBackupError';
+    this.code = code;
+  }
+}
+
+function buildPayload(slotId, snapshot, mapTitle = '', savedAt = null) {
+  const leader = snapshot.party?.[0];
+  return {
+    slotId,
+    savedAt: savedAt || new Date().toISOString(),
+    mapTitle: mapTitle || snapshot.world?.mapId || '',
+    chapter: snapshot.chapter || 1,
+    playTimeSec: Math.floor(snapshot.playTimeSec || 0),
+    leaderName: leader?.name || '카이엔',
+    leaderLevel: leader?.level || 1,
+    partyCount: snapshot.party?.length || 1,
+    cleared: Boolean(snapshot.flags?.gameCleared),
+    state: snapshot,
+  };
+}
+
+function isPlainObject(v) {
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
+/** 불러와도 게임이 멈추지 않을 만한 저장인지 본다. 일행이 비었거나 모양이 다르면 손상으로 본다 */
+function isUsableState(state) {
+  if (!isPlainObject(state)) return false;
+  if (!Array.isArray(state.party) || state.party.length === 0) return false;
+  if (!state.party.every((h) => isPlainObject(h) && typeof h.id === 'string')) return false;
+  if (state.world !== undefined && !(isPlainObject(state.world) && typeof state.world.mapId === 'string')) return false;
+  return true;
+}
+
+function twoDigits(n) {
+  return String(n).padStart(2, '0');
+}
+
+/** 내려받을 파일 이름. 기기의 시각으로 적어, 여러 번 내보내도 어느 것이 새것인지 알 수 있게 한다 */
+function backupFileName(date = new Date()) {
+  const d = `${date.getFullYear()}${twoDigits(date.getMonth() + 1)}${twoDigits(date.getDate())}`;
+  const t = `${twoDigits(date.getHours())}${twoDigits(date.getMinutes())}`;
+  return `estellia-save-${d}-${t}.json`;
+}
+
+/**
+ * 백업 파일의 글을 읽어 저장 4칸으로 바꾼다. 이 게임의 백업이 아니거나 손상되었으면 SaveBackupError를 던진다.
+ * checkState를 주면 각 칸의 상태를 그것으로도 한 번 시험한다(던지면 손상으로 본다).
+ */
+function parseSaveBackup(text, { checkState = null } = {}) {
+  if (typeof text !== 'string' || text.length === 0) {
+    throw new SaveBackupError('empty', '파일이 비어 있습니다.');
+  }
+  if (text.length > MAX_BACKUP_BYTES) {
+    throw new SaveBackupError('too_big', '파일이 너무 큽니다. 이 게임의 저장 백업 파일이 아닙니다.');
+  }
+  let data;
+  try {
+    // 남이 만든 파일일 수도 있다. 객체의 원형을 바꾸는 이름은 읽지 않는다
+    data = JSON.parse(text.replace(/^\uFEFF/, ''), (key, value) => (key === '__proto__' ? undefined : value));
+  } catch {
+    throw new SaveBackupError('not_json', '저장 백업 파일이 아닙니다. 내용을 읽을 수 없습니다.');
+  }
+  if (!isPlainObject(data) || data.format !== BACKUP_FORMAT || !isPlainObject(data.slots)) {
+    throw new SaveBackupError('wrong_format', '이 게임의 저장 백업 파일이 아닙니다.');
+  }
+  const version = Number(data.version);
+  if (!Number.isFinite(version) || version < 1) {
+    throw new SaveBackupError('wrong_format', '이 게임의 저장 백업 파일이 아닙니다.');
+  }
+  if (version > BACKUP_VERSION) {
+    throw new SaveBackupError('newer', '더 새로운 판의 게임에서 만든 백업입니다. 게임을 새 판으로 바꾼 뒤 불러오세요.');
+  }
+  const slots = {};
+  let count = 0;
+  for (const slotId of SLOT_ORDER) {
+    const raw = data.slots[slotId];
+    if (raw === undefined || raw === null) {
+      slots[slotId] = null;
+      continue;
+    }
+    const label = SAVE_SLOT_LABELS[slotId];
+    if (!isPlainObject(raw) || !isUsableState(raw.state)) {
+      throw new SaveBackupError('broken_slot', `백업 안의 「${label}」 저장이 손상되어 불러올 수 없습니다.`);
+    }
+    if (typeof checkState === 'function') {
+      try {
+        checkState(structuredClone(raw.state));
+      } catch {
+        throw new SaveBackupError('broken_slot', `백업 안의 「${label}」 저장이 손상되어 불러올 수 없습니다.`);
+      }
+    }
+    // 요약은 상태에서 다시 만든다. 파일에 적힌 다른 값은 믿지 않는다
+    const savedAt = typeof raw.savedAt === 'string' && !Number.isNaN(Date.parse(raw.savedAt)) ? raw.savedAt : null;
+    const mapTitle = typeof raw.mapTitle === 'string' ? raw.mapTitle.slice(0, 40) : '';
+    slots[slotId] = buildPayload(slotId, raw.state, mapTitle, savedAt);
+    count += 1;
+  }
+  if (count === 0) {
+    throw new SaveBackupError('no_slots', '백업에 저장이 하나도 없습니다.');
+  }
+  const exportedAt = typeof data.exportedAt === 'string' && !Number.isNaN(Date.parse(data.exportedAt)) ? data.exportedAt : null;
+  return { exportedAt, slots, count };
+}
 
 function createMemoryStorage() {
   const store = new Map();
@@ -4868,19 +5008,7 @@ class SaveManager {
     if (snapshot.scene !== SCENES.FIELD && snapshot.scene !== SCENES.ENDING) {
       snapshot.scene = SCENES.FIELD;
     }
-    const leader = snapshot.party?.[0];
-    const payload = {
-      slotId,
-      savedAt: new Date().toISOString(),
-      mapTitle: mapTitle || snapshot.world?.mapId || '',
-      chapter: snapshot.chapter || 1,
-      playTimeSec: Math.floor(snapshot.playTimeSec || 0),
-      leaderName: leader?.name || '카이엔',
-      leaderLevel: leader?.level || 1,
-      partyCount: snapshot.party?.length || 1,
-      cleared: Boolean(snapshot.flags?.gameCleared),
-      state: snapshot,
-    };
+    const payload = buildPayload(slotId, snapshot, mapTitle);
     this.storage.setItem(this._key(slotId), JSON.stringify(payload));
     return payload;
   }
@@ -4913,12 +5041,7 @@ class SaveManager {
   }
 
   listSlots() {
-    return [
-      SAVE_SLOTS.AUTO,
-      SAVE_SLOTS.SLOT_1,
-      SAVE_SLOTS.SLOT_2,
-      SAVE_SLOTS.SLOT_3,
-    ].map((slotId) => ({
+    return SLOT_ORDER.map((slotId) => ({
       slotId,
       meta: this.getSlotSummary(slotId),
     }));
@@ -4931,8 +5054,123 @@ class SaveManager {
   deleteSlot(slotId) {
     this.storage.removeItem(this._key(slotId));
   }
+
+  /**
+   * 저장 4칸을 파일 하나에 담는다. 칸이 모두 비었으면 count가 0이다.
+   * 읽을 수 없게 망가진 칸은 빼고 담는다(그 칸은 어차피 불러올 수 없다).
+   */
+  exportBackup(now = new Date()) {
+    const slots = {};
+    let count = 0;
+    for (const slotId of SLOT_ORDER) {
+      const payload = this.load(slotId);
+      const ok = payload && isUsableState(payload.state);
+      slots[slotId] = ok ? payload : null;
+      if (ok) count += 1;
+    }
+    const data = {
+      format: BACKUP_FORMAT,
+      version: BACKUP_VERSION,
+      game: '홍연의 성흔: 에스텔리아 연대기',
+      exportedAt: now.toISOString(),
+      slots,
+    };
+    return { text: JSON.stringify(data), fileName: backupFileName(now), count };
+  }
+
+  /**
+   * 읽어 둔 백업(parseSaveBackup의 결과)으로 이 기기의 저장 4칸을 모두 바꾼다. 백업에서 빈 칸은 여기서도 비운다.
+   * 바꾸기 전의 저장은 한 벌 남겨 두어 undoImport로 되살린다. 쓰다가 실패하면 처음 상태로 돌리고 던진다.
+   */
+  importBackup(parsed, now = new Date()) {
+    if (!parsed || !isPlainObject(parsed.slots)) {
+      throw new SaveBackupError('wrong_format', '이 게임의 저장 백업 파일이 아닙니다.');
+    }
+    const before = {};
+    for (const slotId of SLOT_ORDER) before[slotId] = this.storage.getItem(this._key(slotId));
+    try {
+      this.storage.setItem(UNDO_KEY, JSON.stringify({ savedAt: now.toISOString(), slots: before }));
+    } catch {
+      throw new SaveBackupError('quota', '기기의 저장 공간이 모자라 불러오지 못했습니다. 이 기기의 저장은 그대로입니다.');
+    }
+    try {
+      for (const slotId of SLOT_ORDER) {
+        const payload = parsed.slots[slotId];
+        if (payload) this.storage.setItem(this._key(slotId), JSON.stringify({ ...payload, slotId }));
+        else this.storage.removeItem(this._key(slotId));
+      }
+    } catch {
+      try {
+        this._writeRaw(before);
+        this.storage.removeItem(UNDO_KEY);
+      } catch {
+        // 되돌리기 한 벌은 남아 있으니 [되돌리기]로 다시 시도할 수 있다
+      }
+      this._summaryCache.clear();
+      throw new SaveBackupError('quota', '기기의 저장 공간이 모자라 불러오지 못했습니다. 이 기기의 저장은 그대로입니다.');
+    }
+    this._summaryCache.clear();
+    return true;
+  }
+
+  /** 되돌릴 수 있으면 그 저장을 남긴 시각을, 없으면 null을 준다 */
+  getUndoInfo() {
+    const raw = this.storage.getItem(UNDO_KEY);
+    if (!raw) return null;
+    try {
+      const data = JSON.parse(raw);
+      if (!isPlainObject(data) || !isPlainObject(data.slots)) return null;
+      return { savedAt: typeof data.savedAt === 'string' ? data.savedAt : null };
+    } catch {
+      return null;
+    }
+  }
+
+  hasUndo() {
+    return this.getUndoInfo() !== null;
+  }
+
+  /** 마지막으로 백업을 불러오기 직전의 저장 4칸으로 되돌린다. 한 번 쓰면 사라진다 */
+  undoImport() {
+    const raw = this.storage.getItem(UNDO_KEY);
+    if (!raw) return false;
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      this.storage.removeItem(UNDO_KEY);
+      return false;
+    }
+    if (!isPlainObject(data) || !isPlainObject(data.slots)) {
+      this.storage.removeItem(UNDO_KEY);
+      return false;
+    }
+    try {
+      this._writeRaw(data.slots);
+    } catch {
+      this._summaryCache.clear();
+      return false;
+    }
+    this.storage.removeItem(UNDO_KEY);
+    this._summaryCache.clear();
+    return true;
+  }
+
+  _writeRaw(rawBySlot) {
+    for (const slotId of SLOT_ORDER) {
+      const raw = rawBySlot[slotId];
+      if (typeof raw === 'string') this.storage.setItem(this._key(slotId), raw);
+      else this.storage.removeItem(this._key(slotId));
+    }
+  }
 }
 
+__exports.MAX_BACKUP_BYTES = MAX_BACKUP_BYTES;
+__exports.SLOT_ORDER = SLOT_ORDER;
+__exports.SAVE_SLOT_LABELS = SAVE_SLOT_LABELS;
+__exports.SaveBackupError = SaveBackupError;
+__exports.backupFileName = backupFileName;
+__exports.parseSaveBackup = parseSaveBackup;
 __exports.SaveManager = SaveManager;
 
   });
@@ -35527,6 +35765,7 @@ const { ITEMS } = __require('src/data/items.mjs');
 const { getShopInfo, getShopStock } = __require('src/data/shops.mjs');
 const { getEpilogue } = __require('src/data/epilogues.mjs');
 const { computeClearRank } = __require('src/core/progression.mjs');
+const { SAVE_SLOT_LABELS } = __require('src/core/save.mjs');
 const { QUESTS, getQuestProgress } = __require('src/data/quests.mjs');
 const { MAPS } = __require('src/data/maps.mjs');
 const { getFieldObjective, getGuidePoint } = __require('src/world/objective.mjs');
@@ -35580,6 +35819,17 @@ const shopModes = (shopType) => SHOP_MODES[isEquipShop(shopType) ? 'weapon' : 'i
 const SHOP_ROWS = 9;
 const SHOP_SCROLL = Object.freeze({ x: 644, y: 112, w: 38, h: 462 });
 const TITLE_BUTTON = Object.freeze({ x: 44, y: 608, w: 260, h: 34 });
+// 저장 화면 맨 아래 줄, [타이틀 화면으로] 오른쪽. 저장을 파일로 내보내는 창을 연다
+const BACKUP_BUTTON = Object.freeze({ x: 320, y: 608, w: 200, h: 34 });
+// 타이틀의 항목. 위에서부터 이 순서로 놓는다
+const TITLE_ENTRIES = Object.freeze([
+  { id: 'new_game', label: '새 게임' },
+  { id: 'continue', label: '이어하기' },
+  { id: 'controls', label: '조작 안내' },
+  { id: 'backup', label: '저장 백업' },
+]);
+const TITLE_ROW_Y = 404;
+const TITLE_ROW_GAP = 58;
 
 const STAT_DELTA_KEYS = [
   { key: 'atk', label: 'ATK' },
@@ -35592,12 +35842,7 @@ const STAT_DELTA_KEYS = [
   { key: 'rng', label: 'RNG' },
 ];
 
-const SLOT_LABELS = Object.freeze({
-  [SAVE_SLOTS.AUTO]: '자동 저장',
-  [SAVE_SLOTS.SLOT_1]: '슬롯 1',
-  [SAVE_SLOTS.SLOT_2]: '슬롯 2',
-  [SAVE_SLOTS.SLOT_3]: '슬롯 3',
-});
+const SLOT_LABELS = SAVE_SLOT_LABELS;
 
 function resolvePortrait(renderer, portraitId) {
   if (!portraitId || !renderer) return null;
@@ -36055,19 +36300,14 @@ class MenuUI {
       return;
     }
 
-    const entries = [
-      { id: 'new_game', label: '새 게임', disabled: false },
-      { id: 'continue', label: '이어하기', disabled: !hasSave },
-      { id: 'controls', label: '조작 안내', disabled: false },
-    ];
-    entries.forEach((entry, idx) => {
+    TITLE_ENTRIES.forEach((entry, idx) => {
       this.buttons.register({
         id: `title_${entry.id}`,
         x: 490,
-        y: 432 + idx * 62,
+        y: TITLE_ROW_Y + idx * TITLE_ROW_GAP,
         w: 300,
         h: 48,
-        disabled: entry.disabled,
+        disabled: entry.id === 'continue' && !hasSave,
         data: { type: 'title_cmd', idx, id: entry.id },
         onClick: () => {
           this.titleIndex = idx;
@@ -36101,6 +36341,10 @@ class MenuUI {
     } else if (actionId === 'controls') {
       this._playSfx('confirm');
       this.titleModal = 'controls';
+    } else if (actionId === 'backup') {
+      // 파일을 고르고 내려받는 일은 캔버스로 할 수 없어 HTML 창이 맡는다
+      this._playSfx('confirm');
+      callbacks?.onBackup?.();
     }
   }
 
@@ -36171,15 +36415,15 @@ class MenuUI {
     }
 
     const dir = input.getDirPressed?.();
+    const n = TITLE_ENTRIES.length;
     if (dir === 'up') {
-      this.titleIndex = (this.titleIndex + 2) % 3;
+      this.titleIndex = (this.titleIndex + n - 1) % n;
       this._playSfx('cursor');
     } else if (dir === 'down') {
-      this.titleIndex = (this.titleIndex + 1) % 3;
+      this.titleIndex = (this.titleIndex + 1) % n;
       this._playSfx('cursor');
     } else if (input.isConfirmPressed?.()) {
-      const ids = ['new_game', 'continue', 'controls'];
-      this._triggerTitleAction(ids[this.titleIndex], saveManager, callbacks);
+      this._triggerTitleAction(TITLE_ENTRIES[this.titleIndex % n].id, saveManager, callbacks);
     }
   }
 
@@ -36246,15 +36490,10 @@ class MenuUI {
 
     // Menu buttons
     const hasSave = Boolean(saveManager && saveManager.hasAnySave());
-    const entries = [
-      { label: '새 게임', disabled: false },
-      { label: '이어하기', disabled: !hasSave },
-      { label: '조작 안내', disabled: false },
-    ];
-    entries.forEach((entry, idx) => {
-      drawBevelButton(ctx, 490, 432 + idx * 62, 300, 48, entry.label, {
+    TITLE_ENTRIES.forEach((entry, idx) => {
+      drawBevelButton(ctx, 490, TITLE_ROW_Y + idx * TITLE_ROW_GAP, 300, 48, entry.label, {
         selected: !this.titleModal && idx === this.titleIndex,
-        disabled: entry.disabled,
+        disabled: entry.id === 'continue' && !hasSave,
         fontSize: 20,
       });
     });
@@ -36862,9 +37101,26 @@ class MenuUI {
       data: { type: 'to_title' },
       onClick: () => {
         this.saveIndex = slots.length;
+        this.saveActionMode = 0;
         this._requestTitle(callbacks);
       },
     });
+    this.buttons.register({
+      id: 'pause_backup',
+      ...BACKUP_BUTTON,
+      data: { type: 'backup' },
+      onClick: () => {
+        this.saveIndex = slots.length;
+        this.saveActionMode = 1;
+        this._openBackup(callbacks);
+      },
+    });
+  }
+
+  _openBackup(callbacks) {
+    this.titleConfirm = false;
+    this._playSfx('confirm');
+    callbacks?.onBackup?.();
   }
 
   updatePauseMenu(dt, input, gameState, saveManager, callbacks = {}) {
@@ -36912,13 +37168,14 @@ class MenuUI {
     }
     const slots = saveManager ? saveManager.listSlots() : [];
     if (slots.length === 0) return;
-    const rows = slots.length + 1; // 마지막 줄은 [타이틀 화면으로]
+    const rows = slots.length + 1; // 마지막 줄은 [타이틀 화면으로] [저장 백업]. 좌우로 둘 중 하나를 고른다
     if (dir === 'up' || dir === 'down') {
       this.saveIndex = (this.saveIndex + (dir === 'up' ? rows - 1 : 1)) % rows;
       this._playSfx('cursor');
     } else if (input.isConfirmPressed?.()) {
       if (this.saveIndex === slots.length) {
-        this._requestTitle(callbacks);
+        if (this.saveActionMode === 1) this._openBackup(callbacks);
+        else this._requestTitle(callbacks);
         return;
       }
       const slot = slots[this.saveIndex];
@@ -37009,9 +37266,15 @@ class MenuUI {
       });
     });
     const tb = TITLE_BUTTON;
+    const onBottom = this.saveIndex === slots.length;
     drawBevelButton(ctx, tb.x, tb.y, tb.w, tb.h, this.titleConfirm ? '정말 나갈까요? (한 번 더)' : '타이틀 화면으로', {
-      selected: this.saveIndex === slots.length,
+      selected: onBottom && this.saveActionMode !== 1,
       accent: this.titleConfirm ? '#7a2230' : null,
+      fontSize: 15,
+    });
+    const bb = BACKUP_BUTTON;
+    drawBevelButton(ctx, bb.x, bb.y, bb.w, bb.h, '저장 백업 (파일)', {
+      selected: onBottom && this.saveActionMode === 1,
       fontSize: 15,
     });
   }
@@ -38627,6 +38890,503 @@ __exports.MobileOverlayController = MobileOverlayController;
 
   });
 
+  // --- src/ui/backupPanel.mjs ---
+  __define('src/ui/backupPanel.mjs', function(__require, __exports) {
+const { MAX_BACKUP_BYTES, SAVE_SLOT_LABELS, SLOT_ORDER, SaveBackupError, parseSaveBackup } = __require('src/core/save.mjs');
+const { normalizeLoadedState } = __require('src/core/progression.mjs');
+
+/**
+ * 저장 백업 창. 저장 4칸을 파일 하나로 내보내고, 그 파일로 이 기기의 저장을 바꾼다.
+ * 파일을 고르고 내려받는 일은 캔버스로 할 수 없어 HTML로 띄운다. 창이 떠 있는 동안 게임은 키를 받지 않는다.
+ *
+ * 불러오기는 타이틀에서만 한다. 게임 중에 바꾸면 곧바로 자동 저장이 불러온 칸을 덮어쓸 수 있어서다.
+ * 백업 파일에 적힌 글(지역 이름 등)은 남이 만든 것일 수도 있어 textContent로만 넣는다.
+ */
+
+function formatPlayTime(sec) {
+  const total = Math.max(0, Math.floor(Number(sec) || 0));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  return h > 0 ? `${h}시간 ${m}분` : `${m}분`;
+}
+
+function formatBackupTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** 한 칸의 요약 한 줄. 빈 칸이면 null */
+function describeSlot(meta) {
+  if (!meta) return null;
+  const parts = [
+    `${meta.leaderName || '카이엔'} Lv.${meta.leaderLevel || 1}`,
+    meta.mapTitle || '에스텔리아',
+    formatPlayTime(meta.playTimeSec),
+  ];
+  if (meta.cleared) parts.push('클리어');
+  return parts.join(' · ');
+}
+
+/**
+ * 이 기기에서 파일을 어떻게 내보낼지 고른다.
+ * - android: 안드로이드 앱. 앱이 "저장할 곳" 창을 띄운다
+ * - share: 아이폰·아이패드. 홈 화면 앱에서는 내려받기가 막히므로 공유 창의 [파일에 저장]을 쓴다
+ * - download: 그 밖의 브라우저. 내려받기 폴더에 남는다
+ */
+function pickExportRoute(env = globalThis) {
+  const bridge = env?.EstelliaAndroid;
+  if (bridge && typeof bridge.saveFile === 'function') return 'android';
+  const nav = env?.navigator;
+  const ua = String(nav?.userAgent || '');
+  const ios = /iPad|iPhone|iPod/.test(ua) || (nav?.platform === 'MacIntel' && Number(nav?.maxTouchPoints) > 1);
+  if (ios && typeof nav?.share === 'function') return 'share';
+  return 'download';
+}
+
+class SaveBackupPanel {
+  constructor(saveManager, input = null, options = {}) {
+    this.saveManager = saveManager;
+    this.input = input;
+    this.env = options.env || globalThis;
+    this.doc = options.document !== undefined ? options.document : (this.env?.document || null);
+    this.playSfx = typeof options.playSfx === 'function' ? options.playSfx : () => {};
+    this.onImported = typeof options.onImported === 'function' ? options.onImported : () => {};
+    this.root = null;
+    this._open = false;
+    this._allowImport = false;
+    this._view = 'main'; // main | confirm | undo
+    this._pending = null;
+    this._status = '';
+    this._statusBad = false;
+    this._busy = false;
+    this._els = {};
+    this._returnFocus = null;
+  }
+
+  isOpen() {
+    return this._open;
+  }
+
+  /** allowImport: 타이틀에서 열면 true. 게임 중에는 내보내기만 한다 */
+  open({ allowImport = false } = {}) {
+    if (!this.doc) return false;
+    this._build();
+    this._allowImport = Boolean(allowImport);
+    this._view = 'main';
+    this._pending = null;
+    this._setStatus('');
+    this._open = true;
+    this.input?.setSuspended?.(true);
+    this._returnFocus = this.doc.activeElement || null;
+    this.root.hidden = false;
+    this._render();
+    this._focusFirst();
+    return true;
+  }
+
+  close() {
+    if (!this._open) return;
+    this._open = false;
+    this._pending = null;
+    if (this.root) this.root.hidden = true;
+    this.input?.setSuspended?.(false);
+    try {
+      this._returnFocus?.focus?.();
+    } catch {
+      // 돌아갈 곳이 없으면 그냥 둔다
+    }
+    this._returnFocus = null;
+  }
+
+  /** 안드로이드 뒤로 가기·Esc: 확인 단계면 처음 화면으로, 아니면 창을 닫는다 */
+  back() {
+    if (!this._open) return false;
+    if (this._view !== 'main') {
+      this._view = 'main';
+      this._pending = null;
+      this._setStatus('');
+      this._render();
+      this._focusFirst();
+    } else {
+      this.close();
+    }
+    this.playSfx('cancel');
+    return true;
+  }
+
+  // ---------- 내보내기 ----------
+
+  async exportNow() {
+    if (this._busy) return 'busy';
+    const out = this.saveManager.exportBackup();
+    if (!out.count) {
+      this._setStatus('내보낼 저장이 없습니다.', true);
+      return 'empty';
+    }
+    const route = pickExportRoute(this.env);
+    if (route === 'android') {
+      this._setStatus('저장할 곳을 고른 뒤 [저장]을 누르세요.');
+      try {
+        this.env.EstelliaAndroid.saveFile(out.fileName, out.text);
+      } catch {
+        this._setStatus('파일을 만들지 못했습니다. 다시 해 보세요.', true);
+        return 'error';
+      }
+      return 'android';
+    }
+    if (route === 'share') {
+      const FileCtor = this.env.File;
+      const file = typeof FileCtor === 'function' ? new FileCtor([out.text], out.fileName, { type: 'application/json' }) : null;
+      const nav = this.env.navigator;
+      if (file && (typeof nav.canShare !== 'function' || nav.canShare({ files: [file] }))) {
+        this._busy = true;
+        try {
+          await nav.share({ files: [file], title: '저장 백업' });
+          this._setStatus(`「${out.fileName}」을 보냈습니다. [파일에 저장]으로 남겼다면 파일 앱에서 찾을 수 있습니다.`);
+          this.playSfx('confirm');
+          return 'share';
+        } catch (err) {
+          if (err?.name === 'AbortError') {
+            this._setStatus('내보내기를 그만두었습니다.');
+            return 'abort';
+          }
+          // 공유가 안 되면 내려받기로 넘어간다
+        } finally {
+          this._busy = false;
+        }
+      }
+    }
+    return this._download(out);
+  }
+
+  _download(out) {
+    const URLApi = this.env.URL;
+    const BlobCtor = this.env.Blob;
+    if (!this.doc || typeof BlobCtor !== 'function' || typeof URLApi?.createObjectURL !== 'function') {
+      this._setStatus('이 브라우저에서는 파일을 내려받을 수 없습니다.', true);
+      return 'error';
+    }
+    const url = URLApi.createObjectURL(new BlobCtor([out.text], { type: 'application/json' }));
+    const a = this.doc.createElement('a');
+    a.href = url;
+    a.download = out.fileName;
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    this.doc.body.appendChild(a);
+    a.click();
+    a.remove();
+    const later = typeof this.env.setTimeout === 'function' ? this.env.setTimeout.bind(this.env) : setTimeout;
+    later(() => URLApi.revokeObjectURL?.(url), 60000);
+    this._setStatus(`「${out.fileName}」을 내려받았습니다. 내려받기 폴더에서 찾을 수 있습니다.`);
+    this.playSfx('confirm');
+    return 'download';
+  }
+
+  /** 안드로이드 앱이 저장 결과를 알려 준다: saved | cancel | error */
+  onNativeSaveResult(result) {
+    if (result === 'saved') {
+      this._setStatus('백업 파일을 저장했습니다.');
+      this.playSfx('confirm');
+    } else if (result === 'cancel') {
+      this._setStatus('내보내기를 그만두었습니다.');
+    } else {
+      this._setStatus('파일을 저장하지 못했습니다. 다른 곳을 골라 다시 해 보세요.', true);
+    }
+  }
+
+  // ---------- 불러오기 ----------
+
+  pickFile() {
+    if (!this._allowImport || this._busy) return false;
+    const bridge = this.env?.EstelliaAndroid;
+    if (bridge && typeof bridge.openFile === 'function') {
+      this._setStatus('백업 파일을 고르세요.');
+      try {
+        bridge.openFile();
+      } catch {
+        this._setStatus('파일을 열지 못했습니다. 다시 해 보세요.', true);
+        return false;
+      }
+      return true;
+    }
+    const input = this._els.file;
+    if (!input) return false;
+    input.value = '';
+    input.click();
+    return true;
+  }
+
+  async _onFileChosen(file) {
+    if (!file) return;
+    if (Number(file.size) > MAX_BACKUP_BYTES) {
+      this._fail(new SaveBackupError('too_big', '파일이 너무 큽니다. 이 게임의 저장 백업 파일이 아닙니다.'));
+      return;
+    }
+    this._busy = true;
+    try {
+      const text = typeof file.text === 'function' ? await file.text() : await this._readWithReader(file);
+      this.receiveText(text);
+    } catch {
+      this._fail(new SaveBackupError('read', '파일을 읽지 못했습니다.'));
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  _readWithReader(file) {
+    return new Promise((resolve, reject) => {
+      const Reader = this.env.FileReader;
+      if (typeof Reader !== 'function') {
+        reject(new Error('no reader'));
+        return;
+      }
+      const r = new Reader();
+      r.onload = () => resolve(String(r.result || ''));
+      r.onerror = () => reject(r.error || new Error('read failed'));
+      r.readAsText(file);
+    });
+  }
+
+  /** 고른 파일의 글을 받아 확인 단계로 넘긴다. 안드로이드 앱도 이것으로 글을 넘긴다. null이면 고르기를 그만둔 것이다 */
+  receiveText(text) {
+    if (!this._open || !this._allowImport) return false;
+    if (text === null || text === undefined) {
+      this._setStatus('파일 고르기를 그만두었습니다.');
+      return false;
+    }
+    try {
+      this._pending = parseSaveBackup(String(text), { checkState: normalizeLoadedState });
+    } catch (err) {
+      this._fail(err);
+      return false;
+    }
+    this._view = 'confirm';
+    this._setStatus('');
+    this._render();
+    this._focusFirst();
+    this.playSfx('cursor');
+    return true;
+  }
+
+  confirmImport() {
+    if (!this._pending) return false;
+    try {
+      this.saveManager.importBackup(this._pending);
+    } catch (err) {
+      this._fail(err);
+      return false;
+    }
+    this._pending = null;
+    this._view = 'main';
+    this._setStatus('백업을 불러왔습니다. [이어하기]에서 이어 할 칸을 고르세요.');
+    this.playSfx('confirm');
+    this._render();
+    this._focusFirst();
+    this.onImported();
+    return true;
+  }
+
+  askUndo() {
+    if (!this._allowImport || !this.saveManager.hasUndo()) return false;
+    this._view = 'undo';
+    this._setStatus('');
+    this._render();
+    this._focusFirst();
+    this.playSfx('cursor');
+    return true;
+  }
+
+  confirmUndo() {
+    const ok = this.saveManager.undoImport();
+    this._view = 'main';
+    if (ok) {
+      this._setStatus('백업을 불러오기 전의 저장으로 되돌렸습니다.');
+      this.playSfx('confirm');
+      this.onImported();
+    } else {
+      this._setStatus('되돌리지 못했습니다.', true);
+      this.playSfx('cancel');
+    }
+    this._render();
+    this._focusFirst();
+    return ok;
+  }
+
+  _fail(err) {
+    const message = err instanceof SaveBackupError || err?.name === 'SaveBackupError' ? err.message : '파일을 불러오지 못했습니다.';
+    this._pending = null;
+    this._view = 'main';
+    this._setStatus(message, true);
+    this.playSfx('cancel');
+    this._render();
+  }
+
+  // ---------- 화면 ----------
+
+  _setStatus(text, bad = false) {
+    this._status = text || '';
+    this._statusBad = Boolean(bad && text);
+    const el = this._els.status;
+    if (el) {
+      el.textContent = this._status;
+      el.classList?.toggle?.('is-bad', this._statusBad);
+    }
+  }
+
+  _el(tag, className = '', text = null) {
+    const el = this.doc.createElement(tag);
+    if (className) el.className = className;
+    if (text !== null) el.textContent = text;
+    return el;
+  }
+
+  _button(label, onClick, { primary = false, danger = false, disabled = false } = {}) {
+    const b = this._el('button', `mini-pill-btn backup-btn${primary ? ' is-primary' : ''}${danger ? ' is-danger' : ''}`, label);
+    b.type = 'button';
+    b.disabled = Boolean(disabled);
+    b.addEventListener('click', (e) => {
+      e?.preventDefault?.();
+      if (b.disabled) return;
+      onClick();
+    });
+    return b;
+  }
+
+  _build() {
+    if (this.root) return;
+    const doc = this.doc;
+    const root = this._el('div', 'ios-fs-modal backup-modal');
+    root.id = 'backup-modal';
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-labelledby', 'backup-title');
+    root.hidden = true;
+    const card = this._el('div', 'ios-fs-card backup-card');
+    const title = this._el('h2', '', '저장 백업');
+    title.id = 'backup-title';
+    const body = this._el('div', 'backup-body');
+    const status = this._el('p', 'backup-status');
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    const actions = this._el('div', 'backup-actions');
+    const file = this._el('input', 'backup-file');
+    file.type = 'file';
+    file.accept = '.json,application/json,text/plain';
+    file.hidden = true;
+    file.tabIndex = -1;
+    file.addEventListener('change', () => {
+      const chosen = file.files && file.files[0];
+      if (chosen) this._onFileChosen(chosen);
+    });
+    card.appendChild(title);
+    card.appendChild(body);
+    card.appendChild(status);
+    card.appendChild(actions);
+    card.appendChild(file);
+    root.appendChild(card);
+    // 창 안의 키는 게임으로 넘기지 않는다. Esc는 한 단계 뒤로
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' || e.code === 'Escape') {
+        e.preventDefault?.();
+        this.back();
+      }
+      e.stopPropagation?.();
+    });
+    // 창 바깥 어두운 곳을 누르면 처음 화면에서만 닫는다(확인 단계에서 실수로 닫히지 않게)
+    root.addEventListener('click', (e) => {
+      if (e.target === root && this._view === 'main') this.back();
+    });
+    (doc.body || doc.documentElement).appendChild(root);
+    this.root = root;
+    this._els = { title, body, status, actions, file };
+  }
+
+  _slotList(slotsMeta, emptyText = '빈 칸') {
+    const list = this._el('ul', 'backup-slots');
+    for (const slotId of SLOT_ORDER) {
+      const meta = slotsMeta[slotId] || null;
+      const li = this._el('li', meta ? 'backup-slot' : 'backup-slot is-empty');
+      li.appendChild(this._el('span', 'backup-slot-name', SAVE_SLOT_LABELS[slotId]));
+      const line = describeSlot(meta);
+      li.appendChild(this._el('span', 'backup-slot-desc', line || emptyText));
+      if (meta?.savedAt) li.appendChild(this._el('span', 'backup-slot-time', formatBackupTime(meta.savedAt)));
+      list.appendChild(li);
+    }
+    return list;
+  }
+
+  _deviceSlotsMeta() {
+    const out = {};
+    for (const s of this.saveManager.listSlots()) out[s.slotId] = s.meta;
+    return out;
+  }
+
+  _render() {
+    if (!this.root) return;
+    const { title, body, actions } = this._els;
+    body.textContent = '';
+    actions.textContent = '';
+
+    if (this._view === 'confirm' && this._pending) {
+      title.textContent = '이 백업으로 바꿀까요?';
+      const when = formatBackupTime(this._pending.exportedAt);
+      body.appendChild(this._el('p', 'backup-lead', when ? `${when}에 내보낸 백업입니다.` : '고른 백업 파일입니다.'));
+      body.appendChild(this._slotList(this._pending.slots));
+      body.appendChild(this._el('p', 'backup-warn', '이 기기의 저장 4칸이 모두 이 백업의 것으로 바뀝니다. 지금 저장은 [되돌리기]로 한 번 되살릴 수 있습니다.'));
+      actions.appendChild(this._button('그만두기', () => this.back()));
+      actions.appendChild(this._button('이 백업으로 바꾸기', () => this.confirmImport(), { primary: true, danger: true }));
+      return;
+    }
+
+    if (this._view === 'undo') {
+      title.textContent = '불러오기 전으로 되돌릴까요?';
+      const info = this.saveManager.getUndoInfo();
+      const when = formatBackupTime(info?.savedAt);
+      body.appendChild(this._el('p', 'backup-lead', when ? `${when}에 백업을 불러오기 직전의 저장 4칸으로 되돌립니다.` : '백업을 불러오기 직전의 저장 4칸으로 되돌립니다.'));
+      body.appendChild(this._el('p', 'backup-warn', '그 뒤에 저장한 진행은 사라집니다. 되돌리기는 한 번만 할 수 있습니다.'));
+      actions.appendChild(this._button('그만두기', () => this.back()));
+      actions.appendChild(this._button('되돌리기', () => this.confirmUndo(), { primary: true, danger: true }));
+      return;
+    }
+
+    title.textContent = '저장 백업';
+    body.appendChild(this._el('p', 'backup-lead', '저장 4칸(자동 저장, 슬롯 1~3)을 파일 하나로 내보냅니다. 앱을 지우거나 기기를 바꾸기 전에 내보내 두면, 그 파일로 진행을 되살릴 수 있습니다.'));
+    body.appendChild(this._el('p', 'backup-sub', '이 기기의 저장'));
+    const meta = this._deviceSlotsMeta();
+    body.appendChild(this._slotList(meta));
+    const hasAny = SLOT_ORDER.some((id) => meta[id]);
+    if (!this._allowImport) {
+      body.appendChild(this._el('p', 'backup-note', '백업 파일에서 불러오기는 타이틀 화면의 [저장 백업]에서 할 수 있습니다.'));
+    }
+    actions.appendChild(this._button('파일로 내보내기', () => this.exportNow(), { primary: true, disabled: !hasAny }));
+    if (this._allowImport) {
+      actions.appendChild(this._button('파일에서 불러오기', () => this.pickFile()));
+      if (this.saveManager.hasUndo()) actions.appendChild(this._button('되돌리기', () => this.askUndo()));
+    }
+    actions.appendChild(this._button('닫기', () => this.back()));
+  }
+
+  _focusFirst() {
+    const buttons = this._els.actions?.querySelectorAll?.('button:not([disabled])');
+    const first = buttons && buttons[0];
+    try {
+      first?.focus?.();
+    } catch {
+      // 포커스를 못 옮겨도 단추는 누를 수 있다
+    }
+  }
+}
+
+__exports.formatBackupTime = formatBackupTime;
+__exports.describeSlot = describeSlot;
+__exports.pickExportRoute = pickExportRoute;
+__exports.SaveBackupPanel = SaveBackupPanel;
+
+  });
+
   // --- src/main.mjs ---
   __define('src/main.mjs', function(__require, __exports) {
 const { fixJosa } = __require('src/core/korean.mjs');
@@ -38664,6 +39424,7 @@ const { DialogueUI } = __require('src/ui/dialogueUI.mjs');
 const { BattleUI } = __require('src/ui/battleUI.mjs');
 const { MenuUI } = __require('src/ui/menuUI.mjs');
 const { MobileOverlayController } = __require('src/ui/mobileOverlay.mjs');
+const { SaveBackupPanel } = __require('src/ui/backupPanel.mjs');
 const { byInput, drawBadgePill, FONT_FAMILY, setTouchUi, THEME_COLORS } = __require('src/ui/uiTheme.mjs');
 
 class GameApp {
@@ -38682,6 +39443,11 @@ class GameApp {
     this.screenMode = 'fit';
     this.mobileOverlay = options.mobileOverlay || new MobileOverlayController(this.input, {
       onSyncViewport: (mode, cssW, cssH) => this.syncViewportLayout(mode, cssW, cssH),
+    });
+    // 저장 백업 창(HTML). 문서가 없는 곳(시험)에서는 열리지 않는다
+    this.backupPanel = options.backupPanel || new SaveBackupPanel(this.saveManager, this.input, {
+      document: options.document,
+      playSfx: (id) => this.soundEngine.playSfx(id),
     });
 
     this.gameState = createInitialGameState(getStarterParty());
@@ -38895,6 +39661,16 @@ class GameApp {
     this._playMapBgm();
     this.showNotice('저장 데이터를 불러왔습니다!');
     return true;
+  }
+
+  /**
+   * 저장 백업 창을 연다. 불러오기는 타이틀에서만 한다(게임 중에 바꾸면 자동 저장이 곧 덮어쓴다).
+   * 창을 열 수 없는 곳(문서가 없는 시험 등)에서는 알림만 띄운다.
+   */
+  openBackup(allowImport = false) {
+    const ok = this.backupPanel?.open?.({ allowImport: Boolean(allowImport) && this.gameState.scene === SCENES.TITLE });
+    if (!ok) this.showNotice('이 화면에서는 저장 백업 창을 열 수 없습니다.', 2);
+    return Boolean(ok);
   }
 
   /** 지도에 들어설 때 화면이 밝아지며 지명이 떠오른다. */
@@ -39362,6 +40138,7 @@ class GameApp {
       this.menuUI.updateTitle(dt, this.input, this.gameState, this.saveManager, {
         onNewGame: (opts) => this.startNewGame(opts),
         onLoadGame: (slotId) => this.loadFromSlot(slotId),
+        onBackup: () => this.openBackup(true),
       });
     } else if (scene === SCENES.FIELD) {
       const map = this.worldEngine.getMapForState(this.gameState);
@@ -39405,6 +40182,7 @@ class GameApp {
           if (key === 'volume') this._applyOptions();
         },
         onWarp: () => this._warpToTown(),
+        onBackup: () => this.openBackup(false),
         onTitle: () => {
           this.gameState.scene = SCENES.TITLE;
           this.soundEngine.playBgm('title');

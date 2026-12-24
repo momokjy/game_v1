@@ -33,6 +33,7 @@ import { DialogueUI } from './ui/dialogueUI.mjs';
 import { BattleUI } from './ui/battleUI.mjs';
 import { MenuUI } from './ui/menuUI.mjs';
 import { MobileOverlayController } from './ui/mobileOverlay.mjs';
+import { SaveBackupPanel } from './ui/backupPanel.mjs';
 import { byInput, drawBadgePill, FONT_FAMILY, setTouchUi, THEME_COLORS } from './ui/uiTheme.mjs';
 
 export class GameApp {
@@ -51,6 +52,11 @@ export class GameApp {
     this.screenMode = 'fit';
     this.mobileOverlay = options.mobileOverlay || new MobileOverlayController(this.input, {
       onSyncViewport: (mode, cssW, cssH) => this.syncViewportLayout(mode, cssW, cssH),
+    });
+    // 저장 백업 창(HTML). 문서가 없는 곳(시험)에서는 열리지 않는다
+    this.backupPanel = options.backupPanel || new SaveBackupPanel(this.saveManager, this.input, {
+      document: options.document,
+      playSfx: (id) => this.soundEngine.playSfx(id),
     });
 
     this.gameState = createInitialGameState(getStarterParty());
@@ -264,6 +270,16 @@ export class GameApp {
     this._playMapBgm();
     this.showNotice('저장 데이터를 불러왔습니다!');
     return true;
+  }
+
+  /**
+   * 저장 백업 창을 연다. 불러오기는 타이틀에서만 한다(게임 중에 바꾸면 자동 저장이 곧 덮어쓴다).
+   * 창을 열 수 없는 곳(문서가 없는 시험 등)에서는 알림만 띄운다.
+   */
+  openBackup(allowImport = false) {
+    const ok = this.backupPanel?.open?.({ allowImport: Boolean(allowImport) && this.gameState.scene === SCENES.TITLE });
+    if (!ok) this.showNotice('이 화면에서는 저장 백업 창을 열 수 없습니다.', 2);
+    return Boolean(ok);
   }
 
   /** 지도에 들어설 때 화면이 밝아지며 지명이 떠오른다. */
@@ -731,6 +747,7 @@ export class GameApp {
       this.menuUI.updateTitle(dt, this.input, this.gameState, this.saveManager, {
         onNewGame: (opts) => this.startNewGame(opts),
         onLoadGame: (slotId) => this.loadFromSlot(slotId),
+        onBackup: () => this.openBackup(true),
       });
     } else if (scene === SCENES.FIELD) {
       const map = this.worldEngine.getMapForState(this.gameState);
@@ -774,6 +791,7 @@ export class GameApp {
           if (key === 'volume') this._applyOptions();
         },
         onWarp: () => this._warpToTown(),
+        onBackup: () => this.openBackup(false),
         onTitle: () => {
           this.gameState.scene = SCENES.TITLE;
           this.soundEngine.playBgm('title');
