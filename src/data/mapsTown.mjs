@@ -196,7 +196,7 @@ const ELM_ROOMS = {
   }),
   elm_elder: make('elm_elder', '장로 하워드의 집', "Elder's House", 'hearth', elder.done(), {
     ...indoor(6, 9), portals: out('elmheart_town', 'from_elder', 6, 9, '밖으로'),
-    npcs: [folk('npc_elder_wife', '장로 부인 헬가', 'folk_sister', 5, 6, ['영감은 광장에서 바람을 쐰대요. 서른 해째 같은 핑계지요.', '유적 아래에는 왕의 무덤이 있다고 해요. 추운 바람이 올라오는 계단을 찾으면 조심하세요.'], { later: { cryptKingDefeated: ['왕께서 주무신다고요. …긴 밤이셨겠어요.'] } })],
+    npcs: [folk('npc_elder_wife', '장로 부인 헬가', 'folk_sister', 4, 6, ['영감은 광장에서 바람을 쐰대요. 서른 해째 같은 핑계지요.', '유적 아래에는 왕의 무덤이 있다고 해요. 추운 바람이 올라오는 계단을 찾으면 조심하세요.'], { later: { cryptKingDefeated: ['왕께서 주무신다고요. …긴 밤이셨겠어요.'] } })],
     nodes: [search('sr_elder_shelf', 2, 2, '향토지', { text: '"은월 호수의 탑은 별자리 지도를 지닌 자에게만 문을 연다. 별지기는 항구의 등대에 산다."' }), search('sr_elder_pots', 1, 7, '항아리', { gold: 120 }), search('sr_elder_shelf2', 9, 2, '약장', { item: 'it_revive_leaf' })],
   }),
   elm_farm: make('elm_farm', '요제프의 농가', "Josef's Farmhouse", 'hearth', farm.done(), {

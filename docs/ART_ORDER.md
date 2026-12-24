@@ -4,7 +4,7 @@
 
 ## 지금까지 받은 것
 
-1~4순위가 모두 들어와 43장이 게임에 쓰이고 있습니다.
+1~4순위가 모두 들어왔고, 주민 얼굴 3장을 더해 `art_extra/`의 46장이 게임에 쓰이고 있습니다.
 
 1. **별(✦) 표시가 남았던 10장**은 2026-12-23에 표시가 없는 그림으로 바꿨습니다. 주문 내용은 [ART_REORDER.md](ART_REORDER.md)에 있습니다.
    - `portraits/`: `shadow_knight.png` · `skeleton_king.png` · `swamp_hag.png` · `wolf_alpha.png`
@@ -16,6 +16,7 @@
 5. **기본 전투 배경 4장**(가도, 숲, 유적, 성소)도 같은 예외로 2026-12-23에 새로 만들어 넣었습니다. 주문 내용은 [ART_ORDER_BATTLES.md](ART_ORDER_BATTLES.md)에 있습니다.
 6. **예비 타이틀 배경**(`assets/portraits/title_bg.png`)도 같은 예외로 2026-12-23에 바꿨습니다. 새로 주문하지 않고, 1번에서 받은 `title.png`의 원본을 960×540으로 줄여 넣었습니다. 이 파일은 새 그림을 못 읽을 때만 보입니다.
 7. **캐릭터·몬스터·소품 시트 11장**(`assets/sheets/`)도 같은 예외로 2026-12-23에 새로 만들어 넣었습니다. 주문 내용은 [ART_ORDER_SHEETS.md](ART_ORDER_SHEETS.md)에 있습니다. 이로써 게임 이름이 든 지시문으로 만든 원화는 모두 바뀌었습니다.
+8. **주민 얼굴 3장**(뜨개질하는 할머니, 장로 부인 헬가, 항만 경비 베르타)은 2026-12-24에 받아 넣었습니다. `assets/`의 원화를 바꾸지 않고 `art_extra/portraits/`에 새로 더한 그림입니다. 주문 내용은 [ART_ORDER_VILLAGERS.md](ART_ORDER_VILLAGERS.md)에 있습니다.
 
 ## 꼭 지킬 것
 
