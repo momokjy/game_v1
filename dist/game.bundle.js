@@ -8332,7 +8332,8 @@ const SPRITE_VARIANTS = Object.freeze({
   folk_lupo: { base: 'npc_merchant', shift: 95, sat: 1.1, light: 0.82, keepSkin: true },
   // 사제·장로 원화는 남자라서, 젊은 여성 주민은 마리나 원화에 옷만 바꿔 입힌다
   folk_wife: { base: 'npc_merchant', hue: 352, sat: 1.3, light: 1.02, keepSkin: true },
-  folk_mother: { base: 'npc_merchant', hue: 24, sat: 1.2, light: 1.0, keepSkin: true },
+  // 마르코의 어머니 몫. 얼굴은 art_extra/portraits/folk_mother.png이고, 옷은 그 적갈색 원피스에 맞춘다
+  folk_mother: { base: 'npc_merchant', hue: 16, sat: 2.2, light: 0.86, keepSkin: true },
   folk_nun: { base: 'npc_merchant', hue: 230, sat: 0.3, light: 0.6, keepSkin: true },
   folk_scholar_lady: { base: 'npc_merchant', hue: 220, sat: 0.8, light: 0.72, keepSkin: true },
   folk_girl_green: { base: 'npc_girl', shift: 130, sat: 0.9, keepSkin: true },
