@@ -53,6 +53,8 @@ export class WorldEngine {
     this._stepAccum = 0;
     /** 클릭 이동: { path:[{x,y}], goal:{x,y}, face:{x,y}|null, stuck:number } */
     this.moveTarget = null;
+    /** 마지막 클릭 이동이 끝난 까닭: arrived(도착) input(손으로 움직임) stuck(막힘) cleared map */
+    this.moveEndReason = null;
   }
 
   grantPostBattleGrace(seconds = 2.0) {
@@ -481,7 +483,34 @@ export class WorldEngine {
   }
 
   clearMoveTarget() {
+    if (this.moveTarget) this.moveEndReason = 'cleared';
     this.moveTarget = null;
+  }
+
+  /**
+   * 길 안내 지점(objective.getGuidePoint)까지 걷는다. 사람·조사 지점은 옆까지 가서 말을 걸고,
+   * 출구는 밟고 지나간다. 보스가 기다리는 자리(zone)는 들어서기 두 칸 앞에서 멈춘다.
+   * @returns {true|false|'near'} 걷기 시작했으면 true, 이미 보스 자리 앞이면 'near'
+   */
+  walkToGuide(state, guide) {
+    const map = this.getMapForState(state);
+    if (!map || !guide || !Number.isFinite(guide.x) || !Number.isFinite(guide.y)) return false;
+    if (!guide.zone) return this.setMoveTarget(state, guide.x * TILE_SIZE + TILE_SIZE / 2, guide.y * TILE_SIZE + TILE_SIZE / 2);
+    const { x, y, w, h } = guide.zone;
+    const goals = [];
+    for (let ty = y; ty < y + h; ty += 1) {
+      for (let tx = x; tx < x + w; tx += 1) if (!this.isTileSolid(state, map, tx, ty)) goals.push({ x: tx, y: ty });
+    }
+    if (goals.length === 0) return false;
+    const path = this.findPath(state, map, this._playerTile(state), goals, goals[0]);
+    if (!path) return false;
+    const stop = path.slice(0, Math.max(0, path.length - 2));
+    if (stop.length === 0) {
+      this.moveTarget = null;
+      return 'near';
+    }
+    this.moveTarget = { path: stop, goal: stop[stop.length - 1], face: null, stuck: 0 };
+    return true;
   }
 
   /** 예약된 길을 따라갈 방향. 도착하면 null을 돌려주고, 조사 대상이 있으면 arrived로 알린다. */
@@ -630,12 +659,14 @@ export class WorldEngine {
     let dy = move.dy;
     let autoSprint = false;
     if (dx !== 0 || dy !== 0) {
+      if (this.moveTarget) this.moveEndReason = 'input';
       this.moveTarget = null; // 직접 조작이 항상 우선한다
     } else if (this.moveTarget) {
       const steer = this._steerAlongPath(state);
       if (steer?.arrived) {
         const face = this.moveTarget.face;
         this.moveTarget = null;
+        this.moveEndReason = 'arrived';
         if (face) {
           let fx = face.x * TILE_SIZE;
           let fy = face.y * TILE_SIZE;
@@ -689,6 +720,7 @@ export class WorldEngine {
         if (this.moveTarget.stuck > 0.35) {
           const { goal } = this.moveTarget;
           this.moveTarget = null;
+          this.moveEndReason = 'stuck';
           if (!this._repathed) {
             this._repathed = true;
             this.setMoveTarget(state, goal.x * TILE_SIZE + 1, goal.y * TILE_SIZE + 1);

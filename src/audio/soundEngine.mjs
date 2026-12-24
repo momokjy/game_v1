@@ -258,6 +258,26 @@ const ARRANGEMENT = Object.freeze([
   Object.freeze({ lead: 1, harmony: 0.5, arp: 0.5, drums: 1 }),
 ]);
 
+/** 배경 음악과 효과음 통로의 기본 크기. 설정의 크기(0~1.5)는 여기에 곱한다. */
+const BGM_BUS_GAIN = 0.34;
+const SFX_BUS_GAIN = 0.68;
+const MAX_CHANNEL_VOLUME = 1.5;
+
+/** 저장의 options에 남는 소리 설정과, 그 값을 엔진에 넣는 방법. 값이 없으면 엔진의 지금 값을 그대로 둔다. */
+export const SOUND_OPTION_KEYS = Object.freeze(['volume', 'bgmVolume', 'sfxVolume']);
+
+export function applySoundOptions(engine, options = {}) {
+  if (!engine || !options) return;
+  if (options.volume !== undefined) engine.setVolume?.(options.volume);
+  if (options.bgmVolume !== undefined) engine.setBgmVolume?.(options.bgmVolume);
+  if (options.sfxVolume !== undefined) engine.setSfxVolume?.(options.sfxVolume);
+}
+
+const clampChannel = (v) => {
+  const num = Number(v);
+  return Number.isFinite(num) ? Math.max(0, Math.min(MAX_CHANNEL_VOLUME, num)) : null;
+};
+
 export class SoundEngine {
   constructor() {
     this.ctx = null;
@@ -268,6 +288,8 @@ export class SoundEngine {
 
     this.muted = false;
     this.volume = 0.45;
+    this.bgmVolume = 1;
+    this.sfxVolume = 1;
     this.currentBgmId = null;
     this.stepIndex = 0;
     this.loopIndex = 0;
@@ -297,8 +319,8 @@ export class SoundEngine {
         this.sfxGain = this.ctx.createGain();
 
         this.masterGain.gain.value = this.muted ? 0 : this.volume;
-        this.bgmGain.gain.value = 0.34;
-        this.sfxGain.gain.value = 0.68;
+        this.bgmGain.gain.value = BGM_BUS_GAIN * this.bgmVolume;
+        this.sfxGain.gain.value = SFX_BUS_GAIN * this.sfxVolume;
 
         this.bgmGain.connect(this.masterGain);
         this.sfxGain.connect(this.masterGain);
@@ -380,14 +402,33 @@ export class SoundEngine {
     this._applyMasterGain();
   }
 
+  /** 배경 음악 크기(0~1.5, 보통 1). 전체 크기에 곱해진다. */
+  setBgmVolume(v) {
+    const num = clampChannel(v);
+    if (num === null) return;
+    this.bgmVolume = num;
+    this._applyGain(this.bgmGain, BGM_BUS_GAIN * num);
+  }
+
+  /** 효과음 크기(0~1.5, 보통 1). 0이면 효과음을 만들지 않는다. */
+  setSfxVolume(v) {
+    const num = clampChannel(v);
+    if (num === null) return;
+    this.sfxVolume = num;
+    this._applyGain(this.sfxGain, SFX_BUS_GAIN * num);
+  }
+
   _applyMasterGain() {
-    if (!this.ctx || !this.masterGain) return;
-    const target = this.muted ? 0 : this.volume;
+    this._applyGain(this.masterGain, this.muted ? 0 : this.volume);
+  }
+
+  _applyGain(node, target) {
+    if (!this.ctx || !node) return;
     const now = this.ctx.currentTime || 0;
     try {
-      this.masterGain.gain.setValueAtTime(target, now);
+      node.gain.setValueAtTime(target, now);
     } catch {
-      this.masterGain.gain.value = target;
+      node.gain.value = target;
     }
   }
 
@@ -701,7 +742,7 @@ export class SoundEngine {
 
   playSfx(sfxId) {
     if (this._disposed || !SFX_IDS.includes(sfxId)) return;
-    if (!this.ctx || !this.sfxGain || this._paused) return;
+    if (!this.ctx || !this.sfxGain || this._paused || this.sfxVolume <= 0) return;
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }

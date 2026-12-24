@@ -17,7 +17,7 @@ import { computeClearRank } from '../core/progression.mjs';
 import { SAVE_SLOT_LABELS } from '../core/save.mjs';
 import { QUESTS, getQuestProgress } from '../data/quests.mjs';
 import { MAPS } from '../data/maps.mjs';
-import { getFieldObjective, getGuidePoint } from '../world/objective.mjs';
+import { getFieldObjective, getGuidePoint, guideLive, setTrackedQuest } from '../world/objective.mjs';
 import {
   FONT_FAMILY,
   THEME_COLORS,
@@ -253,6 +253,17 @@ function getShopItems(shopType, gameState = null) {
 
 
 
+/** 폭에 맞지 않으면 끝을 줄이고 말줄임표를 붙인다. */
+function fitText(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let line = text;
+  while (line.length > 1 && ctx.measureText(`${line}…`).width > maxWidth) line = line.slice(0, -1);
+  return `${line}…`;
+}
+
+/** 필드 왼쪽 위 목표 상자. 자동 이동 단추 줄이 붙으면 hWalk 높이가 된다. */
+const HUD_OBJECTIVE_BOX = Object.freeze({ x: 16, y: 14, w: 424, h: 86, hWalk: 116 });
+
 const DIRECTION_WORDS = ['동쪽', '남동쪽', '남쪽', '남서쪽', '서쪽', '북서쪽', '북쪽', '북동쪽'];
 
 function toTile(px) {
@@ -260,8 +271,8 @@ function toTile(px) {
 }
 
 /** 목표까지의 방향과 거리. 나침반 바늘과 목표 문구가 같은 값을 쓴다. */
-function getGuideBearing(gameState) {
-  const guide = getGuidePoint(gameState);
+function getGuideBearing(gameState, worldEngine = null) {
+  const guide = getGuidePoint(gameState, guideLive(worldEngine, gameState));
   if (!guide) return null;
   const dx = guide.x - toTile(gameState?.world?.x);
   const dy = guide.y - toTile(gameState?.world?.y);
@@ -829,8 +840,17 @@ export class MenuUI {
 
   // ==================== FIELD HUD & MINIMAP ====================
 
-  _syncFieldHudButtons(callbacks) {
+  _syncFieldHudButtons(callbacks, guideReady = this._hudGuideReady) {
     this.buttons.clear();
+    if (guideReady || this.guideWalking) {
+      // 목표 상자 어디를 눌러도 된다: 손가락으로 누르기 쉽게 상자 전체를 단추로 쓴다
+      this.buttons.register({
+        id: 'hud_guide_walk',
+        ...HUD_OBJECTIVE_BOX,
+        h: HUD_OBJECTIVE_BOX.hWalk,
+        onClick: () => callbacks?.onGuideWalk?.(),
+      });
+    }
     this.buttons.register({
       id: 'hud_menu',
       x: 974,
@@ -971,12 +991,17 @@ export class MenuUI {
       gameState = arg3;
       callbacks = arguments[4] || {};
     }
+    this._hudGuideReady = Boolean(gameState && getGuidePoint(gameState, guideLive(worldEngine, gameState)));
     this._syncFieldHudButtons(callbacks || {});
     if (!input) return false;
 
     if (input.wasPressed?.('KeyM')) {
       this._playSfx('cursor');
       this.showMinimap = !this.showMinimap;
+      return true;
+    }
+    if (input.wasPressed?.('KeyG')) {
+      callbacks?.onGuideWalk?.();
       return true;
     }
 
@@ -998,16 +1023,24 @@ export class MenuUI {
     const mapDef = worldEngine?.getMapForState?.(gameState) || worldEngine?.currentMap || MAPS?.[mapId];
     const mapName = mapDef?.name || mapId || '에스텔리아';
 
-    drawWindow(ctx, 16, 14, 424, 86, { alpha: 0.92, cornerOrnaments: true });
+    const live = guideLive(worldEngine, gameState);
+    const bearing = getGuideBearing(gameState, worldEngine);
+    const objective = getFieldObjective(gameState, live);
+    const walkRow = Boolean(bearing) || this.guideWalking;
+    const box = HUD_OBJECTIVE_BOX;
+    drawWindow(ctx, box.x, box.y, box.w, walkRow ? box.hWalk : box.h, { alpha: 0.92, cornerOrnaments: true });
     ctx.font = `bold 18px ${FONT_FAMILY}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     drawTextShadow(ctx, `✦ ${mapName}`, 32, 24, THEME_COLORS.textGold);
 
     ctx.font = `13px ${FONT_FAMILY}`;
-    const bearing = getGuideBearing(gameState);
-    const objective = getFieldObjective(gameState);
-    if (objective.local) {
+    if (objective.quest) {
+      // 길 안내 중인 의뢰가 먼저, 다음 줄에 기다릴 까닭이나 곁길·이야기 목표
+      drawTextShadow(ctx, wrapKoreanText(ctx, `의뢰: ${objective.text}`, 390)[0], 32, 50, '#ffd88a');
+      const second = objective.waitText || (objective.main.local ? `이곳: ${objective.main.text}` : `목표: ${objective.main.text}`);
+      drawTextShadow(ctx, wrapKoreanText(ctx, second, 390)[0], 32, 68, objective.waitText ? '#ffb9a4' : THEME_COLORS.textMuted);
+    } else if (objective.local) {
       // 곁길: 이곳에서 할 일을 먼저, 이야기 목표는 한 줄로 흐리게
       drawTextShadow(ctx, wrapKoreanText(ctx, `이곳: ${objective.text}`, 390)[0], 32, 50, '#ffe4a0');
       drawTextShadow(ctx, wrapKoreanText(ctx, `목표: ${objective.main.text}`, 390)[0], 32, 68, THEME_COLORS.textMuted);
@@ -1023,6 +1056,19 @@ export class MenuUI {
       ctx.textAlign = 'right';
       drawTextShadow(ctx, `➤ ${bearing.label}`, 424, 28, '#ffb9a4');
       ctx.textAlign = 'left';
+    }
+    if (walkRow) {
+      const walking = Boolean(this.guideWalking);
+      const label = walking ? '■ 자동 이동 멈추기' : byInput('➤ 목표로 자동 이동 (G)', '➤ 눌러서 목표로 자동 이동');
+      drawBevelButton(ctx, 28, 88, 214, 26, label, { accent: walking ? '#6b1d26' : '#2f4a2a', fontSize: 12 });
+      if (objective.quest) {
+        ctx.font = `12px ${FONT_FAMILY}`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        drawTextShadow(ctx, fitText(ctx, `안내 중: ${objective.title}`, 172), 424, 101, THEME_COLORS.textMuted);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+      }
     }
 
     // Top-right: Golden Sun-Compass Medallion + Crimson-Framed Gold (G) & Party Mini-Strip
@@ -1167,7 +1213,7 @@ export class MenuUI {
     });
 
     // 다음 목표
-    const guide = getGuidePoint(gameState);
+    const guide = getGuidePoint(gameState, guideLive(worldEngine, gameState));
     if (guide) {
       const gp = toMiniPos(guide.x, guide.y);
       const gr = 6 + Math.sin((time || this.elapsed) * 4) * 1.6;
@@ -2200,8 +2246,10 @@ export class MenuUI {
         gameState.quests.active[quest.id] = true;
         gameState.quests.progress[quest.id] = gameState.quests.progress[quest.id] || 0;
       }
+      // 맡은 의뢰로 바로 길 안내를 켠다. 의뢰 화면에서 다른 의뢰나 이야기 목표로 바꿀 수 있다
+      setTrackedQuest(gameState, quest.id);
       this._playSfx('confirm');
-      this._showToast(`의뢰 [${quest.title || quest.name}] 수락!`);
+      this._showToast(`[${quest.title || quest.name}] 수락 · 길 안내를 켰습니다`);
     } else if (status === '완료 가능') {
       if (worldEngine && typeof worldEngine.claimQuestReward === 'function') {
         worldEngine.claimQuestReward(gameState, quest.id);
@@ -2219,6 +2267,7 @@ export class MenuUI {
           gameState.inventory[itemId] = (gameState.inventory[itemId] || 0) + qty;
         });
       }
+      if (gameState.quests?.tracked === quest.id) setTrackedQuest(gameState, null);
       this._playSfx('levelup');
       this._showToast(`의뢰 [${quest.title || quest.name}] 보상 수령 완료!`);
       syncCodex(gameState);

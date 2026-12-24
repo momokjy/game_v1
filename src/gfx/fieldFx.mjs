@@ -1038,6 +1038,34 @@ export function drawGuideMarker(ctx, sx, sy, time, lift = 0) {
   }
 }
 
+/**
+ * 목표가 화면 밖에 있을 때 주인공 둘레에서 그쪽을 가리키는 금빛 갈매기표.
+ * 미니맵을 열지 않아도 어느 쪽으로 걸으면 되는지 보이게 한다.
+ */
+export function drawGuidePointer(ctx, cx, cy, angle, time) {
+  const radius = 30 + Math.sin(time * 4) * 2;
+  const x = cx + Math.cos(angle) * radius;
+  const y = cy + Math.sin(angle) * radius;
+  if (typeof ctx.translate !== 'function' || typeof ctx.rotate !== 'function' || typeof ctx.beginPath !== 'function') return;
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.rotate(angle);
+  ctx.globalAlpha = 0.78 + 0.22 * Math.sin(time * 4);
+  ctx.beginPath();
+  ctx.moveTo(7, 0);
+  ctx.lineTo(-5, -6);
+  ctx.lineTo(-2, 0);
+  ctx.lineTo(-5, 6);
+  ctx.closePath();
+  ctx.fillStyle = '#4a2a0c';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#4a2a0c';
+  ctx.stroke();
+  ctx.fillStyle = '#ffc94a';
+  ctx.fill();
+  ctx.restore();
+}
+
 /** 새 이야기가 있는 주민 머리 위의 작은 말풍선. */
 export function drawTalkBubble(ctx, cx, y, time) {
   const bob = Math.round(Math.sin(time * 2.6 + cx) * 2) / 2;

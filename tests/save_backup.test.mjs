@@ -246,7 +246,7 @@ test('a backup cannot change object prototypes or smuggle its own summary text',
   assert.equal(parsed.slots.slot_1.slotId, 'slot_1');
 });
 
-test('backup files are read without a JSON reviver, which crashes Node 26.14 on Korean text', () => {
+test('backup files are read without a JSON reviver, which once crashed Node 26.14 here on Korean text', () => {
   // 백업 파일에는 늘 한글(게임 제목, 지역 이름)이 들어 있다
   const src = fs.readFileSync(new URL('../src/core/save.mjs', import.meta.url), 'utf8');
   const calls = src.match(/JSON\.parse\([^;]*;/g) || [];
