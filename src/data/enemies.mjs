@@ -58,7 +58,7 @@ const CLASSIC_ENEMIES = {
 
   slime_king: {
     id: 'slime_king',
-    name: '킹 슬라임',
+    name: '슬라임 우두머리',
     spriteId: 'slime_king',
     width: 32,
     height: 32,
@@ -391,7 +391,7 @@ const mat = (itemId, chance) => ({ itemId, chance });
 const EXTRAS = {
   slime_azure: { drops: [mat('mat_slime_jelly', 0.35)], lore: '에스텔리아에서 가장 흔한 마물. 비 온 다음 날에는 두 배로 늘어난다.' },
   wolf_wild: { drops: [mat('mat_beast_hide', 0.35), mat('mat_beast_fang', 0.25)], lore: '바람을 등지고 사냥한다. 그래서 늘 앞보다 뒤가 위험하다.' },
-  slime_king: { drops: [mat('mat_slime_jelly', 1), mat('mat_mana_shard', 0.2)], elite: true, lore: '작은 슬라임 백 마리가 왕을 뽑으면 이렇게 된다고 한다.' },
+  slime_king: { drops: [mat('mat_slime_jelly', 1), mat('mat_mana_shard', 0.2)], elite: true, lore: '작은 슬라임 백 마리가 우두머리를 뽑으면 이렇게 된다고 한다.' },
   bandit_scout: { drops: [mat('mat_beast_hide', 0.25), mat('mat_iron_ore', 0.2)], lore: '붉은 송곳니 단의 눈. 겁이 많아 칼에 독을 바른다.' },
   goblin_raider: { drops: [mat('mat_iron_ore', 0.3), mat('mat_beast_fang', 0.2)], lore: '상단의 깃발 색을 모두 외우고 있다.' },
   treant_wild: { drops: [mat('mat_mana_shard', 0.25)], lore: '본래는 길 잃은 아이를 마을로 돌려보내던 정령이다.' },

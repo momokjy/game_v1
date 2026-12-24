@@ -453,7 +453,7 @@ const V9_ITEMS = {
   it_thunder_bomb: bomb('it_thunder_bomb', '번개 폭탄', 150, { damage: 105, element: 'lightning', statusEffect: { id: 'stun', chance: 0.25, duration: 1 } }, 'lightning', '십자 범위의 적에게 105의 뇌전 피해를 입힌다. 가끔 기절시킨다.'),
   it_tonic_power: ally('it_tonic_power', '투사의 비약', 140, { buffs: [{ id: 'atk_up', duration: 3, value: 0.25 }, { id: 'mag_up', duration: 3, value: 0.25 }] }, '아군 1명의 공격력과 마력을 3턴 동안 25% 올린다.', { battleOnly: true, sfx: 'buff' }),
   it_tonic_guard: ally('it_tonic_guard', '철벽의 비약', 120, { buffs: [{ id: 'def_up', duration: 3, value: 0.4 }] }, '아군 1명의 방어력을 3턴 동안 40% 올린다.', { battleOnly: true, sfx: 'buff' }),
-  it_spirit_tonic: ally('it_spirit_tonic', '투지의 비약', 200, { grantCp: 60 }, '아군 1명의 투지(CP)를 60 채운다.', { battleOnly: true, sfx: 'buff' }),
+  it_spirit_tonic: ally('it_spirit_tonic', '투지의 비약', 200, { grantCp: 60 }, '아군 1명의 투지를 60 채운다.', { battleOnly: true, sfx: 'buff' }),
   it_feast: ally('it_feast', '모닥불 도시락', 260, { healHp: 120, healMp: 15 }, '나눠 먹는 도시락. 아군 전원의 HP를 120, MP를 15 회복한다.', { shape: 'all_allies', range: 9 }),
   it_grilled_fish: ally('it_grilled_fish', '구운 물고기', 80, { healHp: 110, healMp: 10 }, '직접 낚아 모닥불에 구웠다. 아군 1명의 HP를 110, MP를 10 회복한다.'),
   it_elixir: ally('it_elixir', '엘릭서', 900, { healHp: 9999, healMp: 999, cleanse: true }, '아군 1명의 HP와 MP를 모두 회복하고 상태이상을 없앤다.'),

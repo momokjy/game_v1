@@ -43,11 +43,11 @@ const dropRank = (def) => (def.type === 'equipment' ? 10 : 0) + (RARITIES[def.ra
 const COMMAND_DEFS = [
   { id: 'move', label: '이동', hint: '전술 이동' },
   { id: 'attack', label: '공격', hint: '기본 공격' },
-  { id: 'skill', label: '기술', hint: 'CP 특기' },
+  { id: 'skill', label: '기술', hint: '투지 특기' },
   { id: 'magic', label: '마법', hint: 'MP 마법' },
-  { id: 'ultimate', label: '필살기', hint: 'CP 100 오의' },
+  { id: 'ultimate', label: '필살기', hint: '투지 100 오의' },
   { id: 'item', label: '아이템', hint: '도구 사용' },
-  { id: 'defend', label: '방어', hint: '방향을 정해 방어 · CP 회복' },
+  { id: 'defend', label: '방어', hint: '방향을 정해 방어 · 투지 회복' },
   { id: 'wait', label: '대기', hint: '가장 빨리 다음 차례를 얻는다', half: 0 },
   { id: 'flee', label: '도주', hint: '전투에서 벗어난다 (보상 없음)', half: 1 },
 ];
@@ -89,7 +89,7 @@ const TERRAIN_BRIEF = Object.freeze({
   cover: '원거리 피해 -25%',
   ember: '화염 피해를 입음',
   thorn: '가시 피해를 입음',
-  sigil: '차례마다 CP +15',
+  sigil: '차례마다 투지 +15',
   water: '번개 +25%',
 });
 
@@ -1528,7 +1528,7 @@ export class BattleUI {
     const subY = MENU_Y;
     const subW = 364;
     const subH = MENU_H;
-    const title = this.subMenu === 'skill' ? '기술 (CP)' : this.subMenu === 'magic' ? '마법 (MP)' : '아이템';
+    const title = this.subMenu === 'skill' ? '기술 (투지)' : this.subMenu === 'magic' ? '마법 (MP)' : '아이템';
 
     drawWindow(ctx, subX, subY, subW, subH, { alpha: 0.96, filigree: true, title });
 
@@ -1561,7 +1561,7 @@ export class BattleUI {
       const affordable = this.subMenu === 'item' ? entry.qty > 0 : this._canPaySkill(activeUnit, entry);
       const costText = this.subMenu === 'item'
         ? `×${entry.qty}`
-        : (entry.mpCost ? `MP ${getSkillMpCost(activeUnit, entry)}` : entry.cpCost ? `CP ${entry.cpCost}` : '');
+        : (entry.mpCost ? `MP ${getSkillMpCost(activeUnit, entry)}` : entry.cpCost ? `투지 ${entry.cpCost}` : '');
 
       drawBevelButton(ctx, bx, by, itemW, itemH, entry.name || entry.id, {
         selected: idx === this.subIndex,
@@ -1811,7 +1811,7 @@ export class BattleUI {
       ctx.font = `bold 14px ${FONT_FAMILY}`;
       drawTextShadow(
         ctx,
-        ultReady ? (cp >= maxCp ? '오의 MAX' : '오의 가능') : `CP ${cp}`,
+        ultReady ? (cp >= maxCp ? '오의 MAX' : '오의 가능') : `투지 ${cp}`,
         right,
         y + 89,
         ultReady ? (beat > 0.5 ? '#fff3a8' : '#ffd24a') : '#e0a867',

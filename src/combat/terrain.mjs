@@ -45,7 +45,7 @@ export const TERRAIN_TYPES = Object.freeze({
     name: '성흔 문양',
     short: '문양',
     color: '#ff6f9c',
-    desc: '차례 시작 시 아군 CP +15 (적은 HP 4% 회복)',
+    desc: '차례 시작 시 아군 투지 +15 (적은 HP 4% 회복)',
   }),
   water: Object.freeze({
     id: 'water',
