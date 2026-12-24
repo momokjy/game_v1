@@ -77,7 +77,7 @@ export const QUESTS = Object.freeze({
     id: 'q_goblin_miners', title: '밤마다 울리는 곡괭이', giverNpcId: 'npc_guild_greg', client: '장로 하워드', recommendedLevel: 4, requires: 'ravenJoined',
     type: 'kill', targetId: 'goblin_miner', requiredCount: 5,
     rewardGold: 320, rewardXp: 160, rewardItems: [{ itemId: 'it_thunder_bomb', qty: 3 }],
-    desc: '문 닫은 지 십 년 된 폐광에서 밤마다 곡괭이 소리가 들린다. 고블린 광부 5마리를 몰아내고 마을이 잠들 수 있게 해 주자.',
+    desc: '문 닫은 지 서른 해 된 폐광에서 밤마다 곡괭이 소리가 들린다. 고블린 광부 5마리를 몰아내고 마을이 잠들 수 있게 해 주자.',
   },
   q_iron_ore: {
     id: 'q_iron_ore', title: '토비의 첫 작품', giverNpcId: 'npc_guild_greg', client: '견습 대장장이 토비', recommendedLevel: 4, requires: 'mineKeyGiven',
@@ -89,7 +89,7 @@ export const QUESTS = Object.freeze({
     id: 'q_gold_slime', title: '반짝이는 소문', giverNpcId: 'npc_guild_greg', client: '떠돌이 상인 루포', recommendedLevel: 5, requires: 'ravenJoined',
     type: 'kill', targetId: 'slime_gold', requiredCount: 1,
     rewardGold: 500, rewardXp: 220, rewardItems: [{ itemId: 'eq_treasure_compass', qty: 1 }],
-    desc: '바람결 가도 서쪽 풀밭에 이따금 금빛 슬라임이 나타난다. 겁이 많아 두 번 움직이면 달아나니, 차례를 앞당겨 단번에 잡아야 한다.',
+    desc: '바람결 가도 서쪽 풀밭에 이따금 황금 슬라임이 나타난다. 겁이 많아 두 번 움직이면 달아나니, 차례를 앞당겨 단번에 잡아야 한다.',
   },
   q_red_mane: {
     id: 'q_red_mane', title: '붉은 갈기를 쫓아', giverNpcId: 'npc_guild_greg', client: '활을 내려놓은 사냥꾼', recommendedLevel: 6, requires: 'ravenJoined',

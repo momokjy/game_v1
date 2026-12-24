@@ -40,7 +40,7 @@ export const BOSS_SCRIPTS = Object.freeze({
 
   cult_captain: {
     title: '성흔교단 수호대장',
-    tagline: '"이 문을 지나려면 내 검부터 넘어라"',
+    tagline: '"이 문을 지나려면 내 창부터 넘어라"',
     phases: [
       {
         name: '문지기의 검',

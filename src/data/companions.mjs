@@ -133,7 +133,7 @@ const LIST = [
   make('sk_hot_iron', '달군 쇠', { cpCost: 25, element: 'fire', power: 1.6, statusEffect: { id: 'burn', chance: 0.7, duration: 3 }, vfx: 'fire_slash', sfx: 'fire' }, '벌겋게 달군 망치로 내리쳐 화염 피해와 화상을 입힌다.'),
   make('sk_whetstone', '날 세우기', { cpCost: 20, targetType: 'ally', range: 3, minRange: 0, power: 0, buffEffect: { id: 'atk_up', duration: 4, value: 0.35 }, vfx: 'buff_gold', sfx: 'guard' }, '아군 1명의 무기를 갈아 4턴 동안 공격력을 35% 올린다.'),
   make('sk_ground_slam', '대지 울리기', { cpCost: 35, shape: 'square3x3', minRange: 0, centerOnSelf: true, power: 1.45, poiseBonus: 10, statusEffect: { id: 'slow', chance: 0.7, duration: 2 }, vfx: 'earth', sfx: 'ult_stone' }, '둘레 3×3의 적을 뒤흔들어 둔하게 만든다.'),
-  make('sk_forge_will', '꺼지지 않는 화로', { cpCost: 30, targetType: 'self', shape: 'self', range: 0, minRange: 0, power: 0, healRatio: 0.25, buffEffect: { id: 'atk_up', duration: 3, value: 0.45 }, extraBuff: { id: 'regen', duration: 3, value: 0.08 }, vfx: 'buff_gold', sfx: 'fire' }, '상처를 달구어 아물게 하고 공격력을 45% 올린다.'),
+  make('sk_forge_will', '꺼지지 않는 화로', { cpCost: 30, targetType: 'self', shape: 'self', range: 0, minRange: 0, power: 0, healRatio: 0.25, buffEffect: { id: 'atk_up', duration: 3, value: 0.45 }, extraBuff: { id: 'regen', duration: 3, value: 0.08 }, vfx: 'buff_gold', sfx: 'fire' }, '상처를 달구어 아물게 하고, 3턴 동안 공격력을 45% 올리며 차례마다 HP를 8% 회복한다.'),
   make('ult_earthsplitter', '대지를 가르는 망치', { ...ult, element: 'fire', shape: 'square3x3', range: 2, power: 3.5, hits: 2, poiseBonus: 60, delayAction: 25, statusEffect: { id: 'armor_break', chance: 1, duration: 3 }, vfx: 'ult_crimson' }, '3×3 범위를 산산이 부순다. 어떤 영창도 버티기 어렵고, 방어력까지 깎는다.'),
   // 가렛
   make('sk_snatch', '슬쩍하기', { cpCost: 10, power: 0.9, steal: 0.75 }, '적을 베며 물건을 훔친다. 적 하나에게서 한 번만 훔칠 수 있다.'),

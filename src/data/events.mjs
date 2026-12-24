@@ -85,7 +85,7 @@ const NIGHTS = [
 function innStay(state, ctx, keeper, price) {
   const mates = NIGHTS.filter(([id]) => has(state, id));
   const pick = mates[Math.floor(ctx.rng.next() * mates.length)] || ['k', '푹 잤다. 몸이 가볍다.'];
-  return [tell('하룻밤', '이불에서 햇볕 냄새가 난다. 눈을 감았다 뜨니, 벌써 아침이었다.'), { ...say(keeper, '좋은 아침이에요. 잘 주무셨어요?'), onEnter: { type: 'effects', list: [{ rest: 1 }, { bond: 'all', amount: 5 }, { sfx: 'heal' }, { notice: '모두 기운을 되찾았다! (인연이 조금 깊어졌다)' }] } }, say(pick[0], pick[1])];
+  return [tell('하룻밤', '이불에서 햇볕 냄새가 난다. 눈을 감았다 뜨니, 벌써 아침이었다.'), { ...say(keeper, keeper === BARDO ? '잘 잤소? 아침 바람이 좋구려.' : '좋은 아침이에요. 잘 주무셨어요?'), onEnter: { type: 'effects', list: [{ rest: 1 }, { bond: 'all', amount: 5 }, { sfx: 'heal' }, { notice: '모두 기운을 되찾았다! (인연이 조금 깊어졌다)' }] } }, say(pick[0], pick[1])];
 }
 
 const ROSE = ['여관 주인 로즈', 'folk_innkeeper'];
@@ -243,7 +243,7 @@ export const EVENTS = Object.freeze({
   inn_liberne(state, ctx) {
     return inn(state, ctx, BARDO, '물고기 꼬리에 잘 왔소. 술은 안 파오, 손님들은 주스요.', 60, [
       opt('떠도는 소문을 묻는다', [
-        say(BARDO, state.flags.garretJoined ? '외눈 친구가 일행이라고? 허, 그 녀석 술값은 내고 갔나 모르겠네.' : '창고에 외눈 사내가 산다오. 소매치기지. 그런데 이상하게 아무도 신고를 안 해.'),
+        say(BARDO, state.flags.garretJoined ? '외눈 친구가 일행이라고? 허, 그 녀석 외상값은 갚고 갔나 모르겠네.' : '창고에 외눈 사내가 산다오. 소매치기지. 그런데 이상하게 아무도 신고를 안 해.'),
         say(BARDO, state.flags.lakeQueenDefeated ? '호수가 잔잔해졌다지? 뱃사람들이 당신들 이름으로 건배하더군. 주스로.' : '호수 한가운데 탑에 가려면 다리를 건너야 하는데, 다리에는 여왕이 산다오. 사랑이 많은 분이지. 무섭게.'),
       ]),
     ]);
@@ -478,7 +478,7 @@ export const EVENTS = Object.freeze({
     const from = Math.floor(t.best / 5) * 5 + 1;
     const start = (floor) => [{ tower: { floor, pot: { gold: 0, items: {} } } }, climb(floor)];
     const prizes = Object.entries(TOWER_FIRST_PRIZES).map(([f, id]) => `${f}층 ${t.best >= Number(f) ? '(받음)' : itemName(id)}`).join(' · ');
-    return [ask({ ...tell(STELE, t.best ? `제단의 별이 ${Math.min(t.best, 25)}개 켜져 있다. 최고 기록은 ${t.best}층.` : '제단에 별 모양의 홈이 파여 있다. 손을 얹으면 계단이 나타날 것 같다.'), choiceTitle: '시련의 탑' }, [
+    return [ask({ ...tell(STELE, t.best ? `제단의 별이 ${Math.min(t.best, 30)}개 켜져 있다. 최고 기록은 ${t.best}층.` : '제단에 별 모양의 홈이 파여 있다. 손을 얹으면 계단이 나타날 것 같다.'), choiceTitle: '시련의 탑' }, [
       opt('1층부터 도전한다', null, start(1)), from > 1 && opt(`${from}층부터 도전한다`, null, start(from)), opt('첫 돌파 선물을 본다', [tell(STELE, prizes)]), leave('돌아간다'),
     ])];
   },

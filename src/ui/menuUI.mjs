@@ -718,7 +718,7 @@ export class MenuUI {
 
     // Ornate game logo plaque
     drawWindow(ctx, 210, 88, 860, 210, { alpha: 0.88, filigree: true });
-    drawCrestRibbon(ctx, DISPLAY_WIDTH / 2, 88, 340, 'CHRONICLE OF ESTELLIA');
+    drawCrestRibbon(ctx, DISPLAY_WIDTH / 2, 88, 340, 'CHRONICLES OF ESTELLIA');
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

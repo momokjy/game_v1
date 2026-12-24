@@ -554,7 +554,12 @@ export class GameApp {
         this.saveManager.save(SAVE_SLOTS.AUTO, this.gameState, nextMap.name);
       },
       onDialogue: (dialogueId, ctx) => {
-        this.startDialogue(dialogueId, ctx, SCENES.FIELD);
+        // 여러 곳에 놓인 같은 사물(여신상, 치유석)은 그 자리의 이름으로 말한다
+        const raw = typeof dialogueId === 'string' && ctx?.node?.name ? getDialogue(dialogueId) : null;
+        const steps = raw?.some((s) => s.nodeSpeaker)
+          ? raw.map((s) => (s.nodeSpeaker ? { ...s, speaker: ctx.node.name } : s))
+          : dialogueId;
+        this.startDialogue(steps, ctx, SCENES.FIELD);
       },
       onTrigger: (trg) => {
         if (trg.eventId) {

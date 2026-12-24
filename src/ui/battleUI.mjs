@@ -1191,7 +1191,7 @@ export class BattleUI {
     if (targets.length > 0 && !hasTile(targets, col, row)) return null;
     const map = new Map();
     for (const p of battleEngine.estimateActionPreview(col, row) || []) {
-      const shift = (p.delay || 0) + (p.willBreak ? 45 : 0);
+      const shift = p.delay || 0;
       if (shift > 0 && p.unit) map.set(p.unit.id, shift);
     }
     return map.size > 0 ? map : null;
@@ -1443,7 +1443,8 @@ export class BattleUI {
         const left = Math.max(0, Math.round((target.casting.poise ?? 0) - (prediction.poise ?? 0)));
         line(prediction.willBreak ? `저지 성공! ${target.casting.skillName} 무산` : `${target.casting.skillName} 저지까지 ${left} 남음`, 111, prediction.willBreak ? THEME_COLORS.positive : '#ffb14a', { bold: true });
       } else if (prediction.counter) {
-        line('⚠ 정면 공격은 반격당할 수 있다', 111, '#ff9a8a');
+        const chance = prediction.counterChance ?? 1;
+        line(chance >= 1 ? '⚠ 정면 공격은 반격당한다' : `⚠ 정면 공격은 ${Math.round(chance * 100)}% 확률로 반격당한다`, 111, '#ff9a8a');
       } else if (prediction.knockInto) {
         const into = TERRAIN_TYPES[prediction.knockInto]?.name;
         line(prediction.knockInto === 'crash' ? '밀쳐서 충돌 피해' : into ? fixJosa(`${into}(으)로 밀어 넣는다`) : '한 칸 밀어낸다', 111, '#9ce8ff');
@@ -2430,7 +2431,7 @@ export class BattleUI {
     } else {
       levelUps.slice(0, bondUps.length ? 3 : 4).forEach((lu, idx) => {
         const ly = my + 202 + idx * 46;
-        const portrait = resolvePortrait(renderer, lu.heroId || lu.portraitId);
+        const portrait = resolvePortrait(renderer, lu.portraitId || lu.heroId);
         drawPortraitBox(ctx, portrait, mx + 364, ly, 38, lu.name || lu.heroId || '?', THEME_COLORS.positive);
         ctx.font = `bold 15px ${FONT_FAMILY}`;
         drawTextShadow(
