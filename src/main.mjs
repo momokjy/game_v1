@@ -83,6 +83,11 @@ export class GameApp {
   attachBrowser() {
     this.input.attach();
     this.mobileOverlay?.attach?.();
+    if (!this._visibilityBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      // 앱을 내리거나 탭을 바꾸면 소리도 멈춘다(안드로이드 앱은 화면이 가려져도 소리를 계속 낸다)
+      this._visibilityBound = true;
+      document.addEventListener('visibilitychange', () => this.soundEngine.setPaused?.(document.visibilityState === 'hidden'));
+    }
     if (typeof globalThis !== 'undefined') {
       globalThis.__GAME__ = this.getDebugApi();
     }
