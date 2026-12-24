@@ -14,6 +14,7 @@ import { ITEMS } from '../data/items.mjs';
 import { getShopInfo, getShopStock } from '../data/shops.mjs';
 import { getEpilogue } from '../data/epilogues.mjs';
 import { computeClearRank } from '../core/progression.mjs';
+import { SAVE_SLOT_LABELS } from '../core/save.mjs';
 import { QUESTS, getQuestProgress } from '../data/quests.mjs';
 import { MAPS } from '../data/maps.mjs';
 import { getFieldObjective, getGuidePoint } from '../world/objective.mjs';
@@ -67,6 +68,17 @@ const shopModes = (shopType) => SHOP_MODES[isEquipShop(shopType) ? 'weapon' : 'i
 const SHOP_ROWS = 9;
 const SHOP_SCROLL = Object.freeze({ x: 644, y: 112, w: 38, h: 462 });
 const TITLE_BUTTON = Object.freeze({ x: 44, y: 608, w: 260, h: 34 });
+// 저장 화면 맨 아래 줄, [타이틀 화면으로] 오른쪽. 저장을 파일로 내보내는 창을 연다
+const BACKUP_BUTTON = Object.freeze({ x: 320, y: 608, w: 200, h: 34 });
+// 타이틀의 항목. 위에서부터 이 순서로 놓는다
+const TITLE_ENTRIES = Object.freeze([
+  { id: 'new_game', label: '새 게임' },
+  { id: 'continue', label: '이어하기' },
+  { id: 'controls', label: '조작 안내' },
+  { id: 'backup', label: '저장 백업' },
+]);
+const TITLE_ROW_Y = 404;
+const TITLE_ROW_GAP = 58;
 
 const STAT_DELTA_KEYS = [
   { key: 'atk', label: 'ATK' },
@@ -79,12 +91,7 @@ const STAT_DELTA_KEYS = [
   { key: 'rng', label: 'RNG' },
 ];
 
-const SLOT_LABELS = Object.freeze({
-  [SAVE_SLOTS.AUTO]: '자동 저장',
-  [SAVE_SLOTS.SLOT_1]: '슬롯 1',
-  [SAVE_SLOTS.SLOT_2]: '슬롯 2',
-  [SAVE_SLOTS.SLOT_3]: '슬롯 3',
-});
+const SLOT_LABELS = SAVE_SLOT_LABELS;
 
 function resolvePortrait(renderer, portraitId) {
   if (!portraitId || !renderer) return null;
@@ -542,19 +549,14 @@ export class MenuUI {
       return;
     }
 
-    const entries = [
-      { id: 'new_game', label: '새 게임', disabled: false },
-      { id: 'continue', label: '이어하기', disabled: !hasSave },
-      { id: 'controls', label: '조작 안내', disabled: false },
-    ];
-    entries.forEach((entry, idx) => {
+    TITLE_ENTRIES.forEach((entry, idx) => {
       this.buttons.register({
         id: `title_${entry.id}`,
         x: 490,
-        y: 432 + idx * 62,
+        y: TITLE_ROW_Y + idx * TITLE_ROW_GAP,
         w: 300,
         h: 48,
-        disabled: entry.disabled,
+        disabled: entry.id === 'continue' && !hasSave,
         data: { type: 'title_cmd', idx, id: entry.id },
         onClick: () => {
           this.titleIndex = idx;
@@ -588,6 +590,10 @@ export class MenuUI {
     } else if (actionId === 'controls') {
       this._playSfx('confirm');
       this.titleModal = 'controls';
+    } else if (actionId === 'backup') {
+      // 파일을 고르고 내려받는 일은 캔버스로 할 수 없어 HTML 창이 맡는다
+      this._playSfx('confirm');
+      callbacks?.onBackup?.();
     }
   }
 
@@ -658,15 +664,15 @@ export class MenuUI {
     }
 
     const dir = input.getDirPressed?.();
+    const n = TITLE_ENTRIES.length;
     if (dir === 'up') {
-      this.titleIndex = (this.titleIndex + 2) % 3;
+      this.titleIndex = (this.titleIndex + n - 1) % n;
       this._playSfx('cursor');
     } else if (dir === 'down') {
-      this.titleIndex = (this.titleIndex + 1) % 3;
+      this.titleIndex = (this.titleIndex + 1) % n;
       this._playSfx('cursor');
     } else if (input.isConfirmPressed?.()) {
-      const ids = ['new_game', 'continue', 'controls'];
-      this._triggerTitleAction(ids[this.titleIndex], saveManager, callbacks);
+      this._triggerTitleAction(TITLE_ENTRIES[this.titleIndex % n].id, saveManager, callbacks);
     }
   }
 
@@ -733,15 +739,10 @@ export class MenuUI {
 
     // Menu buttons
     const hasSave = Boolean(saveManager && saveManager.hasAnySave());
-    const entries = [
-      { label: '새 게임', disabled: false },
-      { label: '이어하기', disabled: !hasSave },
-      { label: '조작 안내', disabled: false },
-    ];
-    entries.forEach((entry, idx) => {
-      drawBevelButton(ctx, 490, 432 + idx * 62, 300, 48, entry.label, {
+    TITLE_ENTRIES.forEach((entry, idx) => {
+      drawBevelButton(ctx, 490, TITLE_ROW_Y + idx * TITLE_ROW_GAP, 300, 48, entry.label, {
         selected: !this.titleModal && idx === this.titleIndex,
-        disabled: entry.disabled,
+        disabled: entry.id === 'continue' && !hasSave,
         fontSize: 20,
       });
     });
@@ -1349,9 +1350,26 @@ export class MenuUI {
       data: { type: 'to_title' },
       onClick: () => {
         this.saveIndex = slots.length;
+        this.saveActionMode = 0;
         this._requestTitle(callbacks);
       },
     });
+    this.buttons.register({
+      id: 'pause_backup',
+      ...BACKUP_BUTTON,
+      data: { type: 'backup' },
+      onClick: () => {
+        this.saveIndex = slots.length;
+        this.saveActionMode = 1;
+        this._openBackup(callbacks);
+      },
+    });
+  }
+
+  _openBackup(callbacks) {
+    this.titleConfirm = false;
+    this._playSfx('confirm');
+    callbacks?.onBackup?.();
   }
 
   updatePauseMenu(dt, input, gameState, saveManager, callbacks = {}) {
@@ -1399,13 +1417,14 @@ export class MenuUI {
     }
     const slots = saveManager ? saveManager.listSlots() : [];
     if (slots.length === 0) return;
-    const rows = slots.length + 1; // 마지막 줄은 [타이틀 화면으로]
+    const rows = slots.length + 1; // 마지막 줄은 [타이틀 화면으로] [저장 백업]. 좌우로 둘 중 하나를 고른다
     if (dir === 'up' || dir === 'down') {
       this.saveIndex = (this.saveIndex + (dir === 'up' ? rows - 1 : 1)) % rows;
       this._playSfx('cursor');
     } else if (input.isConfirmPressed?.()) {
       if (this.saveIndex === slots.length) {
-        this._requestTitle(callbacks);
+        if (this.saveActionMode === 1) this._openBackup(callbacks);
+        else this._requestTitle(callbacks);
         return;
       }
       const slot = slots[this.saveIndex];
@@ -1496,9 +1515,15 @@ export class MenuUI {
       });
     });
     const tb = TITLE_BUTTON;
+    const onBottom = this.saveIndex === slots.length;
     drawBevelButton(ctx, tb.x, tb.y, tb.w, tb.h, this.titleConfirm ? '정말 나갈까요? (한 번 더)' : '타이틀 화면으로', {
-      selected: this.saveIndex === slots.length,
+      selected: onBottom && this.saveActionMode !== 1,
       accent: this.titleConfirm ? '#7a2230' : null,
+      fontSize: 15,
+    });
+    const bb = BACKUP_BUTTON;
+    drawBevelButton(ctx, bb.x, bb.y, bb.w, bb.h, '저장 백업 (파일)', {
+      selected: onBottom && this.saveActionMode === 1,
       fontSize: 15,
     });
   }

@@ -60,6 +60,20 @@ export class InputManager {
     };
     this._attached = false;
     this._onFirstGesture = null;
+    // HTML 창(저장 백업)이 떠 있는 동안에는 키를 게임에 넘기지 않는다. 창 안의 단추가 Enter·Space를 받아야 한다
+    this._suspended = false;
+  }
+
+  setSuspended(on) {
+    const next = Boolean(on);
+    if (next === this._suspended) return;
+    this._suspended = next;
+    // 창을 여닫을 때 누르고 있던 키가 게임에 남지 않게 비운다
+    this.clearAll();
+  }
+
+  isSuspended() {
+    return this._suspended;
   }
 
   attach(targetWindow = typeof window !== 'undefined' ? window : null) {
@@ -111,6 +125,7 @@ export class InputManager {
   }
 
   _onKeyDown(e) {
+    if (this._suspended) return;
     if (BLOCKED_KEYS.has(e.code) || BLOCKED_KEYS.has(e.key)) {
       if (typeof e.preventDefault === 'function') e.preventDefault();
     }
@@ -123,6 +138,7 @@ export class InputManager {
   }
 
   _onKeyUp(e) {
+    if (this._suspended) return;
     const code = e.code || e.key;
     this.heldKeys.delete(code);
   }
@@ -294,6 +310,7 @@ export class InputManager {
   }
 
   tapKey(code) {
+    if (this._suspended) return;
     this.justPressedKeys.add(code);
   }
 

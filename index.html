@@ -811,6 +811,134 @@
       justify-content: flex-end;
     }
 
+    /* 저장 백업 창: 저장 4칸을 파일로 내보내고 불러온다 */
+    .backup-card {
+      width: min(600px, 94vw);
+      max-height: calc(100vh - 28px);
+      max-height: calc(100dvh - 28px);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .backup-lead,
+    .backup-warn,
+    .backup-note,
+    .backup-sub {
+      margin: 0 0 8px;
+    }
+
+    .backup-sub {
+      color: #ffe394;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .backup-warn {
+      padding: 7px 10px;
+      background: rgba(122, 34, 48, 0.42);
+      border-left: 3px solid #ff8f8f;
+      border-radius: 4px;
+    }
+
+    .backup-note {
+      color: #d9c7a8;
+      font-size: 12px;
+    }
+
+    .backup-slots {
+      list-style: none;
+      margin: 0 0 8px;
+      padding: 0;
+      display: grid;
+      gap: 4px;
+    }
+
+    .backup-slot {
+      display: grid;
+      grid-template-columns: 74px 1fr auto;
+      gap: 8px;
+      align-items: baseline;
+      padding: 6px 10px;
+      background: rgba(0, 0, 0, 0.34);
+      border-left: 3px solid #ebd18d;
+      border-radius: 4px;
+    }
+
+    .backup-slot.is-empty {
+      border-left-color: #6b5a44;
+      color: #a8987f;
+    }
+
+    .backup-slot-name {
+      color: #ffe394;
+      font-weight: 700;
+    }
+
+    .backup-slot-time {
+      color: #bfae90;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .backup-status {
+      min-height: 1.5em;
+      margin: 4px 0 0;
+      color: #9ff2c4;
+    }
+
+    .backup-status.is-bad {
+      color: #ff9d9d;
+    }
+
+    .backup-actions {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .backup-actions .backup-btn {
+      min-height: 40px;
+      padding: 6px 14px;
+      font-size: 13px;
+    }
+
+    .backup-actions .backup-btn.is-primary {
+      border-color: #ffe394;
+      background: linear-gradient(180deg, #8b1e2c 0%, #4b0d16 100%);
+      color: #fff6d6;
+    }
+
+    .backup-actions .backup-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .backup-actions .backup-btn:focus-visible {
+      outline: 2px solid #ffe394;
+      outline-offset: 2px;
+    }
+
+    @media (max-height: 560px) {
+      .backup-card {
+        padding: 10px 14px;
+        font-size: 12px;
+        line-height: 1.4;
+      }
+
+      .backup-slot {
+        padding: 4px 8px;
+      }
+
+      .backup-lead,
+      .backup-warn,
+      .backup-note,
+      .backup-sub {
+        margin-bottom: 5px;
+      }
+    }
+
     .install-pill {
       border-color: #ffe394;
       background: linear-gradient(180deg, #8b1e2c 0%, #4b0d16 100%);
