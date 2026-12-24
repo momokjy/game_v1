@@ -409,6 +409,24 @@ export function findPincerPartner(attacker, target, units = []) {
   )) || null;
 }
 
+/**
+ * 에워싸기 상대 찾기: 공격자가 대상에 붙어 칠 때, 대상 곁에 붙어 선 다른 같은 편 유닛.
+ * 마주 서지 않아도 된다. 여럿이면 힘이 가장 센 이. accept로 더 거를 수 있다(기절 등).
+ */
+export function findSurroundPartner(attacker, target, units = [], accept = null) {
+  if (!attacker || !target) return null;
+  if (manhattan(attacker.col, attacker.row, target.col, target.row) !== 1) return null;
+  const team = getUnitTeam(attacker);
+  let best = null;
+  for (const u of units || []) {
+    if (!isUnitAlive(u) || isSameUnit(u, attacker) || isSameUnit(u, target) || getUnitTeam(u) !== team) continue;
+    if ((u.mov ?? 1) <= 0 || manhattan(u.col, u.row, target.col, target.row) !== 1) continue;
+    if (accept && !accept(u)) continue;
+    if (!best || (u.atk ?? 0) > (best.atk ?? 0)) best = u;
+  }
+  return best;
+}
+
 /** 적 한 명이 다음 차례에 이동 후 공격할 수 있는 모든 칸(위협 범위). */
 export function getThreatTiles(grid, unit, units = []) {
   const reach = getReachableTiles(grid, unit, units);

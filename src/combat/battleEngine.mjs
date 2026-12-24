@@ -44,6 +44,7 @@ import {
   isInBounds,
   tileKey,
   findPincerPartner,
+  findSurroundPartner,
   getThreatTiles,
 } from './grid.mjs';
 import {
@@ -196,6 +197,7 @@ export class BattleEngine {
     this.ultimate = null;
     this.phaseCard = null;
     this.gatherTiles = [];
+    this.gatherCenters = [];
     this.safeTiles = [];
     this.summonCount = 0;
     this._strikeTally = null;
@@ -2112,18 +2114,26 @@ export class BattleEngine {
   _refreshDangerTiles() {
     const seen = new Map();
     const gather = [];
+    const centers = [];
     const safe = [];
     for (const u of this.units) {
       if (u.hp <= 0 || !u.casting) continue;
       if (u.casting.safe) safe.push(...u.casting.safe);
       if (u.casting.shared) {
         gather.push(...u.casting.tiles);
+        const n = u.casting.tiles.length;
+        if (n > 0) {
+          const col = Math.round(u.casting.tiles.reduce((s, t) => s + t.col, 0) / n);
+          const row = Math.round(u.casting.tiles.reduce((s, t) => s + t.row, 0) / n);
+          centers.push({ col, row });
+        }
         continue;
       }
       for (const t of u.casting.tiles) seen.set(tileKey(t.col, t.row), { col: t.col, row: t.row });
     }
     this.telegraphedTiles = [...seen.values()];
     this.gatherTiles = gather; // 함께 나눠 받아야 하는 칸
+    this.gatherCenters = centers; // 그 무리의 한가운데. 화면에 방패를 그린다
     this.safeTiles = safe;
   }
 
@@ -3232,10 +3242,22 @@ export class BattleEngine {
     return { mult, evaBonus: terrain.evaBonus, tags };
   }
 
-  _getPincerDamage(partner, target, lead = null) {
+  /** 본 타격을 따라 칠 동료: 마주 선 협공이 먼저, 없으면 대상 곁에 붙은 동료의 에워싸기(동료 편만). */
+  _findFollowupPartner(attacker, target) {
+    const awake = (u) => !this.hasStatus(u, 'stun');
+    const straight = findPincerPartner(attacker, target, this.units);
+    if (straight && awake(straight)) return { unit: straight, surround: false };
+    if (attacker.team !== 'hero') return null;
+    const side = findSurroundPartner(attacker, target, this.units, awake);
+    return side ? { unit: side, surround: true } : null;
+  }
+
+  _getPincerDamage(partner, target, lead = null, surround = false) {
     const atk = Math.max(safeNum(partner.atk, 10), Math.round(safeNum(partner.mag, 10) * 0.8));
     const bond = Math.max(partner.gear?.pincer || 0, lead?.gear?.pincer || 0);
-    return Math.max(1, Math.round((atk * 1.65 - safeNum(target.def, 8) * 0.85) * 0.42 * (1 + bond)));
+    // 동료의 협공은 적의 협공보다 세다(근접 편성 보상). 곁에서 거드는 에워싸기는 그 60%
+    const rate = (partner.team === 'hero' ? 0.55 : 0.42) * (surround ? 0.6 : 1);
+    return Math.max(1, Math.round((atk * 1.65 - safeNum(target.def, 8) * 0.85) * rate * (1 + bond)));
   }
 
   _canCounter(defender, attacker, skill, flankId, { gear = false } = {}) {
@@ -3292,15 +3314,19 @@ export class BattleEngine {
     const critChance = attacker.turnBonus === 'crit' ? 1 : Math.min(0.95, safeNum(attacker.crit, 0.08) + flank.critBonus);
 
     const singleTarget = !skill || (skill.shape || 'single') === 'single';
-    const partner = !isMagic && singleTarget ? findPincerPartner(attacker, target, this.units) : null;
-    const pincer = partner && !this.hasStatus(partner, 'stun')
-      ? { unit: partner, amount: Math.max(1, Math.round(this._getPincerDamage(partner, target, attacker) * (armored ? 0.5 : 1))) }
+    const follow = !isMagic && singleTarget ? this._findFollowupPartner(attacker, target) : null;
+    const pincer = follow
+      ? {
+        unit: follow.unit,
+        surround: follow.surround,
+        amount: Math.max(1, Math.round(this._getPincerDamage(follow.unit, target, attacker, follow.surround) * (armored ? 0.5 : 1))),
+      }
       : null;
 
     let poise = 0;
     let willBreak = false;
     if (target.casting) {
-      poise = this._calcPoiseDamage(skill, { flank: flank.flank, elemMult, attacker }) + (pincer ? 12 : 0);
+      poise = this._calcPoiseDamage(skill, { flank: flank.flank, elemMult, attacker }) + (pincer ? (pincer.surround ? 8 : 12) : 0);
       willBreak = poise >= target.casting.poise;
     }
 
@@ -3526,26 +3552,29 @@ export class BattleEngine {
   _resolveFollowups(attacker, target, skill, flankId, strikeOpts, hitCol, hitRow) {
     const pincerAllowed = !skill?.isMagic && (!skill || strikeOpts?.allowPincer);
     if (pincerAllowed && target.hp > 0 && target.col === hitCol && target.row === hitRow) {
-      const partner = findPincerPartner(attacker, target, this.units);
-      if (partner && !this.hasStatus(partner, 'stun')) {
-        const dealt = this._applyDamage(partner, target, this._getPincerDamage(partner, target, attacker), {
+      const follow = this._findFollowupPartner(attacker, target);
+      if (follow) {
+        const partner = follow.unit;
+        const dealt = this._applyDamage(partner, target, this._getPincerDamage(partner, target, attacker, follow.surround), {
           suppressFloatingText: true,
           isDot: true,
         });
-        gainCp(partner, 8);
+        gainCp(partner, follow.surround ? 6 : 8);
         if (attacker.team === 'hero') this.tactics.pincers += 1;
         this._pushFollowup({
           unit: partner,
           target,
           col: hitCol,
           row: hitRow,
-          text: `협공! -${dealt}`,
+          text: `${follow.surround ? '에워싸기' : '협공'}! -${dealt}`,
           color: '#ffb3f0',
           sfx: (partner.rng ?? 1) >= 3 ? 'bow' : 'slash',
           vfx: 'slash',
         });
-        this._log(`${partner.name}이(가) 협공! ${target.name}에게 ${dealt} 추가 피해!`);
-        if (target.hp > 0 && target.casting) this._damagePoise(target, 12, attacker);
+        this._log(follow.surround
+          ? `${partner.name}이(가) 곁에서 거든다! ${target.name}에게 ${dealt} 추가 피해!`
+          : `${partner.name}이(가) 협공! ${target.name}에게 ${dealt} 추가 피해!`);
+        if (target.hp > 0 && target.casting) this._damagePoise(target, follow.surround ? 8 : 12, attacker);
       }
     }
 
@@ -3555,7 +3584,8 @@ export class BattleEngine {
       attacker.hp > 0 && this._canCounter(target, attacker, skill, flankId, { gear: true }) &&
       (target.defending || this.rng.chance(target.gear.counter))
     ) {
-      const raw = Math.max(1, Math.round((safeNum(target.atk, 10) * 1.65 - safeNum(attacker.def, 8) * 0.85) * 0.60));
+      // 동료의 반격은 적의 반격보다 세다(버티는 전열의 보상)
+      const raw = Math.max(1, Math.round((safeNum(target.atk, 10) * 1.65 - safeNum(attacker.def, 8) * 0.85) * (target.team === 'hero' ? 0.75 : 0.60)));
       const dealt = this._applyDamage(target, attacker, raw, { suppressFloatingText: true, isDot: true });
       if (target.team === 'hero') this.tactics.counters += 1;
       this._pushFollowup({

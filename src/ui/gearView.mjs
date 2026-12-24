@@ -2,7 +2,7 @@
 import { computeHeroTotalStats } from '../core/contracts.mjs';
 import { EQUIPMENT_SLOTS } from '../core/constants.mjs';
 import { ITEMS } from '../data/items.mjs';
-import { GEAR_KINDS, GEAR_SETS, describeFx, describeSetBonus, describeStats, getBaseItemId, getSetProgress } from '../data/equipment.mjs';
+import { GEAR_KINDS, GEAR_SETS, collectGearFx, describeFx, describeSetBonus, describeStats, getBaseItemId, getSetProgress } from '../data/equipment.mjs';
 import { THEME_COLORS, FONT_FAMILY, drawItemIconBox, drawTextShadow, drawWindow, getItemAccentColor, getRarity, wrapKoreanText } from './uiTheme.mjs';
 
 export const SLOT_NAMES = Object.freeze({ weapon: '무기', head: '머리', armor: '갑옷', accessory: '장신구', relic: '성흔석' });
@@ -75,6 +75,33 @@ export function equipBest(state, hero, swap) {
     }
   }
   return changed;
+}
+
+/**
+ * 장비를 갈아입기 전과 뒤의 특수 효과(세트 효과 포함)를 견준다.
+ * 새로 생기거나 값이 바뀐 효과는 gained, 사라진 효과는 lost에 사람이 읽을 문장으로 담는다.
+ */
+export function diffGearFx(beforeEquipment, afterEquipment) {
+  const before = collectGearFx(beforeEquipment, ITEMS);
+  const after = collectGearFx(afterEquipment, ITEMS);
+  const gained = [];
+  const lost = [];
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const was = describeFx({ [key]: before[key] });
+    const now = describeFx({ [key]: after[key] });
+    if (JSON.stringify(was) === JSON.stringify(now)) continue;
+    // 값만 달라진 효과는 새 값만 알린다. 여러 갈래로 나뉘는 효과(속성·면역 등)는 빠진 갈래도 알린다
+    const multi = key === 'elem' || key === 'onHit' || key === 'immune' || key === 'elemGuard';
+    gained.push(...now.filter((t) => !was.includes(t)));
+    if (!now.length || multi) lost.push(...was.filter((t) => !now.includes(t)));
+  }
+  return { gained, lost };
+}
+
+/** diffGearFx 결과를 알림 한 줄로 줄인다. 바뀐 것이 없으면 빈 글. */
+export function summarizeGearFx({ gained = [], lost = [] } = {}) {
+  const list = (arr) => (arr.length > 2 ? `${arr.slice(0, 2).join(', ')} 외 ${arr.length - 2}` : arr.join(', '));
+  return [gained.length ? `새 효과: ${list(gained)}` : '', lost.length ? `빠진 효과: ${list(lost)}` : ''].filter(Boolean).join('  ·  ');
 }
 
 export function previewTotals(hero, slot, id) {

@@ -510,7 +510,19 @@ def make_walk_frames_hd(idle: np.ndarray) -> list[np.ndarray]:
     return [build_stride(-1), f1, build_stride(1)]
 
 
-def synthesize_back_sprite_hd(front_sprite: np.ndarray) -> np.ndarray:
+def _skin_like(px: np.ndarray) -> np.ndarray:
+    """밝고 붉은 기가 도는 살갗 색인지(RGB 0~255 배열). 흰머리·회색 머리는 색 차이가 작아 걸리지 않는다."""
+    p = px.astype(np.float32) / 255.0
+    r, g, b = p[:, 0], p[:, 1], p[:, 2]
+    mx = p.max(axis=1)
+    mn = p.min(axis=1)
+    chroma = mx - mn
+    light = (mx + mn) / 2
+    hue = 60.0 * (g - b) / np.maximum(chroma, 1e-6)
+    return (r >= g) & (g >= b) & (light > 0.55) & (chroma > 0.1) & (hue >= 5) & (hue <= 45)
+
+
+def synthesize_back_sprite_hd(front_sprite: np.ndarray, exclude_skin: bool = False) -> np.ndarray:
     """
     Synthesizes a clean, organic back-facing (`up`) sprite for NPCs and Monsters:
     - Never draws hard rectangles over outfits or lower bodies!
@@ -518,6 +530,8 @@ def synthesize_back_sprite_hd(front_sprite: np.ndarray) -> np.ndarray:
       eye-whites, and pupils with shaded crown hair/hood/mane color + fine vertical strands
       so the character clearly faces away from the camera, while preserving their natural
       garments, braids, shoulders, and silhouette with subtle back-side shading.
+    - exclude_skin: 정수리 표본에서 이마 살갗을 뺀다(주민용). 흰머리 주민은 표본의 절반 넘게
+      이마라서, 빼지 않으면 뒤통수가 살색으로 칠해진다.
     """
     h, w, _ = front_sprite.shape
     back = front_sprite.copy()
@@ -539,6 +553,10 @@ def synthesize_back_sprite_hd(front_sprite: np.ndarray) -> np.ndarray:
     # Sample crown hair / hood / helmet color from top of head (8%..22% height)
     crown_mask = eroded & (yy >= int(h * 0.08)) & (yy < int(h * 0.22)) & (np.abs(xx - cx) <= w * 0.22)
     crown_px = back[crown_mask, :3]
+    if exclude_skin:
+        hair_px = crown_px[~_skin_like(crown_px)]
+        if len(hair_px) >= 6:
+            crown_px = hair_px
     if len(crown_px) >= 6:
         hair_rgb = np.median(crown_px.astype(np.float32), axis=0)
     else:
@@ -949,7 +967,7 @@ def build_hd_sprites_dict(sheets_dir: str, encode_fn) -> dict[str, dict]:
 
         f_right = f_down.copy()
         f_left = flip_horizontal(f_right)
-        f_up = synthesize_back_sprite_hd(f_down)
+        f_up = synthesize_back_sprite_hd(f_down, exclude_skin=True)
 
         w_down = [encode_fn(quantize_rgba_256(a)) for a in make_walk_frames_hd(f_down)]
         w_left = [encode_fn(quantize_rgba_256(a)) for a in make_walk_frames_hd(f_left)]
@@ -977,7 +995,7 @@ def build_hd_sprites_dict(sheets_dir: str, encode_fn) -> dict[str, dict]:
             elder[robe, 1] = np.clip(g[robe] * 0.74, 0, 255).astype(np.uint8)
             elder[robe, 2] = np.clip(b[robe] * 0.42, 0, 255).astype(np.uint8)
             elder_left = flip_horizontal(elder)
-            elder_up = synthesize_back_sprite_hd(elder)
+            elder_up = synthesize_back_sprite_hd(elder, exclude_skin=True)
             ew_d = [encode_fn(quantize_rgba_256(a)) for a in make_walk_frames_hd(elder)]
             ew_l = [encode_fn(quantize_rgba_256(a)) for a in make_walk_frames_hd(elder_left)]
             ew_u = [encode_fn(quantize_rgba_256(a)) for a in make_walk_frames_hd(elder_up)]

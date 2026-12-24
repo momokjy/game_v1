@@ -16,7 +16,7 @@ import { getEpilogue } from '../data/epilogues.mjs';
 import { computeClearRank } from '../core/progression.mjs';
 import { QUESTS, getQuestProgress } from '../data/quests.mjs';
 import { MAPS } from '../data/maps.mjs';
-import { getGuidePoint, getObjective } from '../world/objective.mjs';
+import { getFieldObjective, getGuidePoint } from '../world/objective.mjs';
 import {
   FONT_FAMILY,
   THEME_COLORS,
@@ -336,6 +336,7 @@ export class MenuUI {
     this.saveIndex = 0;
     this.saveActionMode = 0; // 0: save, 1: load (for manual slots)
     this.toastText = '';
+    this.toastDetail = '';
     this.toastTimer = 0;
     this.toastBad = false;
     this.titleConfirm = false; // 타이틀로 나가기 한 번 더 확인
@@ -367,21 +368,37 @@ export class MenuUI {
     }
   }
 
-  _showToast(msg, bad = false) {
+  /** 잠깐 뜨는 알림. detail을 주면 그 아래 작은 글씨로 한 줄 더 쓰고 조금 더 오래 둔다. */
+  _showToast(msg, bad = false, { detail = '' } = {}) {
     this.toastText = msg ? fixJosa(msg) : msg;
-    this.toastTimer = 2.2;
+    this.toastDetail = detail ? fixJosa(detail) : '';
+    this.toastTimer = this.toastDetail ? 4.5 : 2.2;
     this.toastBad = bad;
   }
 
   _drawToast(ctx, x, y, w, h, fontSize) {
     if (!this.toastText) return;
-    drawBadgePill(ctx, x, y, w, h, this.toastText, {
+    const detail = this.toastDetail || '';
+    const extra = detail ? Math.round(fontSize * 1.25) : 0;
+    drawBadgePill(ctx, x, y - extra, w, h + extra, detail ? '' : this.toastText, {
       bgTop: this.toastBad ? '#6b2230' : '#1f5438',
       bgBot: this.toastBad ? '#33101a' : '#103020',
       borderColor: this.toastBad ? THEME_COLORS.negative : THEME_COLORS.positive,
       textColor: '#ffffff',
       fontSize,
     });
+    if (!detail) return;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold ${fontSize}px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, this.toastText, x + w / 2, y - extra + h * 0.42, '#ffffff');
+    const small = Math.max(12, fontSize - 3);
+    ctx.font = `${small}px ${FONT_FAMILY}`;
+    let line = detail;
+    while (line.length > 4 && ctx.measureText(line).width > w - 24) line = `${line.slice(0, -2)}…`;
+    drawTextShadow(ctx, line, x + w / 2, y + h - small * 0.95, '#cdeed8');
+    ctx.restore();
   }
 
   /** 마우스가 실제로 움직였을 때만 참. 가만히 둔 커서가 키보드 선택을 빼앗지 않게 한다. */
@@ -437,7 +454,10 @@ export class MenuUI {
   _tickToast(dt) {
     if (this.toastTimer > 0) {
       this.toastTimer = Math.max(0, this.toastTimer - (dt || 0));
-      if (this.toastTimer === 0) this.toastText = '';
+      if (this.toastTimer === 0) {
+        this.toastText = '';
+        this.toastDetail = '';
+      }
     }
   }
 
@@ -985,10 +1005,17 @@ export class MenuUI {
 
     ctx.font = `13px ${FONT_FAMILY}`;
     const bearing = getGuideBearing(gameState);
-    const objLines = wrapKoreanText(ctx, `목표: ${getObjective(gameState).text}`, 390);
-    objLines.slice(0, 2).forEach((line, i) => {
-      drawTextShadow(ctx, line, 32, 50 + i * 18, THEME_COLORS.textPrimary);
-    });
+    const objective = getFieldObjective(gameState);
+    if (objective.local) {
+      // 곁길: 이곳에서 할 일을 먼저, 이야기 목표는 한 줄로 흐리게
+      drawTextShadow(ctx, wrapKoreanText(ctx, `이곳: ${objective.text}`, 390)[0], 32, 50, '#ffe4a0');
+      drawTextShadow(ctx, wrapKoreanText(ctx, `목표: ${objective.main.text}`, 390)[0], 32, 68, THEME_COLORS.textMuted);
+    } else {
+      const objLines = wrapKoreanText(ctx, `목표: ${objective.text}`, 390);
+      objLines.slice(0, 2).forEach((line, i) => {
+        drawTextShadow(ctx, line, 32, 50 + i * 18, THEME_COLORS.textPrimary);
+      });
+    }
 
     if (bearing) {
       ctx.font = `bold 13px ${FONT_FAMILY}`;
