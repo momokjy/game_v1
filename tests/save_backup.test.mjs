@@ -228,14 +228,33 @@ test('a backup cannot change object prototypes or smuggle its own summary text',
   const data = JSON.parse(good.exportBackup().text);
   data.slots.slot_1.leaderName = '<img src=x onerror=alert(1)>';
   data.slots.slot_1.mapTitle = '가'.repeat(200);
-  const text = JSON.stringify(data).replace('{"format"', '{"__proto__":{"polluted":true},"format"');
+  const text = JSON.stringify(data)
+    .replace('{"format"', '{"__proto__":{"polluted":true},"format"')
+    .replace('"state":{', '"state":{"__proto__":{"pollutedState":true},');
   const parsed = parseSaveBackup(text);
   assert.equal({}.polluted, undefined);
   assert.equal(Object.prototype.polluted, undefined);
+  // 칸 안 깊은 곳의 이름도 지워, 나중에 복사해도 원형이 바뀌지 않는다
+  const state = parsed.slots.slot_1.state;
+  assert.equal(Object.prototype.hasOwnProperty.call(state, '__proto__'), false);
+  const copy = Object.assign({}, state);
+  assert.equal(copy.pollutedState, undefined);
+  assert.equal(Object.getPrototypeOf(copy), Object.prototype);
   // 요약은 저장 상태에서 다시 만든다
   assert.equal(parsed.slots.slot_1.leaderName, makeState().party[0].name);
   assert.equal(parsed.slots.slot_1.mapTitle.length, 40);
   assert.equal(parsed.slots.slot_1.slotId, 'slot_1');
+});
+
+test('backup files are read without a JSON reviver, which crashes Node 26.14 on Korean text', () => {
+  // 백업 파일에는 늘 한글(게임 제목, 지역 이름)이 들어 있다
+  const src = fs.readFileSync(new URL('../src/core/save.mjs', import.meta.url), 'utf8');
+  const calls = src.match(/JSON\.parse\([^;]*;/g) || [];
+  assert.ok(calls.length > 0);
+  for (const call of calls) assert.ok(!/,\s*(\(|function|[A-Za-z_$][\w$]*\s*\))/.test(call), call);
+  const saves = new SaveManager(memoryStorage());
+  saves.save(SAVE_SLOTS.SLOT_1, makeState(), '은월 호수');
+  assert.equal(parseSaveBackup(saves.exportBackup().text).slots.slot_1.mapTitle, '은월 호수');
 });
 
 test('when storage runs out mid-import, the device keeps its own saves', () => {

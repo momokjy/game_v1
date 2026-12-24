@@ -66,6 +66,23 @@ export function backupFileName(date = new Date()) {
 }
 
 /**
+ * JSON.parse가 만든 값에서 '__proto__'라는 자기 키를 모두 지운다.
+ * JSON.parse는 그 이름을 보통 키로 만들지만, Object.assign 같은 복사를 거치면 원형을 바꿀 수 있다.
+ */
+function stripProtoKeys(root) {
+  const stack = [root];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node || typeof node !== 'object') continue;
+    if (Object.prototype.hasOwnProperty.call(node, '__proto__')) delete node.__proto__;
+    for (const value of Object.values(node)) {
+      if (value && typeof value === 'object') stack.push(value);
+    }
+  }
+  return root;
+}
+
+/**
  * 백업 파일의 글을 읽어 저장 4칸으로 바꾼다. 이 게임의 백업이 아니거나 손상되었으면 SaveBackupError를 던진다.
  * checkState를 주면 각 칸의 상태를 그것으로도 한 번 시험한다(던지면 손상으로 본다).
  */
@@ -78,11 +95,13 @@ export function parseSaveBackup(text, { checkState = null } = {}) {
   }
   let data;
   try {
-    // 남이 만든 파일일 수도 있다. 객체의 원형을 바꾸는 이름은 읽지 않는다
-    data = JSON.parse(text.replace(/^\uFEFF/, ''), (key, value) => (key === '__proto__' ? undefined : value));
+    // reviver(두 번째 인자)는 쓰지 않는다. Node 26.14(V8 14.6)는 한글이 든 글을 reviver와 함께 읽으면 죽는다
+    data = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch {
     throw new SaveBackupError('not_json', '저장 백업 파일이 아닙니다. 내용을 읽을 수 없습니다.');
   }
+  // 남이 만든 파일일 수도 있다. 나중에 복사될 때 객체의 원형을 바꾸지 못하게 그 이름을 지운다
+  stripProtoKeys(data);
   if (!isPlainObject(data) || data.format !== BACKUP_FORMAT || !isPlainObject(data.slots)) {
     throw new SaveBackupError('wrong_format', '이 게임의 저장 백업 파일이 아닙니다.');
   }

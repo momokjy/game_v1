@@ -149,7 +149,7 @@ export const SKILLS = Object.freeze({
     ctbWeight: 80,
     vfx: 'buff_crimson',
     sfx: 'buff',
-    desc: '투지를 끌어올려 HP와 CP 15를 회복하고 공격력을 3턴간 강화한다. (빠른 행동 회복)',
+    desc: '기운을 끌어올려 HP와 투지 15를 회복하고 공격력을 3턴간 강화한다. (빠른 행동 회복)',
   },
   ult_crimson_dawn: {
     id: 'ult_crimson_dawn',
@@ -244,7 +244,7 @@ export const SKILLS = Object.freeze({
     grantCp: 15,
     vfx: 'heal_cross',
     sfx: 'heal',
-    desc: '십자 범위 아군의 HP와 CP 15를 회복하고 상태이상을 정화한다.',
+    desc: '십자 범위 아군의 HP와 투지 15를 회복하고 상태이상을 정화한다.',
   },
   sk_radiant_aegis: {
     id: 'sk_radiant_aegis',
@@ -456,7 +456,7 @@ export const SKILLS = Object.freeze({
     ctbWeight: 78,
     vfx: 'buff_emerald',
     sfx: 'buff',
-    desc: '집중력을 극한까지 끌어올려 3턴간 공격력을 강화하고 CP 20을 즉시 회복한다.',
+    desc: '집중력을 극한까지 끌어올려 3턴간 공격력을 강화하고 투지 20을 즉시 회복한다.',
   },
   ult_tempest_barrage: {
     id: 'ult_tempest_barrage',
@@ -574,7 +574,7 @@ export const SKILLS = Object.freeze({
     ctbWeight: 80,
     vfx: 'buff_arcane',
     sfx: 'buff',
-    desc: '십자 범위 아군의 마법 공격력을 3턴간 강화하고 CP 15를 회복한다. (빠른 행동 회복)',
+    desc: '십자 범위 아군의 마법 공격력을 3턴간 강화하고 투지 15를 회복한다. (빠른 행동 회복)',
   },
   sk_meteor_flare: {
     id: 'sk_meteor_flare',

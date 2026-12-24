@@ -1981,7 +1981,7 @@ const V9_ITEMS = {
   it_thunder_bomb: bomb('it_thunder_bomb', '번개 폭탄', 150, { damage: 105, element: 'lightning', statusEffect: { id: 'stun', chance: 0.25, duration: 1 } }, 'lightning', '십자 범위의 적에게 105의 뇌전 피해를 입힌다. 가끔 기절시킨다.'),
   it_tonic_power: ally('it_tonic_power', '투사의 비약', 140, { buffs: [{ id: 'atk_up', duration: 3, value: 0.25 }, { id: 'mag_up', duration: 3, value: 0.25 }] }, '아군 1명의 공격력과 마력을 3턴 동안 25% 올린다.', { battleOnly: true, sfx: 'buff' }),
   it_tonic_guard: ally('it_tonic_guard', '철벽의 비약', 120, { buffs: [{ id: 'def_up', duration: 3, value: 0.4 }] }, '아군 1명의 방어력을 3턴 동안 40% 올린다.', { battleOnly: true, sfx: 'buff' }),
-  it_spirit_tonic: ally('it_spirit_tonic', '투지의 비약', 200, { grantCp: 60 }, '아군 1명의 투지(CP)를 60 채운다.', { battleOnly: true, sfx: 'buff' }),
+  it_spirit_tonic: ally('it_spirit_tonic', '투지의 비약', 200, { grantCp: 60 }, '아군 1명의 투지를 60 채운다.', { battleOnly: true, sfx: 'buff' }),
   it_feast: ally('it_feast', '모닥불 도시락', 260, { healHp: 120, healMp: 15 }, '나눠 먹는 도시락. 아군 전원의 HP를 120, MP를 15 회복한다.', { shape: 'all_allies', range: 9 }),
   it_grilled_fish: ally('it_grilled_fish', '구운 물고기', 80, { healHp: 110, healMp: 10 }, '직접 낚아 모닥불에 구웠다. 아군 1명의 HP를 110, MP를 10 회복한다.'),
   it_elixir: ally('it_elixir', '엘릭서', 900, { healHp: 9999, healMp: 999, cleanse: true }, '아군 1명의 HP와 MP를 모두 회복하고 상태이상을 없앤다.'),
@@ -4902,6 +4902,23 @@ function backupFileName(date = new Date()) {
 }
 
 /**
+ * JSON.parse가 만든 값에서 '__proto__'라는 자기 키를 모두 지운다.
+ * JSON.parse는 그 이름을 보통 키로 만들지만, Object.assign 같은 복사를 거치면 원형을 바꿀 수 있다.
+ */
+function stripProtoKeys(root) {
+  const stack = [root];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node || typeof node !== 'object') continue;
+    if (Object.prototype.hasOwnProperty.call(node, '__proto__')) delete node.__proto__;
+    for (const value of Object.values(node)) {
+      if (value && typeof value === 'object') stack.push(value);
+    }
+  }
+  return root;
+}
+
+/**
  * 백업 파일의 글을 읽어 저장 4칸으로 바꾼다. 이 게임의 백업이 아니거나 손상되었으면 SaveBackupError를 던진다.
  * checkState를 주면 각 칸의 상태를 그것으로도 한 번 시험한다(던지면 손상으로 본다).
  */
@@ -4914,11 +4931,13 @@ function parseSaveBackup(text, { checkState = null } = {}) {
   }
   let data;
   try {
-    // 남이 만든 파일일 수도 있다. 객체의 원형을 바꾸는 이름은 읽지 않는다
-    data = JSON.parse(text.replace(/^\uFEFF/, ''), (key, value) => (key === '__proto__' ? undefined : value));
+    // reviver(두 번째 인자)는 쓰지 않는다. Node 26.14(V8 14.6)는 한글이 든 글을 reviver와 함께 읽으면 죽는다
+    data = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch {
     throw new SaveBackupError('not_json', '저장 백업 파일이 아닙니다. 내용을 읽을 수 없습니다.');
   }
+  // 남이 만든 파일일 수도 있다. 나중에 복사될 때 객체의 원형을 바꾸지 못하게 그 이름을 지운다
+  stripProtoKeys(data);
   if (!isPlainObject(data) || data.format !== BACKUP_FORMAT || !isPlainObject(data.slots)) {
     throw new SaveBackupError('wrong_format', '이 게임의 저장 백업 파일이 아닙니다.');
   }
@@ -21579,7 +21598,7 @@ const SKILLS = Object.freeze({
     ctbWeight: 80,
     vfx: 'buff_crimson',
     sfx: 'buff',
-    desc: '투지를 끌어올려 HP와 CP 15를 회복하고 공격력을 3턴간 강화한다. (빠른 행동 회복)',
+    desc: '기운을 끌어올려 HP와 투지 15를 회복하고 공격력을 3턴간 강화한다. (빠른 행동 회복)',
   },
   ult_crimson_dawn: {
     id: 'ult_crimson_dawn',
@@ -21674,7 +21693,7 @@ const SKILLS = Object.freeze({
     grantCp: 15,
     vfx: 'heal_cross',
     sfx: 'heal',
-    desc: '십자 범위 아군의 HP와 CP 15를 회복하고 상태이상을 정화한다.',
+    desc: '십자 범위 아군의 HP와 투지 15를 회복하고 상태이상을 정화한다.',
   },
   sk_radiant_aegis: {
     id: 'sk_radiant_aegis',
@@ -21886,7 +21905,7 @@ const SKILLS = Object.freeze({
     ctbWeight: 78,
     vfx: 'buff_emerald',
     sfx: 'buff',
-    desc: '집중력을 극한까지 끌어올려 3턴간 공격력을 강화하고 CP 20을 즉시 회복한다.',
+    desc: '집중력을 극한까지 끌어올려 3턴간 공격력을 강화하고 투지 20을 즉시 회복한다.',
   },
   ult_tempest_barrage: {
     id: 'ult_tempest_barrage',
@@ -22004,7 +22023,7 @@ const SKILLS = Object.freeze({
     ctbWeight: 80,
     vfx: 'buff_arcane',
     sfx: 'buff',
-    desc: '십자 범위 아군의 마법 공격력을 3턴간 강화하고 CP 15를 회복한다. (빠른 행동 회복)',
+    desc: '십자 범위 아군의 마법 공격력을 3턴간 강화하고 투지 15를 회복한다. (빠른 행동 회복)',
   },
   sk_meteor_flare: {
     id: 'sk_meteor_flare',
@@ -22782,7 +22801,7 @@ const TERRAIN_TYPES = Object.freeze({
     name: '성흔 문양',
     short: '문양',
     color: '#ff6f9c',
-    desc: '차례 시작 시 아군 CP +15 (적은 HP 4% 회복)',
+    desc: '차례 시작 시 아군 투지 +15 (적은 HP 4% 회복)',
   }),
   water: Object.freeze({
     id: 'water',
@@ -23646,7 +23665,7 @@ const CLASSIC_ENEMIES = {
 
   slime_king: {
     id: 'slime_king',
-    name: '킹 슬라임',
+    name: '슬라임 우두머리',
     spriteId: 'slime_king',
     width: 32,
     height: 32,
@@ -23979,7 +23998,7 @@ const mat = (itemId, chance) => ({ itemId, chance });
 const EXTRAS = {
   slime_azure: { drops: [mat('mat_slime_jelly', 0.35)], lore: '에스텔리아에서 가장 흔한 마물. 비 온 다음 날에는 두 배로 늘어난다.' },
   wolf_wild: { drops: [mat('mat_beast_hide', 0.35), mat('mat_beast_fang', 0.25)], lore: '바람을 등지고 사냥한다. 그래서 늘 앞보다 뒤가 위험하다.' },
-  slime_king: { drops: [mat('mat_slime_jelly', 1), mat('mat_mana_shard', 0.2)], elite: true, lore: '작은 슬라임 백 마리가 왕을 뽑으면 이렇게 된다고 한다.' },
+  slime_king: { drops: [mat('mat_slime_jelly', 1), mat('mat_mana_shard', 0.2)], elite: true, lore: '작은 슬라임 백 마리가 우두머리를 뽑으면 이렇게 된다고 한다.' },
   bandit_scout: { drops: [mat('mat_beast_hide', 0.25), mat('mat_iron_ore', 0.2)], lore: '붉은 송곳니 단의 눈. 겁이 많아 칼에 독을 바른다.' },
   goblin_raider: { drops: [mat('mat_iron_ore', 0.3), mat('mat_beast_fang', 0.2)], lore: '상단의 깃발 색을 모두 외우고 있다.' },
   treant_wild: { drops: [mat('mat_mana_shard', 0.25)], lore: '본래는 길 잃은 아이를 마을로 돌려보내던 정령이다.' },
@@ -25808,7 +25827,7 @@ const TURN_BONUS_INTERVAL = 5;
 const TURN_BONUS_CYCLE = Object.freeze(['crit', 'cp', 'power', 'heal']);
 const TURN_BONUS_INFO = Object.freeze({
   crit: { id: 'crit', name: '회심', short: '회심', color: '#ffd166', desc: '이번 차례의 공격이 반드시 치명타' },
-  cp: { id: 'cp', name: '투지', short: '투지', color: '#ff9f43', desc: '차례 시작 시 CP +30' },
+  cp: { id: 'cp', name: '투지', short: '투지', color: '#ff9f43', desc: '차례 시작 시 투지 +30' },
   power: { id: 'power', name: '맹공', short: '맹공', color: '#ff6b6b', desc: '이번 차례의 피해 +25%' },
   heal: { id: 'heal', name: '활력', short: '활력', color: '#58d68d', desc: '차례 시작 시 HP 12% 회복' },
 });
@@ -25967,7 +25986,7 @@ class BattleEngine {
     this.introTimer = this.options.instant ? 0 : 0.75;
 
     if (this.mode === 'preemptive') {
-      this.banner = { text: '선제공격!', subtext: '아군 선제 행동 & CP +15', color: '#58d68d', timer: 1.4 };
+      this.banner = { text: '선제공격!', subtext: '아군 선제 행동 & 투지 +15', color: '#58d68d', timer: 1.4 };
     } else if (this.mode === 'ambush') {
       this.banner = { text: '기습당했다!', subtext: '적 선제 행동 & 후방 노출', color: '#e74c3c', timer: 1.4 };
     } else {
@@ -27501,7 +27520,7 @@ class BattleEngine {
       if (unit.team === 'hero') {
         const before = unit.cp || 0;
         unit.cp = Math.min(unit.maxCp || 200, before + 15);
-        if (unit.cp > before) this._addFloatingText(unit.col, unit.row, `문양 CP +${unit.cp - before}`, '#ff9fc0');
+        if (unit.cp > before) this._addFloatingText(unit.col, unit.row, `문양 투지 +${unit.cp - before}`, '#ff9fc0');
       } else if (unit.hp < unit.maxHp && !isCrystalUnit(unit)) {
         const amt = Math.max(1, Math.round(unit.maxHp * (unit.isBoss ? 0.012 : 0.04)));
         unit.hp = Math.min(unit.maxHp, unit.hp + amt);
@@ -27839,7 +27858,7 @@ class BattleEngine {
     this._addFloatingText(unit.col, unit.row, '성흔 가속!', '#ffe066', true, { yOffset: -14 });
     this._emitVfx('buff_gold', unit.col, unit.row);
     this._playSfx('buff');
-    this._log(`${unit.name}이(가) CP ${DRIVE_CP_COST}을 태워 다음 차례를 끌어당겼다!`);
+    this._log(`${unit.name}이(가) 투지 ${DRIVE_CP_COST}을 태워 다음 차례를 끌어당겼다!`);
     return true;
   }
 
@@ -28825,7 +28844,7 @@ class BattleEngine {
     this._playSfx('buff');
     this._emitVfx('shield_holy', unit.col, unit.row);
     this._addFloatingText(unit.col, unit.row, '방어 태세', '#5dade2');
-    this._log(`${unit.name}은(는) 방어 태세를 취했다. (피해 40% 경감 · 정면 근접 공격 반격 · CP +15)`);
+    this._log(`${unit.name}은(는) 방어 태세를 취했다. (피해 40% 경감 · 정면 근접 공격 반격 · 투지 +15)`);
 
     const animate = opts.animate ?? (unit.team === 'hero' && !this.options.instant);
     if (animate) {
@@ -29398,9 +29417,9 @@ class BattleEngine {
       const maxCp = ally.maxCp || (ally.team === 'hero' ? 200 : 100);
       const beforeCp = ally.cp || 0;
       ally.cp = Math.min(maxCp, beforeCp + skill.grantCp);
-      this._addFloatingText(ally.col, ally.row, `CP +${skill.grantCp}`, '#ffe066', false, { yOffset: -14 });
+      this._addFloatingText(ally.col, ally.row, `투지 +${skill.grantCp}`, '#ffe066', false, { yOffset: -14 });
       if (ally.cp > beforeCp) {
-        this._log(`${ally.name}의 CP가 ${ally.cp - beforeCp} 회복되었다!`);
+        this._log(`${ally.name}의 투지가 ${ally.cp - beforeCp} 회복되었다!`);
       }
     }
 
@@ -30919,11 +30938,11 @@ const dropRank = (def) => (def.type === 'equipment' ? 10 : 0) + (RARITIES[def.ra
 const COMMAND_DEFS = [
   { id: 'move', label: '이동', hint: '전술 이동' },
   { id: 'attack', label: '공격', hint: '기본 공격' },
-  { id: 'skill', label: '기술', hint: 'CP 특기' },
+  { id: 'skill', label: '기술', hint: '투지 특기' },
   { id: 'magic', label: '마법', hint: 'MP 마법' },
-  { id: 'ultimate', label: '필살기', hint: 'CP 100 오의' },
+  { id: 'ultimate', label: '필살기', hint: '투지 100 오의' },
   { id: 'item', label: '아이템', hint: '도구 사용' },
-  { id: 'defend', label: '방어', hint: '방향을 정해 방어 · CP 회복' },
+  { id: 'defend', label: '방어', hint: '방향을 정해 방어 · 투지 회복' },
   { id: 'wait', label: '대기', hint: '가장 빨리 다음 차례를 얻는다', half: 0 },
   { id: 'flee', label: '도주', hint: '전투에서 벗어난다 (보상 없음)', half: 1 },
 ];
@@ -30965,7 +30984,7 @@ const TERRAIN_BRIEF = Object.freeze({
   cover: '원거리 피해 -25%',
   ember: '화염 피해를 입음',
   thorn: '가시 피해를 입음',
-  sigil: '차례마다 CP +15',
+  sigil: '차례마다 투지 +15',
   water: '번개 +25%',
 });
 
@@ -32404,7 +32423,7 @@ class BattleUI {
     const subY = MENU_Y;
     const subW = 364;
     const subH = MENU_H;
-    const title = this.subMenu === 'skill' ? '기술 (CP)' : this.subMenu === 'magic' ? '마법 (MP)' : '아이템';
+    const title = this.subMenu === 'skill' ? '기술 (투지)' : this.subMenu === 'magic' ? '마법 (MP)' : '아이템';
 
     drawWindow(ctx, subX, subY, subW, subH, { alpha: 0.96, filigree: true, title });
 
@@ -32437,7 +32456,7 @@ class BattleUI {
       const affordable = this.subMenu === 'item' ? entry.qty > 0 : this._canPaySkill(activeUnit, entry);
       const costText = this.subMenu === 'item'
         ? `×${entry.qty}`
-        : (entry.mpCost ? `MP ${getSkillMpCost(activeUnit, entry)}` : entry.cpCost ? `CP ${entry.cpCost}` : '');
+        : (entry.mpCost ? `MP ${getSkillMpCost(activeUnit, entry)}` : entry.cpCost ? `투지 ${entry.cpCost}` : '');
 
       drawBevelButton(ctx, bx, by, itemW, itemH, entry.name || entry.id, {
         selected: idx === this.subIndex,
@@ -32687,7 +32706,7 @@ class BattleUI {
       ctx.font = `bold 14px ${FONT_FAMILY}`;
       drawTextShadow(
         ctx,
-        ultReady ? (cp >= maxCp ? '오의 MAX' : '오의 가능') : `CP ${cp}`,
+        ultReady ? (cp >= maxCp ? '오의 MAX' : '오의 가능') : `투지 ${cp}`,
         right,
         y + 89,
         ultReady ? (beat > 0.5 ? '#fff3a8' : '#ffd24a') : '#e0a867',
@@ -36561,8 +36580,8 @@ class MenuUI {
         ['메뉴 · 취소', byInput('X · Esc / 마우스 우클릭', '[B]')],
         ['지도', byInput('M 키 또는 오른쪽 위 [지도] 버튼', '오른쪽 [지도] 단추')],
         ['전투 위치 잡기', byInput('배후 1.3배 · 측면 1.15배 · 고지대 · 협공 (T: 위협 범위)', '배후 1.3배 · 측면 1.15배 · 고지대 · 협공')],
-        ['성흔 가속', byInput('CP 60을 써서 그 동료의 차례를 앞당김 (숫자 1~4)', 'CP 60을 써서 그 동료의 차례를 앞당김 (상태창을 누르기)')],
-        ['필살기', 'CP 100부터 발동, CP 200이면 위력이 더 커짐'],
+        ['성흔 가속', byInput('투지 60을 써서 그 동료의 차례를 앞당김 (숫자 1~4)', '투지 60을 써서 그 동료의 차례를 앞당김 (상태창을 누르기)')],
+        ['필살기', '투지 100부터 발동, 200이면 위력이 더 커짐'],
       ];
       rows.forEach(([k, v], i) => {
         const ry = 188 + i * 48;

@@ -74,7 +74,7 @@ const TURN_BONUS_INTERVAL = 5;
 const TURN_BONUS_CYCLE = Object.freeze(['crit', 'cp', 'power', 'heal']);
 export const TURN_BONUS_INFO = Object.freeze({
   crit: { id: 'crit', name: '회심', short: '회심', color: '#ffd166', desc: '이번 차례의 공격이 반드시 치명타' },
-  cp: { id: 'cp', name: '투지', short: '투지', color: '#ff9f43', desc: '차례 시작 시 CP +30' },
+  cp: { id: 'cp', name: '투지', short: '투지', color: '#ff9f43', desc: '차례 시작 시 투지 +30' },
   power: { id: 'power', name: '맹공', short: '맹공', color: '#ff6b6b', desc: '이번 차례의 피해 +25%' },
   heal: { id: 'heal', name: '활력', short: '활력', color: '#58d68d', desc: '차례 시작 시 HP 12% 회복' },
 });
@@ -233,7 +233,7 @@ export class BattleEngine {
     this.introTimer = this.options.instant ? 0 : 0.75;
 
     if (this.mode === 'preemptive') {
-      this.banner = { text: '선제공격!', subtext: '아군 선제 행동 & CP +15', color: '#58d68d', timer: 1.4 };
+      this.banner = { text: '선제공격!', subtext: '아군 선제 행동 & 투지 +15', color: '#58d68d', timer: 1.4 };
     } else if (this.mode === 'ambush') {
       this.banner = { text: '기습당했다!', subtext: '적 선제 행동 & 후방 노출', color: '#e74c3c', timer: 1.4 };
     } else {
@@ -1767,7 +1767,7 @@ export class BattleEngine {
       if (unit.team === 'hero') {
         const before = unit.cp || 0;
         unit.cp = Math.min(unit.maxCp || 200, before + 15);
-        if (unit.cp > before) this._addFloatingText(unit.col, unit.row, `문양 CP +${unit.cp - before}`, '#ff9fc0');
+        if (unit.cp > before) this._addFloatingText(unit.col, unit.row, `문양 투지 +${unit.cp - before}`, '#ff9fc0');
       } else if (unit.hp < unit.maxHp && !isCrystalUnit(unit)) {
         const amt = Math.max(1, Math.round(unit.maxHp * (unit.isBoss ? 0.012 : 0.04)));
         unit.hp = Math.min(unit.maxHp, unit.hp + amt);
@@ -2105,7 +2105,7 @@ export class BattleEngine {
     this._addFloatingText(unit.col, unit.row, '성흔 가속!', '#ffe066', true, { yOffset: -14 });
     this._emitVfx('buff_gold', unit.col, unit.row);
     this._playSfx('buff');
-    this._log(`${unit.name}이(가) CP ${DRIVE_CP_COST}을 태워 다음 차례를 끌어당겼다!`);
+    this._log(`${unit.name}이(가) 투지 ${DRIVE_CP_COST}을 태워 다음 차례를 끌어당겼다!`);
     return true;
   }
 
@@ -3091,7 +3091,7 @@ export class BattleEngine {
     this._playSfx('buff');
     this._emitVfx('shield_holy', unit.col, unit.row);
     this._addFloatingText(unit.col, unit.row, '방어 태세', '#5dade2');
-    this._log(`${unit.name}은(는) 방어 태세를 취했다. (피해 40% 경감 · 정면 근접 공격 반격 · CP +15)`);
+    this._log(`${unit.name}은(는) 방어 태세를 취했다. (피해 40% 경감 · 정면 근접 공격 반격 · 투지 +15)`);
 
     const animate = opts.animate ?? (unit.team === 'hero' && !this.options.instant);
     if (animate) {
@@ -3664,9 +3664,9 @@ export class BattleEngine {
       const maxCp = ally.maxCp || (ally.team === 'hero' ? 200 : 100);
       const beforeCp = ally.cp || 0;
       ally.cp = Math.min(maxCp, beforeCp + skill.grantCp);
-      this._addFloatingText(ally.col, ally.row, `CP +${skill.grantCp}`, '#ffe066', false, { yOffset: -14 });
+      this._addFloatingText(ally.col, ally.row, `투지 +${skill.grantCp}`, '#ffe066', false, { yOffset: -14 });
       if (ally.cp > beforeCp) {
-        this._log(`${ally.name}의 CP가 ${ally.cp - beforeCp} 회복되었다!`);
+        this._log(`${ally.name}의 투지가 ${ally.cp - beforeCp} 회복되었다!`);
       }
     }
 
