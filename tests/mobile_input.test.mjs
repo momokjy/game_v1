@@ -413,3 +413,31 @@ test('MobileOverlayController handles Android auto-fullscreen/install prompt and
     globalThis.document = prevDoc;
   }
 });
+
+test('sound pauses while the page is hidden and sfx do not wake it', async () => {
+  const { SoundEngine } = await import('../src/audio/soundEngine.mjs');
+  const calls = [];
+  const ctx = {
+    state: 'running',
+    currentTime: 0,
+    suspend() { calls.push('suspend'); this.state = 'suspended'; return Promise.resolve(); },
+    resume() { calls.push('resume'); this.state = 'running'; return Promise.resolve(); },
+  };
+  const s = new SoundEngine();
+  s.ctx = ctx;
+  s.sfxGain = {};
+  s.setPaused(true);
+  assert.deepEqual(calls, ['suspend']);
+  s.playSfx('cursor');
+  const hadCtor = 'AudioContext' in globalThis;
+  const prevCtor = globalThis.AudioContext;
+  globalThis.AudioContext = function FakeAudioContext() {};
+  try {
+    assert.equal(s.unlock(), true);
+  } finally {
+    if (hadCtor) globalThis.AudioContext = prevCtor; else delete globalThis.AudioContext;
+  }
+  assert.deepEqual(calls, ['suspend'], 'hidden page must stay silent');
+  s.setPaused(false);
+  assert.deepEqual(calls, ['suspend', 'resume']);
+});

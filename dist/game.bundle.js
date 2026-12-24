@@ -20543,6 +20543,7 @@ class SoundEngine {
     this.nextStepTime = 0;
     this._timer = null;
     this._disposed = false;
+    this._paused = false;
   }
 
   _getAudioContextCtor() {
@@ -20585,7 +20586,7 @@ class SoundEngine {
       }
     }
 
-    if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+    if (!this._paused && this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
       this.ctx.resume().catch(() => {});
     }
 
@@ -20593,6 +20594,20 @@ class SoundEngine {
       this._startSequencer();
     }
     return true;
+  }
+
+  /**
+   * 화면이 가려지면(앱을 내리거나 다른 탭으로 가면) 소리를 멈추고, 다시 보이면 잇는다.
+   * 멈춘 동안에는 효과음이 소리를 다시 깨우지 않는다.
+   */
+  setPaused(paused) {
+    this._paused = Boolean(paused);
+    if (!this.ctx) return;
+    if (this._paused) {
+      if (this.ctx.state === 'running' && typeof this.ctx.suspend === 'function') this.ctx.suspend().catch(() => {});
+    } else if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   /** 배경음에 옅은 메아리를 얹어 건조한 칩 음색에 공간감을 준다. 지원하지 않으면 건너뛴다. */
@@ -20953,7 +20968,7 @@ class SoundEngine {
 
   playSfx(sfxId) {
     if (this._disposed || !SFX_IDS.includes(sfxId)) return;
-    if (!this.ctx || !this.sfxGain) return;
+    if (!this.ctx || !this.sfxGain || this._paused) return;
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
@@ -38666,6 +38681,11 @@ class GameApp {
   attachBrowser() {
     this.input.attach();
     this.mobileOverlay?.attach?.();
+    if (!this._visibilityBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      // 앱을 내리거나 탭을 바꾸면 소리도 멈춘다(안드로이드 앱은 화면이 가려져도 소리를 계속 낸다)
+      this._visibilityBound = true;
+      document.addEventListener('visibilitychange', () => this.soundEngine.setPaused?.(document.visibilityState === 'hidden'));
+    }
     if (typeof globalThis !== 'undefined') {
       globalThis.__GAME__ = this.getDebugApi();
     }

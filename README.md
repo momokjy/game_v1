@@ -107,6 +107,7 @@
 - **Windows**: [`play.bat`](play.bat)을 더블클릭합니다.
 - **직접 열기**: [`index.html`](index.html)을 Chrome이나 Edge로 엽니다.
 - **로컬 서버**: `npm start` 후 `http://127.0.0.1:3000` (`PORT` 환경 변수로 변경)
+- **안드로이드 시험 앱**: 만드는 법과 설치하는 법은 [`android/README.md`](android/README.md)에 있습니다.
 
 저장은 브라우저 안에 남습니다. v8에서 저장한 기록도 이어서 할 수 있습니다.
 

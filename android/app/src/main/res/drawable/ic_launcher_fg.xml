@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 모양 아이콘은 108dp 가운데 72dp만 보인다. 그림을 90dp로 줄여 가운데 80%가 보이게 한다(웹 앱 아이콘의 안전 영역과 같다) -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/app_icon"
+    android:inset="8.33%" />
