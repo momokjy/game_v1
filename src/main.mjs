@@ -842,7 +842,7 @@ export class GameApp {
     if (scene === SCENES.TITLE) {
       if (uiOffsetX > 0) {
         const titleImg = this.renderer.getTitleBgImage();
-        this.renderer.drawWidescreenBackdrop(titleImg?.complete && titleImg.naturalWidth > 0 ? titleImg : null, { soft: true });
+        this.renderer.drawWidescreenBackdrop(titleImg?.complete && titleImg.naturalWidth > 0 ? titleImg : null, { soft: 48 });
       }
       withUiOffset(() => {
         this.menuUI.renderTitle(displayCtx, this.gameState, this.renderer, this.saveManager, this.elapsedTime);

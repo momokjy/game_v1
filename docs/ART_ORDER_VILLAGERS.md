@@ -1,8 +1,17 @@
-# 그림 주문서: 주민 얼굴 3장 (Google AI Studio용)
+# 그림 주문서: 주민 얼굴 (Google AI Studio용)
 
 Google AI Studio에서 직접 그림을 만들 때 보는 안내서입니다. 아래 프롬프트를 복사해 붙여 넣고, 받은 그림을 한 폴더에 모아 두면 됩니다. 크기 맞추기, 별 확인, 게임에 넣기는 Claude가 합니다. 방법은 [조연 초상화 주문서](ART_ORDER_SUPPORTING.md)와 같습니다.
 
 > **완료 (2026-12-24).** 3장을 모두 받아 별이 없는 것을 확인하고 448×448로 줄여 `art_extra/portraits/`에 새로 넣었습니다. 세 사람의 대화창에 새 얼굴이 나오는 것을 확인했습니다. 마을을 걷는 작은 그림의 옷 색도 얼굴에 맞췄습니다. 할머니는 연보라, 헬가는 포도주색이고, 베르타는 원래 초록 목도리라 그대로 뒀습니다. 헬가는 장로 집의 붉은 양탄자와 옷 색이 겹쳐 한 칸 왼쪽의 나무 바닥(탁자 앞)으로 옮겼습니다. 출처는 `art_extra/CREDITS.md`에 적었습니다.
+
+## 추가 주문: 마르코의 어머니 1장 (2026-12-24)
+
+마르코의 어머니는 도구상 마리나의 원화에 옷 색만 바꾼 모습입니다(`UPGRADE_V9.md` 7절). 그래서 대화창에 젊은 마리나의 얼굴이 나와, 스무 살 남짓한 아들보다 어머니가 더 어려 보입니다. 이 사람도 혼자 쓰는 그림 이름(`folk_mother`)이 있어서, 얼굴 그림을 넣기만 하면 대화창이 바뀝니다.
+
+- 만드는 법, 지킬 것, 설정은 아래 1~3번과 같습니다. 참고 그림은 올리지 않고, 비율은 1:1, 새 대화에서 만듭니다.
+- 프롬프트는 맨 아래 **4번**입니다. 별(✦)이 없는 그림을 골라 `c:\dev\game\v1\art_inbox\villagers\folk_mother.png`로 저장하고 Claude에게 알려 주세요.
+- 옷은 적갈색 원피스에 크림색 앞치마, 목에 작은 파란 손수건입니다. 마을 집 안을 걷는 작은 그림이 이미 적갈색이라 맞춘 것이고, 파란 손수건은 아들 마르코의 파란 목도리와 짝을 이룹니다. 머리와 눈은 마르코처럼 갈색입니다.
+- 할머니(연보라), 헬가(포도주색)와도 옷 색이 겹치지 않습니다.
 
 ## 왜 만드나
 
@@ -29,7 +38,7 @@ Google AI Studio에서 직접 그림을 만들 때 보는 안내서입니다. �
 | :--- | :--- |
 | 모델 | Nano Banana 3 (지난번과 같게) |
 | 해상도 | 2K |
-| 비율 | 3장 모두 **1:1** |
+| 비율 | 모두 **1:1** |
 | 대화 | 그림마다 **새 대화**에서 만듭니다 |
 | 참고 그림 | 올리지 않습니다 |
 
@@ -46,6 +55,7 @@ Google AI Studio에서 직접 그림을 만들 때 보는 안내서입니다. �
 | 1 | `folk_granny.png` | 뜨개질하는 할머니 | 엘름하트 마을, 장로의 집 근처 (**먼저 만들 한 장**) |
 | 2 | `folk_sister.png` | 장로 부인 헬가 | 엘름하트 장로의 집 |
 | 3 | `folk_guard_lady.png` | 항만 경비 베르타 | 리베른 항구, 은월 호수로 나가는 북쪽 길목 |
+| 4 | `folk_mother.png` | 마르코의 어머니 (추가 주문) | 엘름하트 마을, 마르코의 집 |
 
 2번 파일 이름은 헬가가 쓰는 그림 이름(`folk_sister`)을 그대로 따른 것입니다. 수녀 그림이 아닙니다.
 
@@ -96,4 +106,14 @@ Original artwork for a fantasy role-playing game. 1990s Japanese fantasy anime i
 Square character portrait for a dialogue box: head and shoulders, the face in the center, a little empty space above the head, looking at the viewer. Background: a smooth dark navy-blue gradient, with no objects.
 
 Subject: Berta, a guard of a harbor town, a woman in her early thirties, tough and good-humored. Dark auburn hair in a short braid falling over one shoulder from under a round steel helmet with its visor raised, a few freckles from the sea sun, hazel eyes and a confident, friendly grin. Steel plate armor with brown leather straps, a green scarf wrapped around the neck, and a small anchor emblem engraved on one shoulder plate.
+```
+
+### 4. 마르코의 어머니 — `folk_mother.png` (1:1, 참고 그림 없음, 추가 주문)
+
+```
+Original artwork for a fantasy role-playing game. 1990s Japanese fantasy anime illustration style: crisp dark-brown line art, two to three steps of cel shading with a subtle painterly texture, muted but rich colors, light from the upper left. No text, letters, signature, logo, watermark, frame or border anywhere in the image.
+
+Square character portrait for a dialogue box: head and shoulders, the face in the center, a little empty space above the head, looking at the viewer. Background: a smooth dark navy-blue gradient, with no objects.
+
+Subject: the mother of a young town guard in a frontier village, in her early fifties, warm and talkative, always a little worried about her son, with a teasing sense of humor. Brown hair with streaks of grey, gathered into a loose low bun with a few strands falling at the temples, honest brown eyes with laugh lines, and a fond, slightly exasperated smile. Sleeves rolled up. A russet-brown homespun dress with a cream linen apron, and a small blue kerchief tied around her neck.
 ```

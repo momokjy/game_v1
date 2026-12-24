@@ -1434,7 +1434,7 @@ export class BattleUI {
       else if (prediction.elemRelation === 'resist') notes.push('내성 ×0.65');
       for (const tag of prediction.tags || []) notes.push(typeof tag === 'string' ? tag : tag?.label || tag?.name || '');
       if (prediction.hasCombo) notes.push('연계');
-      if (prediction.pincer?.unit) notes.push(`협공 ${prediction.pincer.unit.name} +${prediction.pincer.amount}`);
+      if (prediction.pincer?.unit) notes.push(`${prediction.pincer.surround ? '에워싸기' : '협공'} ${prediction.pincer.unit.name} +${prediction.pincer.amount}`);
       if (prediction.delay > 0) notes.push(`차례 지연 ${prediction.delay}`);
       const noteLine = [...new Set(notes.filter(Boolean))].join(' · ');
       if (noteLine) line(wrapKoreanText(ctx, noteLine, 344)[0], 91, '#ffe4a0');
@@ -1886,7 +1886,7 @@ export class BattleUI {
       else if (p.flank === 'SIDE') tags.push('측면');
       if (p.elemRelation === 'weak') tags.push('약점');
       else if (p.elemRelation === 'resist') tags.push('내성');
-      if (p.pincer) tags.push('협공');
+      if (p.pincer) tags.push(p.pincer.surround ? '에워싸기' : '협공');
       if (p.hasCombo) tags.push('연계');
       if (p.knockInto && p.knockInto !== 'move') tags.push(p.knockInto === 'crash' ? '충돌' : TERRAIN_TYPES[p.knockInto]?.short || '밀치기');
       if (p.counter) tags.push('반격주의');

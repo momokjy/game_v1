@@ -66,7 +66,8 @@ export const SPRITE_VARIANTS = Object.freeze({
   folk_guard_red: { base: 'npc_guard', shift: 150, sat: 0.95, keepSkin: true },
   // 베르타 몫. 얼굴은 art_extra/portraits/folk_guard_lady.png이고, 초록 목도리가 필드 그림과 같다
   folk_guard_lady: { base: 'npc_guard', shift: -75, sat: 0.9, keepSkin: true },
-  folk_minstrel: { base: 'npc_bard', shift: 160, sat: 0.85, keepSkin: true },
+  // 주정뱅이 시인 몫. 엘렌 이야기를 하는 사람이라 엘렌 원화를 쓰지 않는다
+  folk_poet: { base: 'npc_priest', robe: [64, 112, 118], hue: 188, sat: 0.6, light: 0.88, keepSkin: true },
   folk_swordsman: { base: 'kaien', shift: 205, sat: 0.6, light: 0.92, keepSkin: true },
   folk_ranger: { base: 'aira', shift: 190, sat: 0.7, light: 0.95, keepSkin: true },
   folk_traveler: { base: 'raven', shift: 140, sat: 0.6, light: 1.08, keepSkin: true },

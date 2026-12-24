@@ -5,7 +5,7 @@ import { EQUIPMENT_SLOTS } from '../../core/constants.mjs';
 import { ITEMS } from '../../data/items.mjs';
 import { describeSetBonus, getSetProgress, GEAR_SETS, GEAR_KINDS } from '../../data/equipment.mjs';
 import { THEME_COLORS, FONT_FAMILY, drawBar, drawBevelButton, drawItemIconBox, drawTextShadow, drawWindow, getRarity, byInput, withKey } from '../uiTheme.mjs';
-import { SLOT_NAMES, drawGearCard, drawGearIcon, equipBest, getCandidates, previewTotals, scoreGear } from '../gearView.mjs';
+import { SLOT_NAMES, diffGearFx, drawGearCard, drawGearIcon, equipBest, getCandidates, previewTotals, scoreGear, summarizeGearFx } from '../gearView.mjs';
 import { PANEL_H, PANEL_Y, drawCellCursor, drawGridScroll, drawHeroList, drawHint, gridMove, gridScroll, gridStart, registerGridScroll, registerHeroList } from './panelKit.mjs';
 
 const COLS = 8;
@@ -38,9 +38,12 @@ function wear(ui, state, hero, slot, cand) {
 }
 
 function runBest(ui, state, hero) {
+  const before = { ...(hero.equipment || {}) };
   const n = equipBest(state, hero, (slot, cand) => ui._equipCandidate(state, hero, slot, cand));
   ui._playSfx(n > 0 ? 'levelup' : 'cancel');
-  ui._showToast(n > 0 ? `${hero.name}의 장비 ${n}곳을 더 좋은 것으로 바꿨습니다` : '지금 장비가 가장 좋습니다', n === 0);
+  // 무엇이 달라졌는지 모르면 장비 효과를 지나치기 쉽다. 바뀐 특수 효과를 아래 한 줄로 알린다
+  const detail = n > 0 ? summarizeGearFx(diffGearFx(before, hero.equipment)) : '';
+  ui._showToast(n > 0 ? `${hero.name}의 장비 ${n}곳을 더 좋은 것으로 바꿨습니다` : '지금 장비가 가장 좋습니다', n === 0, { detail });
   ui.equipPickerOpen = false;
 }
 

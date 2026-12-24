@@ -349,3 +349,58 @@ test('v9 bosses of the side roads: talk, fight, and the world remembers', () => 
     assert.equal(s.inventory.key_old_locket, 1);
   });
 });
+
+test('v9 review: side areas say what can be done there, and the story goal stays one line below', async () => {
+  const { getFieldObjective, getGuidePoint, getLocalObjective, getObjective } = await import('../src/world/objective.mjs');
+  const state = createInitialGameState(getStarterParty());
+  Object.assign(state.flags, { introDone: true, ravenJoined: true });
+  const go = (mapId) => { state.world.mapId = mapId; state.world.x = 0; state.world.y = 0; };
+
+  // 이야기 목표가 있는 지도에서는 곁 목표를 내세우지 않는다
+  go('sylphid_woods');
+  assert.equal(getObjective(state).mapId, 'sylphid_woods');
+  assert.equal(getLocalObjective(state), null);
+
+  go('liberne_harbor');
+  const harbor = getFieldObjective(state);
+  assert.equal(harbor.local, true);
+  assert.match(harbor.text, /소매치기/);
+  assert.equal(harbor.main.text, getObjective(state).text);
+  const trg = MAPS.liberne_harbor.triggers.find((t) => t.id === 'trg_lib_pickpocket');
+  assert.deepEqual([getGuidePoint(state).x, getGuidePoint(state).y], [trg.x + 1, trg.y]);
+
+  state.flags.garretMet = true;
+  const ware = MAPS.liberne_harbor.portals.find((p) => p.id === 'pt_lib_ware');
+  assert.deepEqual([getGuidePoint(state).x, getGuidePoint(state).y], [ware.x, ware.y]);
+
+  go('lib_warehouse');
+  assert.match(getLocalObjective(state).text, /겨뤄/);
+  state.flags.garretBeaten = true;
+  assert.equal(getLocalObjective(state).x, null, 'the locket is elsewhere, so only words, no needle');
+  assert.equal(getGuidePoint(state).local, undefined, 'the needle goes back to the story');
+  state.inventory.key_old_locket = 1;
+  assert.match(getLocalObjective(state).text, /로켓/);
+
+  state.flags.garretJoined = true;
+  go('liberne_harbor');
+  assert.equal(getLocalObjective(state), null, 'nothing left here: the story goal again');
+  assert.equal(getFieldObjective(state).local, undefined);
+
+  go('old_mine');
+  assert.match(getLocalObjective(state).text, /대장장이/);
+  state.inventory.key_mine_key = 1;
+  assert.match(getLocalObjective(state).text, /열쇠로/);
+  state.flags.mineDoorOpen = true;
+  assert.match(getLocalObjective(state).text, /깊은 곳/);
+  state.flags.golemDefeated = true;
+  assert.equal(getLocalObjective(state), null);
+
+  // 모든 곁 목표 지점은 그 지도 안에 있다
+  for (const mapId of ['moon_lake', 'mist_swamp', 'old_mine_deep', 'ashen_ruins']) {
+    go(mapId);
+    Object.assign(state.flags, { treantDefeated: true, sanctumGateOpen: false });
+    const local = getLocalObjective(state);
+    if (!local || local.x === null) continue;
+    assert.ok(local.x >= 0 && local.y >= 0 && local.x < MAPS[mapId].width && local.y < MAPS[mapId].height, mapId);
+  }
+});

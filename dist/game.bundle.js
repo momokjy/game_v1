@@ -2702,9 +2702,9 @@ const ELMHEART_EXTRA = {
   npcs: [
     folk('npc_elm_baker', '빵집 주인 소피', 'folk_baker', 8, 21, ['갓 구운 호밀빵이에요! …어머, 카이엔 아니니. 세리아도 많이 컸구나.', '남쪽 길을 넓힌 뒤로 손님이 늘었단다. 장터도 구경하고 가렴.'], {
       roam: 1.5, later: { valenDefeated: ['하늘이 맑아졌다며? 오늘 빵은 전부 공짜야!', '…농담이야. 반값.'], treantDefeated: ['숲에서 향기가 돌아왔어. 산딸기 파이를 다시 구울 수 있겠다!'] } }),
-    folk('npc_elm_kid1', '개구쟁이 톰', 'folk_girl_green', 16, 21, ['나 봤어! 호숫가에서 분홍색 슬라임을 봤다니까!', '푸딩 냄새를 맡으면 나온대. 여관 아주머니 푸딩이 최고야.'], { roam: 2, later: { mongleJoined: ['우와, 진짜 분홍 슬라임이다! 만져 봐도 돼?', ['몽글이', 'slime_pudding', '뽀잉? …뽀잉!', '♪']] } }),
+    folk('npc_elm_kid1', '개구쟁이 티나', 'folk_girl_green', 16, 21, ['나 봤어! 호숫가에서 분홍색 슬라임을 봤다니까!', '푸딩 냄새를 맡으면 나온대. 여관 아주머니 푸딩이 최고야.'], { roam: 2, later: { mongleJoined: ['우와, 진짜 분홍 슬라임이다! 만져 봐도 돼?', ['몽글이', 'slime_pudding', '뽀잉? …뽀잉!', '♪']] } }),
     folk('npc_elm_granny', '뜨개질하는 할머니', 'folk_granny', 27, 22, ['이 나이가 되면 바람만 맡아도 알아. 동쪽에서 쇠 비린내가 난다.', '폐광 쪽이지. 우리 영감이 거기서 일했단다. 문을 잠근 건 브론의 아버지였어.'], { later: { golemDefeated: ['골렘이 멈췄다고? …그 덩치가 우리 영감을 세 번이나 업고 나왔단다.', '고생 많았다고 전해 주렴. 아니, 이미 전해졌겠구나.'] } }),
-    folk('npc_elm_trainer', '훈련 교관 하겐', 'folk_captain', 33, 13, ['등 뒤를 잡으면 피해가 절반은 더 들어간다. 마주 보고 힘자랑하는 건 멋이지 전술이 아니야.', '아군이 적의 반대편에 서 있으면 협공이 터진다. 둘이 한 놈을 사이에 둬라.', '보스가 바닥을 물들이면? 피하든가, 터지기 전에 끊어 버려. 영창 막대를 다 깎으면 놈이 휘청한다.'], {
+    folk('npc_elm_trainer', '훈련 교관 하겐', 'folk_captain', 33, 13, ['등 뒤를 잡으면 피해가 절반은 더 들어간다. 마주 보고 힘자랑하는 건 멋이지 전술이 아니야.', '아군이 적의 반대편에 서 있으면 협공이 터진다. 둘이 한 놈을 사이에 둬라.', '마주 설 자리가 없으면 곁에라도 붙어라. 한 놈에게 둘이 붙어 있으면, 한 사람이 칠 때 옆 사람도 거든다.', '보스가 바닥을 물들이면? 피하든가, 터지기 전에 끊어 버려. 영창 막대를 다 깎으면 놈이 휘청한다.'], {
       eventId: 'trainer', dir: 'down', later: null }),
     folk('npc_elm_orchard', '과수원지기 벨로', 'folk_dockhand', 38, 16, ['사과는 아직 멀었어. 대신 떨어진 건 마음대로 주워 가.', '나무 사이에 누가 상자를 숨겨 놨더라고. 나는 못 본 걸로 하지.'], { roam: 1.2 }),
     folk('npc_elm_fruit', '과일 장수 미아', 'npc_merchant', 30, 24, ['리베른에서 올라온 귤이에요! 바닷바람 맛이 나죠?', '남쪽 은월 호수를 돌아가면 항구 마을이 나와요. 늑대만 조심하세요.'], {}),
@@ -2773,7 +2773,7 @@ const ELM_ROOMS = {
     ...indoor(9, 12), portals: out('elmheart_town', 'from_inn', 9, 12, '밖으로'),
     npcs: [
       folk('npc_inn_keeper', '여관 주인 로즈', 'folk_innkeeper', 9, 3, null, { eventId: 'inn_elm' }),
-      folk('npc_inn_bard', '주정뱅이 시인', 'folk_minstrel', 5, 7, ['엘렌 그 아이, 노래 한 줄을 잃어버린 뒤로 밤마다 광장에 나가더군.', '악보가 바람에 날려 동쪽 가도의 동굴로 들어갔다나. 딸꾹. 시인답게 잃어버렸어.'], { later: { ellenJoined: ['마지막 줄을 찾았다고? 들려줘, 아니, 들려주지 마. 아껴 둘래.'] } }),
+      folk('npc_inn_bard', '주정뱅이 시인', 'folk_poet', 5, 7, ['엘렌 그 아이, 노래 한 줄을 잃어버린 뒤로 밤마다 광장에 나가더군.', '악보가 바람에 날려 동쪽 가도의 동굴로 들어갔다나. 딸꾹. 시인답게 잃어버렸어.'], { later: { ellenJoined: ['마지막 줄을 찾았다고? 들려줘, 아니, 들려주지 마. 아껴 둘래.'] } }),
       folk('npc_inn_guest', '상인 호위', 'folk_swordsman', 8, 9, ['리베른까지 가는 호위 일이야. 요즘은 길보다 창고가 더 위험하대. 외눈 도둑이 있다더군.', '갑옷이 두꺼운 놈은 주문에 약하고, 주문쟁이는 칼에 약해. 장비가 많아지면 상대 봐 가며 갈아입어.'], {}),
     ],
     nodes: [search('sr_inn_pots', 16, 10, '화병', { gold: 48 }), search('sr_inn_barrel', 1, 10, '술통', { text: '포도주 냄새가 진하다. 세리아의 눈빛이 더 진하다.' }), search('sr_inn_shelf', 10, 2, '찬장', { item: 'it_feast' }), eventNode('ev_inn_hearth', 2, 3, '벽난로', 'hearth_talk', { action: '둘러앉기' })],
@@ -4301,6 +4301,9 @@ function getObjective(state) {
   if (!flags.postGame) return { mapId: null, text: '에스텔리아의 여명을 맞이했다', x: null, y: null };
   // 엔딩 뒤: 남은 이야기를 하나씩 가리킨다
   if (!flags.cryptKingDefeated) {
+    if (!flags.cryptRunesSolved && state?.world?.mapId === 'ashen_crypt') {
+      return at('ashen_crypt', '왕의 시를 읽고, 네 룬을 계절이 흐르는 순서로 깨우자', findById(MAPS.ashen_crypt.nodes, 'node_crypt_poem'));
+    }
     return at('ashen_crypt', '잿빛 유적 아래, 잠들지 못한 왕을 찾아가자', zoneCenter(findById(MAPS.ashen_crypt.triggers, 'trg_crypt_king')));
   }
   if (!flags.starMapFound) {
@@ -4308,6 +4311,73 @@ function getObjective(state) {
   }
   const best = state?.world?.tower?.best || 0;
   return at('trial_tower', best < 30 ? `시련의 탑을 올라 보자 (최고 ${best}층)` : '탑은 끝이 없다. 어디까지 오를 수 있을까', null);
+}
+
+/**
+ * 곁길에 들어섰을 때 그곳에서 할 수 있는 일. 이야기 목표가 다른 지도에 있을 때만 알린다.
+ * 할 일이 남지 않았으면 null. 지점이 없으면 글만 보이고 바늘은 이야기 목표를 가리킨다.
+ */
+function getLocalObjective(state) {
+  const here = state?.world?.mapId;
+  const map = here ? MAPS[here] : null;
+  if (!map || getObjective(state).mapId === here) return null;
+  const f = state?.flags || {};
+  const has = (id) => (state?.inventory?.[id] || 0) > 0;
+  const local = (text, point = null) => ({ ...at(here, text, point), local: true });
+  const node = (id) => findById(map.nodes, id);
+  const npc = (id) => findById(map.npcs, id);
+  const trigger = (id) => zoneCenter(findById(map.triggers, id));
+  const exit = (id) => findById(map.portals, id);
+
+  switch (here) {
+    case 'liberne_harbor':
+      if (!f.garretMet) return local('부두 어귀를 둘러보자. 외눈 소매치기가 나온다고 한다', trigger('trg_lib_pickpocket'));
+      if (!f.garretJoined) return local('지갑을 가져간 외눈의 사내는 부두 창고에 숨어 있다', exit('pt_lib_ware'));
+      return null;
+    case 'lib_warehouse':
+      if (!f.garretMet || f.garretJoined) return null;
+      if (!f.garretBeaten) return local('외눈의 가렛과 겨뤄 지갑을 되찾자', npc('npc_ware_garret'));
+      if (!has('key_old_locket')) return local('가렛의 로켓은 안개 늪의 마녀 그리멜다가 가지고 있다');
+      return local('늪에서 찾은 로켓을 가렛에게 돌려주자', npc('npc_ware_garret'));
+    case 'moon_lake':
+      if (!f.mongleJoined) {
+        return has('key_pudding')
+          ? local('호숫가의 분홍 슬라임에게 푸딩을 건네 보자', npc('npc_mongle'))
+          : local('분홍 슬라임은 푸딩을 좋아한다. 엘름하트 여관에서 구하자', npc('npc_mongle'));
+      }
+      if (!f.lakeQueenDefeated) return local('호수 한가운데에서 호수의 여왕 멜루네와 겨루자', trigger('trg_lake_queen'));
+      return null;
+    case 'old_mine':
+      if (f.golemDefeated) return null;
+      if (!f.mineDoorOpen) {
+        return has('key_mine_key')
+          ? local('브론에게 받은 열쇠로 안쪽 쇠문을 열자', node('ev_mine_door'))
+          : local('안쪽 쇠문이 잠겼다. 열쇠는 엘름하트 대장장이에게 있다', node('ev_mine_door'));
+      }
+      return local('열린 문 너머, 폐광 깊은 곳으로 내려가자', exit('pt_mine_deep'));
+    case 'old_mine_deep':
+      return f.golemDefeated ? null : local('수정 공동을 지키는 파수 골렘을 멈추자', trigger('trg_mine_golem'));
+    case 'mist_swamp':
+      if (!f.swampLanternsLit) return local('길잡이의 묘비를 읽고, 세 등불을 알맞은 순서로 밝히자', node('node_swamp_grave'));
+      if (!f.hagDefeated) return local('안개가 걷힌 북서쪽, 늪의 마녀가 사는 집을 찾아가자', trigger('trg_swamp_hag'));
+      return null;
+    case 'sylphid_woods':
+      return f.woodsSpiritPuzzleSolved ? null : local('비석의 노래를 읽고, 세 정령석을 차례대로 깨우자', node('node_woods_stele'));
+    case 'ashen_crypt':
+      if (!f.cryptRunesSolved) return local('왕의 시를 읽고, 네 룬을 계절 순서로 깨우자', node('node_crypt_poem'));
+      return f.cryptKingDefeated ? null : local('묘역 가장 깊은 곳, 잠들지 못한 왕을 찾아가자', trigger('trg_crypt_king'));
+    case 'ashen_ruins':
+      return f.ruinsResonanceSolved ? null : local('사방 공명의 석판을 읽고, 네 공명석을 모두 밝히자', node('node_ruins_plaque'));
+    default:
+      return null;
+  }
+}
+
+/** 필드 왼쪽 위에 보일 목표. 곁길에서는 그곳의 할 일을 먼저, 이야기 목표를 덧붙인다. */
+function getFieldObjective(state) {
+  const main = getObjective(state);
+  const local = getLocalObjective(state);
+  return local ? { ...local, main } : main;
 }
 
 /** 현재 지도에서 목표 지도로 가려면 다음에 밟아야 할 포탈. */
@@ -4333,6 +4403,8 @@ function findPortalToward(fromMapId, toMapId) {
  * @returns {{x:number,y:number,viaPortal:boolean,text:string}|null} 타일 좌표
  */
 function getGuidePoint(state) {
+  const local = getLocalObjective(state);
+  if (local && local.x !== null) return { x: local.x, y: local.y, viaPortal: false, text: local.text, local: true };
   const objective = getObjective(state);
   if (!objective.mapId || objective.x === null) return null;
   const here = state?.world?.mapId;
@@ -4344,6 +4416,8 @@ function getGuidePoint(state) {
 }
 
 __exports.getObjective = getObjective;
+__exports.getLocalObjective = getLocalObjective;
+__exports.getFieldObjective = getFieldObjective;
 __exports.findPortalToward = findPortalToward;
 __exports.getGuidePoint = getGuidePoint;
 
@@ -6030,7 +6104,7 @@ __exports.drawPortraitBox = drawPortraitBox;
 const { computeHeroTotalStats } = __require('src/core/contracts.mjs');
 const { EQUIPMENT_SLOTS } = __require('src/core/constants.mjs');
 const { ITEMS } = __require('src/data/items.mjs');
-const { GEAR_KINDS, GEAR_SETS, describeFx, describeSetBonus, describeStats, getBaseItemId, getSetProgress } = __require('src/data/equipment.mjs');
+const { GEAR_KINDS, GEAR_SETS, collectGearFx, describeFx, describeSetBonus, describeStats, getBaseItemId, getSetProgress } = __require('src/data/equipment.mjs');
 const { THEME_COLORS, FONT_FAMILY, drawItemIconBox, drawTextShadow, drawWindow, getItemAccentColor, getRarity, wrapKoreanText } = __require('src/ui/uiTheme.mjs');
 
 const SLOT_NAMES = Object.freeze({ weapon: '무기', head: '머리', armor: '갑옷', accessory: '장신구', relic: '성흔석' });
@@ -6103,6 +6177,33 @@ function equipBest(state, hero, swap) {
     }
   }
   return changed;
+}
+
+/**
+ * 장비를 갈아입기 전과 뒤의 특수 효과(세트 효과 포함)를 견준다.
+ * 새로 생기거나 값이 바뀐 효과는 gained, 사라진 효과는 lost에 사람이 읽을 문장으로 담는다.
+ */
+function diffGearFx(beforeEquipment, afterEquipment) {
+  const before = collectGearFx(beforeEquipment, ITEMS);
+  const after = collectGearFx(afterEquipment, ITEMS);
+  const gained = [];
+  const lost = [];
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const was = describeFx({ [key]: before[key] });
+    const now = describeFx({ [key]: after[key] });
+    if (JSON.stringify(was) === JSON.stringify(now)) continue;
+    // 값만 달라진 효과는 새 값만 알린다. 여러 갈래로 나뉘는 효과(속성·면역 등)는 빠진 갈래도 알린다
+    const multi = key === 'elem' || key === 'onHit' || key === 'immune' || key === 'elemGuard';
+    gained.push(...now.filter((t) => !was.includes(t)));
+    if (!now.length || multi) lost.push(...was.filter((t) => !now.includes(t)));
+  }
+  return { gained, lost };
+}
+
+/** diffGearFx 결과를 알림 한 줄로 줄인다. 바뀐 것이 없으면 빈 글. */
+function summarizeGearFx({ gained = [], lost = [] } = {}) {
+  const list = (arr) => (arr.length > 2 ? `${arr.slice(0, 2).join(', ')} 외 ${arr.length - 2}` : arr.join(', '));
+  return [gained.length ? `새 효과: ${list(gained)}` : '', lost.length ? `빠진 효과: ${list(lost)}` : ''].filter(Boolean).join('  ·  ');
 }
 
 function previewTotals(hero, slot, id) {
@@ -6243,6 +6344,8 @@ __exports.canEquip = canEquip;
 __exports.scoreGear = scoreGear;
 __exports.getCandidates = getCandidates;
 __exports.equipBest = equipBest;
+__exports.diffGearFx = diffGearFx;
+__exports.summarizeGearFx = summarizeGearFx;
 __exports.previewTotals = previewTotals;
 __exports.drawGearCard = drawGearCard;
 __exports.drawLootToast = drawLootToast;
@@ -6430,6 +6533,7 @@ const SKILL_LIST = [
   // 은월 호수의 여왕
   skill('sk_tidal_rows', '은빛 물마루', { ...cast, ...spell, element: 'ice', pattern: 'rows', power: 1.45, poise: 76, statusEffect: { id: 'slow', chance: 0.5, duration: 2 }, vfx: 'ice_shard', sfx: 'ice', castHint: '한 줄 옆으로 비켜라' }, '한 줄 걸러 거센 물결이 밀려온다.'),
   skill('sk_moonlit_court', '달빛 무도회', { ...cast, ...spell, element: 'holy', pattern: 'checker', power: 1.5, poise: 82, vfx: 'holy_beam', castHint: '빛이 비지 않은 칸으로 한 걸음' }, '바둑판처럼 달빛이 내리꽂힌다.'),
+  skill('sk_moon_tide', '달물결', { ...spell, element: 'ice', mpCost: 8, shape: 'cross', range: 3, power: 0.9, statusEffect: { id: 'slow', chance: 0.35, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '달빛 어린 물결이 십자로 번진다.'),
   skill('sk_queens_kiss', '여왕의 입맞춤', { ...spell, element: 'ice', mpCost: 8, range: 3, power: 1.4, healRatio: 0, statusEffect: { id: 'blind', chance: 0.4, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '차가운 물방울이 눈을 가린다.'),
   // 잿빛 왕
   skill('sk_kings_decree', '왕의 선고', { ...cast, pattern: 'marks', element: 'dark', power: 1.6, poise: 92, vfx: 'dark_mist', sfx: 'ult_ink', castHint: '서로 떨어져 서라' }, '지목된 자의 발밑에서 뼈창이 솟는다.'),
@@ -6464,7 +6568,8 @@ const ENEMY_LIST = [
   foe('slime_gold', '황금 슬라임', 5, [64, 0, 12, 60, 10, 60, 34, 4, 1], { elite: true, eva: 0.3, xp: 190, gold: 520, fleeAfter: 2, drops: [drop('mat_star_ore', 0.5), drop('it_elixir', 0.12)], lore: '금화를 삼킨 슬라임. 겁이 많아 금세 달아난다. 만난 것만으로도 운이 좋다.' }),
   foe('wolf_frost', '서리 늑대', 5, [196, 16, 33, 13, 14, 14, 24, 5, 1], { aiRole: 'flanker', weaknesses: ['fire'], resistances: ['ice'], skills: ['sk_frost_fang'], drops: [drop('mat_beast_hide', 0.4), drop('mat_beast_fang', 0.35)], lore: '달이 차면 호수로 내려온다. 발자국마다 서리가 남는다.' }),
   foe('wolf_alpha', '붉은 갈기', 6, [620, 30, 41, 17, 16, 16, 26, 5, 1], { elite: true, weaknesses: ['fire', 'holy'], resistances: ['ice'], skills: ['sk_frost_fang', 'sk_enemy_bite'], charge: { skillId: 'sk_pack_rush', openAfter: 1, cooldown: 3, poise: 58 }, gearPool: ['eq_wolf_hood', 'eq_wolf_coat', 'eq_wolf_fang'], xp: 170, gold: 260, drops: [drop('mat_beast_hide', 1), drop('mat_beast_fang', 1)], lore: '사냥꾼 셋이 쫓다가 셋 다 돌아와 활을 내려놓았다.' }),
-  foe('lake_queen', '호수의 여왕 멜루네', 6, [1500, 120, 34, 18, 45, 27, 23, 2, 3], { isBoss: true, width: 48, height: 48, weaknesses: ['lightning', 'fire'], resistances: ['ice'], skills: ['sk_queens_kiss', 'sk_slime_splash'], gearPool: ['eq_tidal_codex', 'eq_siren_harp', 'eq_moon_robe', 'eq_moon_pendant', 'eq_relic_tear'], xp: 360, gold: 620, drops: [drop('mat_moon_pearl', 1)], charge: { skillId: 'sk_tidal_rows', openAfter: 1, cooldown: 3, poise: 76 }, aiRole: 'boss', lore: '호수에 비친 달을 매일 밤 한 조각씩 먹고 자랐다.' }),
+  // 원거리 편성은 악몽에서도 지지 않았다. 슬라임 튀기기 대신 모여 선 이들을 함께 적시는 십자 주문(달물결)을 쓴다
+  foe('lake_queen', '호수의 여왕 멜루네', 6, [1500, 120, 34, 18, 45, 27, 23, 2, 3], { isBoss: true, width: 48, height: 48, weaknesses: ['lightning', 'fire'], resistances: ['ice'], skills: ['sk_queens_kiss', 'sk_moon_tide'], gearPool: ['eq_tidal_codex', 'eq_siren_harp', 'eq_moon_robe', 'eq_moon_pendant', 'eq_relic_tear'], xp: 360, gold: 620, drops: [drop('mat_moon_pearl', 1)], charge: { skillId: 'sk_tidal_rows', openAfter: 1, cooldown: 3, poise: 76 }, aiRole: 'boss', lore: '호수에 비친 달을 매일 밤 한 조각씩 먹고 자랐다.' }),
   // 폐광
   foe('goblin_miner', '고블린 광부', 4, [188, 12, 29, 16, 10, 11, 14, 3, 1], { weaknesses: ['holy', 'ice'], skills: ['sk_rock_throw'], drops: [drop('mat_iron_ore', 0.55)], lore: '광맥을 찾는 코만큼은 사람보다 낫다.' }),
   foe('goblin_shaman', '고블린 주술사', 5, [160, 60, 18, 12, 31, 18, 18, 3, 3], { aiRole: 'support', weaknesses: ['holy', 'physical'], resistances: ['dark'], skills: ['sk_hex_bolt', 'sk_war_drum'], drops: [drop('mat_mana_shard', 0.4), drop('it_ether_small', 0.25)], lore: '북을 치는 동안에는 아무도 그보다 크지 않다.' }),
@@ -6856,7 +6961,7 @@ const EVENTS = Object.freeze({
       !f.marcoJoined && '「경비대」 성문 근무자 마르코의 휴가 신청이 여섯 해째 반려됨. 사유: 본인이 거절.',
       !f.bronJoined && (f.golemDefeated ? '「대장간」 주인장이 짐을 싸고 있다는 소문. 확인 바람.' : '「대장간」 폐광 안쪽 문 열쇠는 대장장이 집안에서 보관 중. 함부로 들어가지 말 것.'),
       !f.ellenJoined && '「찾습니다」 노래의 마지막 줄이 적힌 악보. 바람에 날려 동쪽 가도의 폐광 쪽으로 감. — 엘렌',
-      !f.mongleJoined && '「목격담」 은월 호수 동쪽 갈대밭에서 분홍색 슬라임을 보았음! 푸딩 냄새를 좋아하는 듯. — 톰',
+      !f.mongleJoined && '「목격담」 은월 호수 동쪽 갈대밭에서 분홍색 슬라임을 보았음! 푸딩 냄새를 좋아하는 듯. — 티나',
       !f.garretJoined && '「리베른 소식」 항구에 외눈 소매치기가 나타남. 지갑을 조심할 것.',
       !f.alphaDefeated && '「경고」 은월 호수 서쪽에 붉은 갈기의 늑대 우두머리가 출몰.',
       !f.hagDefeated && '「경고」 실피드 숲 서쪽 길은 안개 늪으로 이어짐. 등불이 켜진 순서를 기억할 것.',
@@ -8249,7 +8354,8 @@ const SPRITE_VARIANTS = Object.freeze({
   folk_guard_red: { base: 'npc_guard', shift: 150, sat: 0.95, keepSkin: true },
   // 베르타 몫. 얼굴은 art_extra/portraits/folk_guard_lady.png이고, 초록 목도리가 필드 그림과 같다
   folk_guard_lady: { base: 'npc_guard', shift: -75, sat: 0.9, keepSkin: true },
-  folk_minstrel: { base: 'npc_bard', shift: 160, sat: 0.85, keepSkin: true },
+  // 주정뱅이 시인 몫. 엘렌 이야기를 하는 사람이라 엘렌 원화를 쓰지 않는다
+  folk_poet: { base: 'npc_priest', robe: [64, 112, 118], hue: 188, sat: 0.6, light: 0.88, keepSkin: true },
   folk_swordsman: { base: 'kaien', shift: 205, sat: 0.6, light: 0.92, keepSkin: true },
   folk_ranger: { base: 'aira', shift: 190, sat: 0.7, light: 0.95, keepSkin: true },
   folk_traveler: { base: 'raven', shift: 140, sat: 0.6, light: 1.08, keepSkin: true },
@@ -19384,8 +19490,55 @@ class Renderer {
     }
 
     // 모여야 하는 칸은 푸르게, 유일하게 안전한 문양은 금빛으로 알린다
+    // 위험 칸과 색만 다르면 헷갈린다. 한가운데에 방패를, 둘레에는 가운데를 가리키는 화살표를 그린다
+    const gatherCenters = normalizeCellList(battleEngine?.gatherCenters);
     for (const cell of normalizeCellList(battleEngine?.gatherTiles)) {
       drawCellHighlight(cell.x, cell.y, `rgba(60, 170, 255, ${(0.3 + pulse * 0.26).toFixed(2)})`, '#a8e4ff');
+      const home = gatherCenters.find((c) => Math.abs(c.x - cell.x) <= 1 && Math.abs(c.y - cell.y) <= 1);
+      if (!home || (home.x === cell.x && home.y === cell.y)) continue;
+      const dx = Math.sign(home.x - cell.x);
+      const dy = Math.sign(home.y - cell.y);
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const cx = BATTLE_ORIGIN_X + (cell.x + 0.5) * BATTLE_CELL_W + ux * (2 + pulse * 3);
+      const cy = BATTLE_ORIGIN_Y + (cell.y + 0.5) * BATTLE_CELL_H + uy * (2 + pulse * 3);
+      ctx.strokeStyle = '#eaf8ff';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - ux * 6 - uy * 6, cy - uy * 6 + ux * 6);
+      ctx.lineTo(cx + ux * 3, cy + uy * 3);
+      ctx.lineTo(cx - ux * 6 + uy * 6, cy - uy * 6 - ux * 6);
+      ctx.stroke();
+    }
+    for (const c of gatherCenters) {
+      if (c.x < 0 || c.x >= BATTLE_COLS || c.y < 0 || c.y >= BATTLE_ROWS) continue;
+      const cx = BATTLE_ORIGIN_X + (c.x + 0.5) * BATTLE_CELL_W;
+      const cy = BATTLE_ORIGIN_Y + (c.y + 0.5) * BATTLE_CELL_H;
+      const s = 1 + pulse * 0.08;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 13 * s);
+      ctx.lineTo(cx + 11 * s, cy - 8 * s);
+      ctx.lineTo(cx + 9 * s, cy + 5 * s);
+      ctx.lineTo(cx, cy + 13 * s);
+      ctx.lineTo(cx - 9 * s, cy + 5 * s);
+      ctx.lineTo(cx - 11 * s, cy - 8 * s);
+      ctx.closePath();
+      ctx.fillStyle = '#1d5f9e';
+      ctx.fill();
+      ctx.strokeStyle = '#eaf8ff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // 방패 안의 두 사람: 함께 선다는 뜻
+      ctx.fillStyle = '#eaf8ff';
+      for (const ox of [-4, 4]) {
+        ctx.beginPath();
+        ctx.arc(cx + ox, cy - 3, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(cx + ox - 3, cy + 1, 6, 5);
+      }
     }
     for (const cell of normalizeCellList(battleEngine?.safeTiles)) {
       drawCellHighlight(cell.x, cell.y, `rgba(255, 220, 110, ${(0.4 + pulse * 0.3).toFixed(2)})`, '#fff3b0');
@@ -19877,13 +20030,14 @@ class Renderer {
   // ---------- 2x Nearest-Neighbor Display Blit ----------
 
   /**
-   * 그림을 아주 작게 줄였다가 한 번 키워 둔다. 화면 크기로 늘려 그리면
-   * 인물이 겹쳐 보이지 않는 흐린 색 배경이 된다. 한 번에 크게 키우면 네모 무늬가 남아 두 번에 나눈다.
+   * 그림을 아주 작게(너비 smallW) 줄였다가 한 번 키워 둔다. 화면 크기로 늘려 그리면 흐린 배경이 된다.
+   * 작을수록 더 흐리다. 한 번에 크게 키우면 네모 무늬가 남아 두 번에 나눈다.
    */
-  _getSoftBackdrop(src) {
-    if (this._softBackdrop?.src === src) return this._softBackdrop.surface;
+  _getSoftBackdrop(src, smallW = 48) {
+    if (this._softBackdrop?.src === src && this._softBackdrop.smallW === smallW) return this._softBackdrop.surface;
+    const smallH = Math.round((smallW * 9) / 16);
     const mid = createSurface(192, 108);
-    const small = createSurface(48, 27);
+    const small = createSurface(smallW, smallH);
     const out = createSurface(192, 108);
     const mctx = mid?.getContext?.('2d');
     const sctx = small?.getContext?.('2d');
@@ -19892,16 +20046,20 @@ class Renderer {
     try {
       for (const c of [mctx, sctx, octx]) c.imageSmoothingEnabled = true;
       mctx.drawImage(src, 0, 0, 192, 108);
-      sctx.drawImage(mid, 0, 0, 48, 27);
+      sctx.drawImage(mid, 0, 0, smallW, smallH);
       octx.drawImage(small, 0, 0, 192, 108);
     } catch {
       return null;
     }
-    this._softBackdrop = { src, surface: out };
+    this._softBackdrop = { src, smallW, surface: out };
     return out;
   }
 
-  drawWidescreenBackdrop(bgDrawable = null, { soft = false } = {}) {
+  /**
+   * 넓은 화면에서 16:9 게임 화면 양옆을 채운다.
+   * soft에 너비(예: 48, 96)를 주면 그만큼 줄였다 키운 흐린 그림을 비율을 지켜 깐다. 주지 않으면 그대로 늘린다.
+   */
+  drawWidescreenBackdrop(bgDrawable = null, { soft = 0 } = {}) {
     if (!this.displayCtx || this.uiOffsetX <= 0) return;
     const ctx = this.displayCtx;
     const dw = this.displayWidth;
@@ -19913,7 +20071,7 @@ class Renderer {
 
     if (bgDrawable && typeof ctx.drawImage === 'function') {
       try {
-        const blurred = soft ? this._getSoftBackdrop(bgDrawable) : null;
+        const blurred = soft > 0 ? this._getSoftBackdrop(bgDrawable, soft) : null;
         if (blurred) {
           // 비율을 지킨 채 화면 너비에 맞추고 위아래를 잘라 낸다
           const h = (dw * 108) / 192;
@@ -19962,7 +20120,8 @@ class Renderer {
     }
 
     if (this.uiOffsetX > 0) {
-      this.drawWidescreenBackdrop(this._getBattleBackdrop(this._lastBattleTheme));
+      // 늘리면 나무와 울타리가 옆으로 퍼져 보인다. 장면이 이어져 보이도록 타이틀보다 덜 흐리게 깐다
+      this.drawWidescreenBackdrop(this._getBattleBackdrop(this._lastBattleTheme), { soft: 96 });
     }
     this.displayCtx.drawImage(
       this.virtualSurface,
@@ -22895,6 +23054,24 @@ function findPincerPartner(attacker, target, units = []) {
   )) || null;
 }
 
+/**
+ * 에워싸기 상대 찾기: 공격자가 대상에 붙어 칠 때, 대상 곁에 붙어 선 다른 같은 편 유닛.
+ * 마주 서지 않아도 된다. 여럿이면 힘이 가장 센 이. accept로 더 거를 수 있다(기절 등).
+ */
+function findSurroundPartner(attacker, target, units = [], accept = null) {
+  if (!attacker || !target) return null;
+  if (manhattan(attacker.col, attacker.row, target.col, target.row) !== 1) return null;
+  const team = getUnitTeam(attacker);
+  let best = null;
+  for (const u of units || []) {
+    if (!isUnitAlive(u) || isSameUnit(u, attacker) || isSameUnit(u, target) || getUnitTeam(u) !== team) continue;
+    if ((u.mov ?? 1) <= 0 || manhattan(u.col, u.row, target.col, target.row) !== 1) continue;
+    if (accept && !accept(u)) continue;
+    if (!best || (u.atk ?? 0) > (best.atk ?? 0)) best = u;
+  }
+  return best;
+}
+
 /** 적 한 명이 다음 차례에 이동 후 공격할 수 있는 모든 칸(위협 범위). */
 function getThreatTiles(grid, unit, units = []) {
   const reach = getReachableTiles(grid, unit, units);
@@ -22919,6 +23096,7 @@ __exports.getAoETiles = getAoETiles;
 __exports.computeFlankBonus = computeFlankBonus;
 __exports.getKnockbackDestination = getKnockbackDestination;
 __exports.findPincerPartner = findPincerPartner;
+__exports.findSurroundPartner = findSurroundPartner;
 __exports.getThreatTiles = getThreatTiles;
 
   });
@@ -24186,6 +24364,7 @@ const {
   isInBounds,
   tileKey,
   findPincerPartner,
+  findSurroundPartner,
 } = __require('src/combat/grid.mjs');
 const { getPatternPlan } = __require('src/combat/bossPatterns.mjs');
 const { BOSS_SCRIPTS } = __require('src/data/bossScripts.mjs');
@@ -25238,8 +25417,9 @@ function chooseHeroAutoAction(engine) {
       const prioScore = prioritySet.has(e) ? 35 : (priorityTargets !== enemies ? -40 : 0);
       const killScore = estDmg >= e.hp ? 85 : 0;
       const partner = findPincerPartner({ ...hero, col: tile.col, row: tile.row }, e, engine.units);
+      const side = partner ? null : findSurroundPartner({ ...hero, col: tile.col, row: tile.row }, e, engine.units);
       const score = estDmg + flankScore + prioScore + killScore + posScore +
-        (partner ? 24 : 0) + breakBonus(e, null, flank.flank, (e.weaknesses || []).includes(hero.element));
+        (partner ? 24 : side ? 12 : 0) + breakBonus(e, null, flank.flank, (e.weaknesses || []).includes(hero.element));
       if (score > bestScore) {
         bestScore = score;
         bestPlan = {
@@ -25339,6 +25519,7 @@ const {
   isInBounds,
   tileKey,
   findPincerPartner,
+  findSurroundPartner,
   getThreatTiles,
 } = __require('src/combat/grid.mjs');
 const {
@@ -25491,6 +25672,7 @@ class BattleEngine {
     this.ultimate = null;
     this.phaseCard = null;
     this.gatherTiles = [];
+    this.gatherCenters = [];
     this.safeTiles = [];
     this.summonCount = 0;
     this._strikeTally = null;
@@ -27407,18 +27589,26 @@ class BattleEngine {
   _refreshDangerTiles() {
     const seen = new Map();
     const gather = [];
+    const centers = [];
     const safe = [];
     for (const u of this.units) {
       if (u.hp <= 0 || !u.casting) continue;
       if (u.casting.safe) safe.push(...u.casting.safe);
       if (u.casting.shared) {
         gather.push(...u.casting.tiles);
+        const n = u.casting.tiles.length;
+        if (n > 0) {
+          const col = Math.round(u.casting.tiles.reduce((s, t) => s + t.col, 0) / n);
+          const row = Math.round(u.casting.tiles.reduce((s, t) => s + t.row, 0) / n);
+          centers.push({ col, row });
+        }
         continue;
       }
       for (const t of u.casting.tiles) seen.set(tileKey(t.col, t.row), { col: t.col, row: t.row });
     }
     this.telegraphedTiles = [...seen.values()];
     this.gatherTiles = gather; // 함께 나눠 받아야 하는 칸
+    this.gatherCenters = centers; // 그 무리의 한가운데. 화면에 방패를 그린다
     this.safeTiles = safe;
   }
 
@@ -28527,10 +28717,22 @@ class BattleEngine {
     return { mult, evaBonus: terrain.evaBonus, tags };
   }
 
-  _getPincerDamage(partner, target, lead = null) {
+  /** 본 타격을 따라 칠 동료: 마주 선 협공이 먼저, 없으면 대상 곁에 붙은 동료의 에워싸기(동료 편만). */
+  _findFollowupPartner(attacker, target) {
+    const awake = (u) => !this.hasStatus(u, 'stun');
+    const straight = findPincerPartner(attacker, target, this.units);
+    if (straight && awake(straight)) return { unit: straight, surround: false };
+    if (attacker.team !== 'hero') return null;
+    const side = findSurroundPartner(attacker, target, this.units, awake);
+    return side ? { unit: side, surround: true } : null;
+  }
+
+  _getPincerDamage(partner, target, lead = null, surround = false) {
     const atk = Math.max(safeNum(partner.atk, 10), Math.round(safeNum(partner.mag, 10) * 0.8));
     const bond = Math.max(partner.gear?.pincer || 0, lead?.gear?.pincer || 0);
-    return Math.max(1, Math.round((atk * 1.65 - safeNum(target.def, 8) * 0.85) * 0.42 * (1 + bond)));
+    // 동료의 협공은 적의 협공보다 세다(근접 편성 보상). 곁에서 거드는 에워싸기는 그 60%
+    const rate = (partner.team === 'hero' ? 0.55 : 0.42) * (surround ? 0.6 : 1);
+    return Math.max(1, Math.round((atk * 1.65 - safeNum(target.def, 8) * 0.85) * rate * (1 + bond)));
   }
 
   _canCounter(defender, attacker, skill, flankId, { gear = false } = {}) {
@@ -28587,15 +28789,19 @@ class BattleEngine {
     const critChance = attacker.turnBonus === 'crit' ? 1 : Math.min(0.95, safeNum(attacker.crit, 0.08) + flank.critBonus);
 
     const singleTarget = !skill || (skill.shape || 'single') === 'single';
-    const partner = !isMagic && singleTarget ? findPincerPartner(attacker, target, this.units) : null;
-    const pincer = partner && !this.hasStatus(partner, 'stun')
-      ? { unit: partner, amount: Math.max(1, Math.round(this._getPincerDamage(partner, target, attacker) * (armored ? 0.5 : 1))) }
+    const follow = !isMagic && singleTarget ? this._findFollowupPartner(attacker, target) : null;
+    const pincer = follow
+      ? {
+        unit: follow.unit,
+        surround: follow.surround,
+        amount: Math.max(1, Math.round(this._getPincerDamage(follow.unit, target, attacker, follow.surround) * (armored ? 0.5 : 1))),
+      }
       : null;
 
     let poise = 0;
     let willBreak = false;
     if (target.casting) {
-      poise = this._calcPoiseDamage(skill, { flank: flank.flank, elemMult, attacker }) + (pincer ? 12 : 0);
+      poise = this._calcPoiseDamage(skill, { flank: flank.flank, elemMult, attacker }) + (pincer ? (pincer.surround ? 8 : 12) : 0);
       willBreak = poise >= target.casting.poise;
     }
 
@@ -28821,26 +29027,29 @@ class BattleEngine {
   _resolveFollowups(attacker, target, skill, flankId, strikeOpts, hitCol, hitRow) {
     const pincerAllowed = !skill?.isMagic && (!skill || strikeOpts?.allowPincer);
     if (pincerAllowed && target.hp > 0 && target.col === hitCol && target.row === hitRow) {
-      const partner = findPincerPartner(attacker, target, this.units);
-      if (partner && !this.hasStatus(partner, 'stun')) {
-        const dealt = this._applyDamage(partner, target, this._getPincerDamage(partner, target, attacker), {
+      const follow = this._findFollowupPartner(attacker, target);
+      if (follow) {
+        const partner = follow.unit;
+        const dealt = this._applyDamage(partner, target, this._getPincerDamage(partner, target, attacker, follow.surround), {
           suppressFloatingText: true,
           isDot: true,
         });
-        gainCp(partner, 8);
+        gainCp(partner, follow.surround ? 6 : 8);
         if (attacker.team === 'hero') this.tactics.pincers += 1;
         this._pushFollowup({
           unit: partner,
           target,
           col: hitCol,
           row: hitRow,
-          text: `협공! -${dealt}`,
+          text: `${follow.surround ? '에워싸기' : '협공'}! -${dealt}`,
           color: '#ffb3f0',
           sfx: (partner.rng ?? 1) >= 3 ? 'bow' : 'slash',
           vfx: 'slash',
         });
-        this._log(`${partner.name}이(가) 협공! ${target.name}에게 ${dealt} 추가 피해!`);
-        if (target.hp > 0 && target.casting) this._damagePoise(target, 12, attacker);
+        this._log(follow.surround
+          ? `${partner.name}이(가) 곁에서 거든다! ${target.name}에게 ${dealt} 추가 피해!`
+          : `${partner.name}이(가) 협공! ${target.name}에게 ${dealt} 추가 피해!`);
+        if (target.hp > 0 && target.casting) this._damagePoise(target, follow.surround ? 8 : 12, attacker);
       }
     }
 
@@ -28850,7 +29059,8 @@ class BattleEngine {
       attacker.hp > 0 && this._canCounter(target, attacker, skill, flankId, { gear: true }) &&
       (target.defending || this.rng.chance(target.gear.counter))
     ) {
-      const raw = Math.max(1, Math.round((safeNum(target.atk, 10) * 1.65 - safeNum(attacker.def, 8) * 0.85) * 0.60));
+      // 동료의 반격은 적의 반격보다 세다(버티는 전열의 보상)
+      const raw = Math.max(1, Math.round((safeNum(target.atk, 10) * 1.65 - safeNum(attacker.def, 8) * 0.85) * (target.team === 'hero' ? 0.75 : 0.60)));
       const dealt = this._applyDamage(target, attacker, raw, { suppressFloatingText: true, isDot: true });
       if (target.team === 'hero') this.tactics.counters += 1;
       this._pushFollowup({
@@ -31817,7 +32027,7 @@ class BattleUI {
       else if (prediction.elemRelation === 'resist') notes.push('내성 ×0.65');
       for (const tag of prediction.tags || []) notes.push(typeof tag === 'string' ? tag : tag?.label || tag?.name || '');
       if (prediction.hasCombo) notes.push('연계');
-      if (prediction.pincer?.unit) notes.push(`협공 ${prediction.pincer.unit.name} +${prediction.pincer.amount}`);
+      if (prediction.pincer?.unit) notes.push(`${prediction.pincer.surround ? '에워싸기' : '협공'} ${prediction.pincer.unit.name} +${prediction.pincer.amount}`);
       if (prediction.delay > 0) notes.push(`차례 지연 ${prediction.delay}`);
       const noteLine = [...new Set(notes.filter(Boolean))].join(' · ');
       if (noteLine) line(wrapKoreanText(ctx, noteLine, 344)[0], 91, '#ffe4a0');
@@ -32269,7 +32479,7 @@ class BattleUI {
       else if (p.flank === 'SIDE') tags.push('측면');
       if (p.elemRelation === 'weak') tags.push('약점');
       else if (p.elemRelation === 'resist') tags.push('내성');
-      if (p.pincer) tags.push('협공');
+      if (p.pincer) tags.push(p.pincer.surround ? '에워싸기' : '협공');
       if (p.hasCombo) tags.push('연계');
       if (p.knockInto && p.knockInto !== 'move') tags.push(p.knockInto === 'crash' ? '충돌' : TERRAIN_TYPES[p.knockInto]?.short || '밀치기');
       if (p.counter) tags.push('반격주의');
@@ -33401,7 +33611,7 @@ const { EQUIPMENT_SLOTS } = __require('src/core/constants.mjs');
 const { ITEMS } = __require('src/data/items.mjs');
 const { describeSetBonus, getSetProgress, GEAR_SETS, GEAR_KINDS } = __require('src/data/equipment.mjs');
 const { THEME_COLORS, FONT_FAMILY, drawBar, drawBevelButton, drawItemIconBox, drawTextShadow, drawWindow, getRarity, byInput, withKey } = __require('src/ui/uiTheme.mjs');
-const { SLOT_NAMES, drawGearCard, drawGearIcon, equipBest, getCandidates, previewTotals, scoreGear } = __require('src/ui/gearView.mjs');
+const { SLOT_NAMES, diffGearFx, drawGearCard, drawGearIcon, equipBest, getCandidates, previewTotals, scoreGear, summarizeGearFx } = __require('src/ui/gearView.mjs');
 const { PANEL_H, PANEL_Y, drawCellCursor, drawGridScroll, drawHeroList, drawHint, gridMove, gridScroll, gridStart, registerGridScroll, registerHeroList } = __require('src/ui/panels/panelKit.mjs');
 
 const COLS = 8;
@@ -33434,9 +33644,12 @@ function wear(ui, state, hero, slot, cand) {
 }
 
 function runBest(ui, state, hero) {
+  const before = { ...(hero.equipment || {}) };
   const n = equipBest(state, hero, (slot, cand) => ui._equipCandidate(state, hero, slot, cand));
   ui._playSfx(n > 0 ? 'levelup' : 'cancel');
-  ui._showToast(n > 0 ? `${hero.name}의 장비 ${n}곳을 더 좋은 것으로 바꿨습니다` : '지금 장비가 가장 좋습니다', n === 0);
+  // 무엇이 달라졌는지 모르면 장비 효과를 지나치기 쉽다. 바뀐 특수 효과를 아래 한 줄로 알린다
+  const detail = n > 0 ? summarizeGearFx(diffGearFx(before, hero.equipment)) : '';
+  ui._showToast(n > 0 ? `${hero.name}의 장비 ${n}곳을 더 좋은 것으로 바꿨습니다` : '지금 장비가 가장 좋습니다', n === 0, { detail });
   ui.equipPickerOpen = false;
 }
 
@@ -35270,7 +35483,7 @@ const { getEpilogue } = __require('src/data/epilogues.mjs');
 const { computeClearRank } = __require('src/core/progression.mjs');
 const { QUESTS, getQuestProgress } = __require('src/data/quests.mjs');
 const { MAPS } = __require('src/data/maps.mjs');
-const { getGuidePoint, getObjective } = __require('src/world/objective.mjs');
+const { getFieldObjective, getGuidePoint } = __require('src/world/objective.mjs');
 const {
   FONT_FAMILY,
   THEME_COLORS,
@@ -35590,6 +35803,7 @@ class MenuUI {
     this.saveIndex = 0;
     this.saveActionMode = 0; // 0: save, 1: load (for manual slots)
     this.toastText = '';
+    this.toastDetail = '';
     this.toastTimer = 0;
     this.toastBad = false;
     this.titleConfirm = false; // 타이틀로 나가기 한 번 더 확인
@@ -35621,21 +35835,37 @@ class MenuUI {
     }
   }
 
-  _showToast(msg, bad = false) {
+  /** 잠깐 뜨는 알림. detail을 주면 그 아래 작은 글씨로 한 줄 더 쓰고 조금 더 오래 둔다. */
+  _showToast(msg, bad = false, { detail = '' } = {}) {
     this.toastText = msg ? fixJosa(msg) : msg;
-    this.toastTimer = 2.2;
+    this.toastDetail = detail ? fixJosa(detail) : '';
+    this.toastTimer = this.toastDetail ? 4.5 : 2.2;
     this.toastBad = bad;
   }
 
   _drawToast(ctx, x, y, w, h, fontSize) {
     if (!this.toastText) return;
-    drawBadgePill(ctx, x, y, w, h, this.toastText, {
+    const detail = this.toastDetail || '';
+    const extra = detail ? Math.round(fontSize * 1.25) : 0;
+    drawBadgePill(ctx, x, y - extra, w, h + extra, detail ? '' : this.toastText, {
       bgTop: this.toastBad ? '#6b2230' : '#1f5438',
       bgBot: this.toastBad ? '#33101a' : '#103020',
       borderColor: this.toastBad ? THEME_COLORS.negative : THEME_COLORS.positive,
       textColor: '#ffffff',
       fontSize,
     });
+    if (!detail) return;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold ${fontSize}px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, this.toastText, x + w / 2, y - extra + h * 0.42, '#ffffff');
+    const small = Math.max(12, fontSize - 3);
+    ctx.font = `${small}px ${FONT_FAMILY}`;
+    let line = detail;
+    while (line.length > 4 && ctx.measureText(line).width > w - 24) line = `${line.slice(0, -2)}…`;
+    drawTextShadow(ctx, line, x + w / 2, y + h - small * 0.95, '#cdeed8');
+    ctx.restore();
   }
 
   /** 마우스가 실제로 움직였을 때만 참. 가만히 둔 커서가 키보드 선택을 빼앗지 않게 한다. */
@@ -35691,7 +35921,10 @@ class MenuUI {
   _tickToast(dt) {
     if (this.toastTimer > 0) {
       this.toastTimer = Math.max(0, this.toastTimer - (dt || 0));
-      if (this.toastTimer === 0) this.toastText = '';
+      if (this.toastTimer === 0) {
+        this.toastText = '';
+        this.toastDetail = '';
+      }
     }
   }
 
@@ -36239,10 +36472,17 @@ class MenuUI {
 
     ctx.font = `13px ${FONT_FAMILY}`;
     const bearing = getGuideBearing(gameState);
-    const objLines = wrapKoreanText(ctx, `목표: ${getObjective(gameState).text}`, 390);
-    objLines.slice(0, 2).forEach((line, i) => {
-      drawTextShadow(ctx, line, 32, 50 + i * 18, THEME_COLORS.textPrimary);
-    });
+    const objective = getFieldObjective(gameState);
+    if (objective.local) {
+      // 곁길: 이곳에서 할 일을 먼저, 이야기 목표는 한 줄로 흐리게
+      drawTextShadow(ctx, wrapKoreanText(ctx, `이곳: ${objective.text}`, 390)[0], 32, 50, '#ffe4a0');
+      drawTextShadow(ctx, wrapKoreanText(ctx, `목표: ${objective.main.text}`, 390)[0], 32, 68, THEME_COLORS.textMuted);
+    } else {
+      const objLines = wrapKoreanText(ctx, `목표: ${objective.text}`, 390);
+      objLines.slice(0, 2).forEach((line, i) => {
+        drawTextShadow(ctx, line, 32, 50 + i * 18, THEME_COLORS.textPrimary);
+      });
+    }
 
     if (bearing) {
       ctx.font = `bold 13px ${FONT_FAMILY}`;
@@ -39184,7 +39424,7 @@ class GameApp {
     if (scene === SCENES.TITLE) {
       if (uiOffsetX > 0) {
         const titleImg = this.renderer.getTitleBgImage();
-        this.renderer.drawWidescreenBackdrop(titleImg?.complete && titleImg.naturalWidth > 0 ? titleImg : null, { soft: true });
+        this.renderer.drawWidescreenBackdrop(titleImg?.complete && titleImg.naturalWidth > 0 ? titleImg : null, { soft: 48 });
       }
       withUiOffset(() => {
         this.menuUI.renderTitle(displayCtx, this.gameState, this.renderer, this.saveManager, this.elapsedTime);

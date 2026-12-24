@@ -347,10 +347,10 @@ function resolveCurrentBattle(app, maxSteps = 1200) {
       app.step(1 / 60);
       break;
     } else if (eng.phase === 'DEFEAT') {
-      // v9: 강적에게는 질 수 있다. 패배 화면의 '재도전'으로 다시 붙는다
+      // v9: 강적에게는 질 수 있다. 패배 화면의 '재도전'으로 다시 붙고, 두 번 지면 사람처럼 난이도를 낮춰 붙는다
       retries += 1;
       assert.ok(retries <= 3, `Hero party kept losing to ${eng.groupId}`);
-      eng.retryBattle();
+      eng.retryBattle({ ease: retries >= 2 });
     } else {
       app.step(0.3);
     }

@@ -10,6 +10,7 @@ import {
   isInBounds,
   tileKey,
   findPincerPartner,
+  findSurroundPartner,
 } from './grid.mjs';
 import { getPatternPlan } from './bossPatterns.mjs';
 import { BOSS_SCRIPTS } from '../data/bossScripts.mjs';
@@ -1062,8 +1063,9 @@ export function chooseHeroAutoAction(engine) {
       const prioScore = prioritySet.has(e) ? 35 : (priorityTargets !== enemies ? -40 : 0);
       const killScore = estDmg >= e.hp ? 85 : 0;
       const partner = findPincerPartner({ ...hero, col: tile.col, row: tile.row }, e, engine.units);
+      const side = partner ? null : findSurroundPartner({ ...hero, col: tile.col, row: tile.row }, e, engine.units);
       const score = estDmg + flankScore + prioScore + killScore + posScore +
-        (partner ? 24 : 0) + breakBonus(e, null, flank.flank, (e.weaknesses || []).includes(hero.element));
+        (partner ? 24 : side ? 12 : 0) + breakBonus(e, null, flank.flank, (e.weaknesses || []).includes(hero.element));
       if (score > bestScore) {
         bestScore = score;
         bestPlan = {

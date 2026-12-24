@@ -2074,8 +2074,55 @@ export class Renderer {
     }
 
     // 모여야 하는 칸은 푸르게, 유일하게 안전한 문양은 금빛으로 알린다
+    // 위험 칸과 색만 다르면 헷갈린다. 한가운데에 방패를, 둘레에는 가운데를 가리키는 화살표를 그린다
+    const gatherCenters = normalizeCellList(battleEngine?.gatherCenters);
     for (const cell of normalizeCellList(battleEngine?.gatherTiles)) {
       drawCellHighlight(cell.x, cell.y, `rgba(60, 170, 255, ${(0.3 + pulse * 0.26).toFixed(2)})`, '#a8e4ff');
+      const home = gatherCenters.find((c) => Math.abs(c.x - cell.x) <= 1 && Math.abs(c.y - cell.y) <= 1);
+      if (!home || (home.x === cell.x && home.y === cell.y)) continue;
+      const dx = Math.sign(home.x - cell.x);
+      const dy = Math.sign(home.y - cell.y);
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const cx = BATTLE_ORIGIN_X + (cell.x + 0.5) * BATTLE_CELL_W + ux * (2 + pulse * 3);
+      const cy = BATTLE_ORIGIN_Y + (cell.y + 0.5) * BATTLE_CELL_H + uy * (2 + pulse * 3);
+      ctx.strokeStyle = '#eaf8ff';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - ux * 6 - uy * 6, cy - uy * 6 + ux * 6);
+      ctx.lineTo(cx + ux * 3, cy + uy * 3);
+      ctx.lineTo(cx - ux * 6 + uy * 6, cy - uy * 6 - ux * 6);
+      ctx.stroke();
+    }
+    for (const c of gatherCenters) {
+      if (c.x < 0 || c.x >= BATTLE_COLS || c.y < 0 || c.y >= BATTLE_ROWS) continue;
+      const cx = BATTLE_ORIGIN_X + (c.x + 0.5) * BATTLE_CELL_W;
+      const cy = BATTLE_ORIGIN_Y + (c.y + 0.5) * BATTLE_CELL_H;
+      const s = 1 + pulse * 0.08;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 13 * s);
+      ctx.lineTo(cx + 11 * s, cy - 8 * s);
+      ctx.lineTo(cx + 9 * s, cy + 5 * s);
+      ctx.lineTo(cx, cy + 13 * s);
+      ctx.lineTo(cx - 9 * s, cy + 5 * s);
+      ctx.lineTo(cx - 11 * s, cy - 8 * s);
+      ctx.closePath();
+      ctx.fillStyle = '#1d5f9e';
+      ctx.fill();
+      ctx.strokeStyle = '#eaf8ff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // 방패 안의 두 사람: 함께 선다는 뜻
+      ctx.fillStyle = '#eaf8ff';
+      for (const ox of [-4, 4]) {
+        ctx.beginPath();
+        ctx.arc(cx + ox, cy - 3, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(cx + ox - 3, cy + 1, 6, 5);
+      }
     }
     for (const cell of normalizeCellList(battleEngine?.safeTiles)) {
       drawCellHighlight(cell.x, cell.y, `rgba(255, 220, 110, ${(0.4 + pulse * 0.3).toFixed(2)})`, '#fff3b0');
@@ -2567,13 +2614,14 @@ export class Renderer {
   // ---------- 2x Nearest-Neighbor Display Blit ----------
 
   /**
-   * 그림을 아주 작게 줄였다가 한 번 키워 둔다. 화면 크기로 늘려 그리면
-   * 인물이 겹쳐 보이지 않는 흐린 색 배경이 된다. 한 번에 크게 키우면 네모 무늬가 남아 두 번에 나눈다.
+   * 그림을 아주 작게(너비 smallW) 줄였다가 한 번 키워 둔다. 화면 크기로 늘려 그리면 흐린 배경이 된다.
+   * 작을수록 더 흐리다. 한 번에 크게 키우면 네모 무늬가 남아 두 번에 나눈다.
    */
-  _getSoftBackdrop(src) {
-    if (this._softBackdrop?.src === src) return this._softBackdrop.surface;
+  _getSoftBackdrop(src, smallW = 48) {
+    if (this._softBackdrop?.src === src && this._softBackdrop.smallW === smallW) return this._softBackdrop.surface;
+    const smallH = Math.round((smallW * 9) / 16);
     const mid = createSurface(192, 108);
-    const small = createSurface(48, 27);
+    const small = createSurface(smallW, smallH);
     const out = createSurface(192, 108);
     const mctx = mid?.getContext?.('2d');
     const sctx = small?.getContext?.('2d');
@@ -2582,16 +2630,20 @@ export class Renderer {
     try {
       for (const c of [mctx, sctx, octx]) c.imageSmoothingEnabled = true;
       mctx.drawImage(src, 0, 0, 192, 108);
-      sctx.drawImage(mid, 0, 0, 48, 27);
+      sctx.drawImage(mid, 0, 0, smallW, smallH);
       octx.drawImage(small, 0, 0, 192, 108);
     } catch {
       return null;
     }
-    this._softBackdrop = { src, surface: out };
+    this._softBackdrop = { src, smallW, surface: out };
     return out;
   }
 
-  drawWidescreenBackdrop(bgDrawable = null, { soft = false } = {}) {
+  /**
+   * 넓은 화면에서 16:9 게임 화면 양옆을 채운다.
+   * soft에 너비(예: 48, 96)를 주면 그만큼 줄였다 키운 흐린 그림을 비율을 지켜 깐다. 주지 않으면 그대로 늘린다.
+   */
+  drawWidescreenBackdrop(bgDrawable = null, { soft = 0 } = {}) {
     if (!this.displayCtx || this.uiOffsetX <= 0) return;
     const ctx = this.displayCtx;
     const dw = this.displayWidth;
@@ -2603,7 +2655,7 @@ export class Renderer {
 
     if (bgDrawable && typeof ctx.drawImage === 'function') {
       try {
-        const blurred = soft ? this._getSoftBackdrop(bgDrawable) : null;
+        const blurred = soft > 0 ? this._getSoftBackdrop(bgDrawable, soft) : null;
         if (blurred) {
           // 비율을 지킨 채 화면 너비에 맞추고 위아래를 잘라 낸다
           const h = (dw * 108) / 192;
@@ -2652,7 +2704,8 @@ export class Renderer {
     }
 
     if (this.uiOffsetX > 0) {
-      this.drawWidescreenBackdrop(this._getBattleBackdrop(this._lastBattleTheme));
+      // 늘리면 나무와 울타리가 옆으로 퍼져 보인다. 장면이 이어져 보이도록 타이틀보다 덜 흐리게 깐다
+      this.drawWidescreenBackdrop(this._getBattleBackdrop(this._lastBattleTheme), { soft: 96 });
     }
     this.displayCtx.drawImage(
       this.virtualSurface,

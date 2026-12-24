@@ -195,3 +195,56 @@ test('v9 review: townsfolk talk like people, and Mongle keeps his own color', ()
   }
   assert.equal(getUltimate('ult_royal_bounce').tone, 'rose');
 });
+
+test('v9 review: a melee hit draws in the ally standing beside the same foe, weaker than a true pincer', async () => {
+  const { createBattleGrid, findPincerPartner, findSurroundPartner } = await import('../src/combat/grid.mjs');
+  const { engine, kaien } = startBattle('grp_road_slimes', { state: makeState(['kaien', 'marco', 'seria'], 6) });
+  const marco = engine.units.find((u) => u.sourceId === 'marco');
+  const [foe, other] = engine.units.filter((u) => u.team === 'enemy');
+  const place = (u, col, row, dir = u.dir) => Object.assign(u, { col, row, visualX: col, visualY: row, dir, statuses: [], defending: false, turnBonus: null });
+  for (const u of engine.units) if (![kaien, marco, foe, other].includes(u)) Object.assign(u, { hp: 0, alive: false });
+  engine.grid = createBattleGrid([], []);
+  place(kaien, 4, 2, 'right');
+  place(marco, 5, 3, 'up');
+  place(foe, 5, 2, 'left');
+  place(other, 9, 5);
+  Object.assign(foe, { hp: 900, maxHp: 900, eva: 0 });
+
+  assert.equal(findPincerPartner(kaien, foe, engine.units), null, 'Marco stands beside the foe, not across from Kaien');
+  assert.equal(findSurroundPartner(kaien, foe, engine.units), marco);
+  const forecast = engine._computeStrikePreview(kaien, foe);
+  assert.equal(forecast.pincer.unit, marco);
+  assert.equal(forecast.pincer.surround, true);
+  const across = engine._getPincerDamage(marco, foe, kaien);
+  assert.ok(forecast.pincer.amount < across && forecast.pincer.amount >= Math.floor(across * 0.55), 'beside is weaker than across');
+
+  // 적끼리는 곁에 서 있어도 따라 치지 않는다. 동료의 협공은 같은 힘의 적보다 세다
+  place(other, 4, 3);
+  assert.equal(engine._findFollowupPartner(other, kaien), null);
+  assert.ok(engine._getPincerDamage(marco, foe) > engine._getPincerDamage({ ...marco, team: 'enemy' }, foe));
+
+  place(other, 9, 5);
+  engine.activeUnit = kaien;
+  engine.phase = 'PLAYER_COMMAND';
+  engine.executeAttack(foe.col, foe.row);
+  assert.equal(engine.tactics.pincers, 1);
+  assert.ok(engine.battleLog.some((line) => line.includes('곁에서 거든다')));
+});
+
+test('v9 review: wearing the recommended gear says which special effects came and went', async () => {
+  const { diffGearFx, summarizeGearFx } = await import('../src/ui/gearView.mjs');
+  const { describeFx } = await import('../src/data/equipment.mjs');
+  const withFx = Object.values(ITEMS).filter((d) => d.type === 'equipment' && d.slot === 'weapon' && d.fx && describeFx(d.fx).length);
+  const [a, b] = [withFx[0], withFx.find((d) => JSON.stringify(describeFx(d.fx)) !== JSON.stringify(describeFx(withFx[0].fx)))];
+  assert.ok(a && b, 'two weapons with different effects');
+
+  const put = diffGearFx({}, { weapon: a.id });
+  assert.deepEqual(put.lost, []);
+  for (const line of describeFx(a.fx)) assert.ok(put.gained.includes(line), line);
+  const swap = diffGearFx({ weapon: a.id }, { weapon: b.id });
+  assert.ok(swap.gained.length > 0 || swap.lost.length > 0);
+  assert.deepEqual(diffGearFx({ weapon: a.id }, { weapon: a.id }), { gained: [], lost: [] });
+
+  assert.equal(summarizeGearFx({ gained: [], lost: [] }), '');
+  assert.equal(summarizeGearFx({ gained: ['가', '나', '다', '라'], lost: ['마'] }), '새 효과: 가, 나 외 2  ·  빠진 효과: 마');
+});
