@@ -12,6 +12,7 @@
  *   art_extra/title/title.png        타이틀 배경 (1280×720)
  *   art_extra/monsters/<적>.png      왼쪽을 보고 선 전신, 배경 투명 (512×512)
  *                     <적>_attack.png  공격·영창(_cast)·피격(_hit) 자세. 없으면 선 그림을 쓴다
+ *   art_extra/terrain/<조각>.png     전투 지형·장애물 조각, 배경 투명 (긴 쪽 240px). 이름은 src/gfx/terrainArt.mjs
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,6 +23,7 @@ import { ENEMIES } from '../src/data/enemies.mjs';
 import { HERO_DEFS } from '../src/data/heroes.mjs';
 import { SPRITE_VARIANTS } from '../src/gfx/spriteVariants.mjs';
 import { BATTLE_SCENES } from '../src/gfx/wildFx.mjs';
+import { TERRAIN_ART_IDS } from '../src/gfx/terrainArt.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
@@ -44,6 +46,7 @@ export const ART_SLOTS = Object.freeze({
   battles: { ids: new Set(['road', 'woods', 'ruins', 'sanctum', ...Object.keys(BATTLE_SCENES)]), min: [1280, 720], ratio: 16 / 9 },
   monsters: { ids: new Set(recolored.flatMap((id) => [id, `${id}_attack`, `${id}_cast`, `${id}_hit`])), min: [256, 256], clear: true },
   title: { ids: new Set(['title']), min: [960, 540], ratio: 16 / 9 },
+  terrain: { ids: new Set(TERRAIN_ART_IDS), min: [96, 48], clear: true },
 });
 
 /** PNG 머리글에서 크기와 투명 여부를 읽는다. 다른 형식은 크기를 확인하지 않는다. */

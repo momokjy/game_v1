@@ -35,6 +35,7 @@ import {
   getTerrainLift,
   getTintedSprite,
 } from './battlefieldFx.mjs';
+import { createTerrainArt } from './terrainArt.mjs';
 import { FOLLOWER_DRAW_SPACING_PX } from '../world/worldEngine.mjs';
 import {
   EDGE,
@@ -381,6 +382,19 @@ export class Renderer {
     if (!group) return null;
     const id = ids.find((i) => i && group[i]);
     return id ? this._loadCachedImage(`art:${slot}:${id}`, group[id]) : null;
+  }
+
+  /**
+   * 전투 지형·장애물 그림(art_extra/terrain) 찾기. 장소와 바닥 묶음이 같으면 같은 것을 돌려준다.
+   * 그림이 없는 조각은 null 을 돌려주어 지금처럼 코드 그림을 쓴다.
+   */
+  _getBattleTerrainArt(battleEngine, theme) {
+    const key = `${battleEngine?.backdrop || ''}|${theme}`;
+    if (this._terrainArt?.key !== key) {
+      const art = createTerrainArt((id) => this._getExtraArt('terrain', id), battleEngine?.backdrop, theme, this._getAssetScale());
+      this._terrainArt = { key, art };
+    }
+    return this._terrainArt.art;
   }
 
   /** 오의 컷인에 쓰는 큰 상반신 그림. 다 불러온 뒤에만 돌려준다. */
@@ -1992,7 +2006,8 @@ export class Renderer {
     // 지형 밑면(고지·수풀·물·불씨 등)
     const terrain = battleEngine?.grid?.terrain;
     if (terrain instanceof Map) {
-      for (const cell of terrain.values()) drawTerrainBase(ctx, cell, theme, time);
+      const terrainArt = this._getBattleTerrainArt(battleEngine, theme);
+      for (const cell of terrain.values()) drawTerrainBase(ctx, cell, theme, time, terrainArt);
     }
 
     if (hoverState?.showThreat && typeof battleEngine?.getThreatMap === 'function') {
@@ -2246,6 +2261,7 @@ export class Renderer {
     const renderItems = [];
     const animFrame = Math.floor(safeTime * 4) % 3;
 
+    const terrainArt = this._getBattleTerrainArt(battleEngine, theme);
     const obstacles = battleEngine?.obstacles || battleEngine?.grid?.obstacleList || [];
     for (const obs of obstacles) {
       if (!obs) continue;
@@ -2256,7 +2272,8 @@ export class Renderer {
         obs.decorId ||
         obs.type ||
         (theme === 'woods' ? 'tree_trunk' : theme === 'sanctum' ? 'pillar_base' : 'rock');
-      const dec = this._resolveDecorDrawable(decorId, animFrame);
+      const pic = terrainArt.obstacle(decorId);
+      const dec = pic ? { drawSrc: pic.src, width: pic.w, height: pic.h } : this._resolveDecorDrawable(decorId, animFrame);
       renderItems.push({
         kind: 'obstacle',
         gx,
@@ -2334,7 +2351,7 @@ export class Renderer {
     for (const item of renderItems) {
       if (item.kind === 'terrainFront') {
         if (silhouette) continue;
-        drawTerrainFront(ctx, item.cell, theme, safeTime);
+        drawTerrainFront(ctx, item.cell, theme, safeTime, terrainArt);
         continue;
       }
       const centerX = BATTLE_ORIGIN_X + (item.gx + 0.5) * BATTLE_CELL_W;

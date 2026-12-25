@@ -13958,6 +13958,13 @@ function drawSlimeFrame(ctx, isKing, dir, frameIdx, battleMode = null) {
 
   const rx = 10 + squish;
   const ry = Math.max(5, 9 - squish);
+  if (isKing) {
+    // 우두머리는 작은 슬라임이 뭉친 덩어리: 옆구리에 혹이 붙는다 (2026-12-25 새 원화에 맞춰 왕관을 뺌)
+    ellipseFill(ctx, cx - rx + 1, cy + 3, 5, 4, ramp[4]);
+    ellipseFill(ctx, cx + rx - 1, cy + 3, 5, 4, ramp[4]);
+    ellipseFill(ctx, cx - rx + 1, cy + 3, 4, 3, ramp[2]);
+    ellipseFill(ctx, cx + rx - 1, cy + 3, 4, 3, ramp[2]);
+  }
   ellipseFill(ctx, cx, cy, rx + 1, ry + 1, ramp[4]);
   ellipseFill(ctx, cx, cy, rx, ry, ramp[2]);
   ellipseFill(ctx, cx, cy - 1, rx - 2, ry - 2, ramp[1]);
@@ -13966,21 +13973,27 @@ function drawSlimeFrame(ctx, isKing, dir, frameIdx, battleMode = null) {
 
   if (dir !== 'up') {
     const off = dir === 'left' ? -2 : dir === 'right' ? 2 : 0;
-    const eyeCol = isKing ? PALETTE.gold[0] : '#ffffff';
     rect(ctx, cx - 4 + off, cy - 1, 2, 3, PALETTE.outlineDark);
     rect(ctx, cx + 2 + off, cy - 1, 2, 3, PALETTE.outlineDark);
-    px(ctx, cx - 4 + off, cy - 1, eyeCol);
-    px(ctx, cx + 2 + off, cy - 1, eyeCol);
+    px(ctx, cx - 4 + off, cy - 1, '#ffffff');
+    px(ctx, cx + 2 + off, cy - 1, '#ffffff');
+    if (isKing) {
+      // 성난 눈썹과 벌린 입
+      px(ctx, cx - 5 + off, cy - 3, PALETTE.outlineDark);
+      px(ctx, cx - 4 + off, cy - 2, PALETTE.outlineDark);
+      px(ctx, cx + 4 + off, cy - 3, PALETTE.outlineDark);
+      px(ctx, cx + 3 + off, cy - 2, PALETTE.outlineDark);
+      rect(ctx, cx - 1 + off, cy + 2, 3, 2, ramp[4]);
+    }
   }
 
   if (isKing) {
-    const crY = cy - ry - 4;
-    rect(ctx, cx - 6, crY, 12, 5, PALETTE.gold[4]);
-    rect(ctx, cx - 5, crY + 2, 10, 2, PALETTE.gold[1]);
-    px(ctx, cx - 5, crY, PALETTE.gold[0]);
-    px(ctx, cx, crY - 1, PALETTE.gold[0]);
-    px(ctx, cx + 4, crY, PALETTE.gold[0]);
-    px(ctx, cx, crY + 2, PALETTE.crimson[1]);
+    // 삼킨 단검 한 자루와 동전이 젤리 속에 비친다
+    rect(ctx, cx + 5, cy - 4, 1, 4, PALETTE.steel[2]);
+    px(ctx, cx + 5, cy - 5, PALETTE.steel[0]);
+    rect(ctx, cx + 4, cy, 3, 1, PALETTE.gold[3]);
+    px(ctx, cx - 6, cy + 3, PALETTE.gold[2]);
+    px(ctx, cx + 2, cy + 5, PALETTE.gold[2]);
   }
 
   if (battleMode === 'cast') {
@@ -16716,6 +16729,229 @@ __exports.ParticleSystem = ParticleSystem;
 
   });
 
+  // --- src/gfx/terrainArt.mjs ---
+  __define('src/gfx/terrainArt.mjs', function(__require, __exports) {
+/**
+ * 전투 지형·장애물 그림 (art_extra/terrain/).
+ * 그림이 있으면 battlefieldFx 와 렌더러가 칸 위에 얹고, 없으면 지금처럼 코드로 그린다.
+ * 크기는 모두 640×360 가상 픽셀 기준이다.
+ */
+const { createSurface } = __require('src/gfx/surface.mjs');
+
+/** 장소별 지형 묶음. 칸마다 고지대·엄폐물·물웅덩이·수풀 네 조각이 있다. */
+const TERRAIN_SETS = Object.freeze(['road', 'woods', 'ruins', 'sanctum']);
+const TERRAIN_PIECES = Object.freeze(['high', 'cover', 'water', 'grass']);
+/** 모든 장소가 같이 쓰는 조각. */
+const HAZARD_ART_IDS = Object.freeze(['ember', 'thorn']);
+const OBSTACLE_ART_IDS = Object.freeze(['rock', 'bush', 'pillar_base', 'tree_trunk', 'crate', 'barrel']);
+const TERRAIN_ART_IDS = Object.freeze([
+  ...TERRAIN_SETS.flatMap((set) => TERRAIN_PIECES.map((piece) => `${set}_${piece}`)),
+  ...HAZARD_ART_IDS,
+  ...OBSTACLE_ART_IDS,
+]);
+
+/**
+ * 전투 장소(battleEngine.backdrop)마다 쓰는 지형 묶음.
+ * 은월 호수의 바닥은 회색 돌이라 풀밭인 가도보다 유적 조각이 어울린다.
+ * 시련의 탑은 바닥이 밝은 대리석이라, 검은 돌로 된 성소 조각보다 밝은 회색 돌인 유적 조각이 어울린다.
+ */
+const TERRAIN_SET_BY_BACKDROP = Object.freeze({
+  field: 'road',
+  road: 'road',
+  lake: 'ruins',
+  woods: 'woods',
+  swamp: 'woods',
+  ruins: 'ruins',
+  mine: 'ruins',
+  crypt: 'ruins',
+  sanctum: 'sanctum',
+  tower: 'ruins',
+});
+
+function getTerrainSet(backdrop, theme) {
+  return TERRAIN_SET_BY_BACKDROP[backdrop] || (TERRAIN_SETS.includes(theme) ? theme : 'road');
+}
+
+/** 지형 종류(grid.terrain 의 type) → 그림 조각. 마법진(sigil)은 빛나는 선이라 코드로 그린다. */
+const PIECE_FOR_TYPE = Object.freeze({
+  high: 'high',
+  cover: 'cover',
+  water: 'water',
+  thicket: 'grass',
+  ember: 'ember',
+  thorn: 'thorn',
+});
+
+/**
+ * 칸(48×38)에 얹는 크기.
+ *  w / h      그릴 폭 또는 높이. 다른 쪽은 그림 비율을 따른다
+ *  ratio      그림이 이보다 납작하면(가로:세로가 크면) 세로로 늘려 이 비율에 가깝게 한다
+ *  maxStretch 세로로 늘리는 한도. 그림이 상하지 않을 만큼만 늘린다
+ *  maxH       이보다 높으면 통째로 줄인다 (엄폐물이 인물을 너무 가리지 않게)
+ *  drop       칸 아래 변에서 얼마나 내려 그릴지
+ *  front      인물 앞에 다시 그리는 아랫부분의 비율 (수풀·가시덤불이 발을 가린다)
+ */
+const PIECE_FIT = Object.freeze({
+  high: Object.freeze({ w: 52, ratio: 1.3, maxStretch: 1.35, drop: 2 }),
+  cover: Object.freeze({ w: 50, maxH: 26, drop: 1 }),
+  water: Object.freeze({ w: 50, ratio: 1.4, maxStretch: 1.45, drop: 0 }),
+  grass: Object.freeze({ w: 54, ratio: 1.55, maxStretch: 1.2, drop: 1, front: 0.45 }),
+  ember: Object.freeze({ w: 52, ratio: 1.45, maxStretch: 1.3, drop: 0 }),
+  thorn: Object.freeze({ w: 52, ratio: 1.6, maxStretch: 1.2, drop: 1, front: 0.45 }),
+});
+
+/** 장애물은 지금 그림(32×32)보다 조금 크게, 바닥에 발을 딛게 그린다. */
+const OBSTACLE_FIT = Object.freeze({
+  rock: Object.freeze({ w: 38 }),
+  bush: Object.freeze({ w: 42 }),
+  pillar_base: Object.freeze({ h: 46 }),
+  tree_trunk: Object.freeze({ w: 46 }),
+  crate: Object.freeze({ w: 34 }),
+  barrel: Object.freeze({ h: 36 }),
+});
+
+/**
+ * 조각 위에 덮는 색. 가도의 수풀은 풀밭 바닥과 색이 비슷해 조금 어둡고 진한 풀색을 덮는다.
+ * (canvas 의 filter 는 오래된 사파리에 없어서, 어디서나 되는 source-atop 칠하기를 쓴다)
+ */
+const PIECE_TONE = Object.freeze({
+  road_grass: 'rgba(18, 52, 14, 0.30)',
+});
+
+/** 수풀 밑에 까는 그늘. 바닥과 구별되게 한다. */
+const GRASS_SHADE = 'rgba(14, 40, 12, 0.42)';
+
+const half = (v) => Math.round(v * 2) / 2;
+
+/** 그림의 원래 크기(natW×natH)와 맞춤 규칙으로 그릴 크기(가상 px)를 정한다. */
+function fitPieceSize(fit, natW, natH) {
+  if (!fit || !(natW > 0) || !(natH > 0)) return null;
+  const aspect = natW / natH;
+  let w;
+  let h;
+  if (fit.h && !fit.w) {
+    h = fit.h;
+    w = h * aspect;
+  } else {
+    w = fit.w;
+    h = w / aspect;
+  }
+  if (fit.ratio && aspect > fit.ratio) h = Math.min(w / fit.ratio, h * (fit.maxStretch || 1));
+  if (fit.maxH && h > fit.maxH) {
+    w *= fit.maxH / h;
+    h = fit.maxH;
+  }
+  return { w: Math.max(1, half(w)), h: Math.max(1, half(h)) };
+}
+
+const scaledCache = new WeakMap();
+
+/**
+ * 그림을 그릴 크기(가상 px × assetScale)로 한 번만 줄여 둔다.
+ * 게임 화면은 점 그림이 번지지 않게 부드럽게 늘이기를 꺼 두었으므로, 붓 그림은 미리 부드럽게 줄여 1:1로 그린다.
+ * 그림이 아직 다 불러와지지 않았거나 그릴 판을 만들 수 없으면 null.
+ */
+function getScaledPiece(img, id, fit, assetScale = 2) {
+  if (!img || !fit) return null;
+  const natW = img.naturalWidth || img.width || 0;
+  const natH = img.naturalHeight || img.height || 0;
+  if (img.complete === false || !(natW > 0) || !(natH > 0)) return null;
+  const size = fitPieceSize(fit, natW, natH);
+  if (!size) return null;
+  const scale = Math.max(1, assetScale || 1);
+  const pw = Math.max(1, Math.round(size.w * scale));
+  const ph = Math.max(1, Math.round(size.h * scale));
+  const tone = PIECE_TONE[id] || '';
+  const key = `${pw}x${ph}:${tone}`;
+  let byKey = scaledCache.get(img);
+  if (!byKey) {
+    byKey = new Map();
+    scaledCache.set(img, byKey);
+  }
+  if (byKey.has(key)) return byKey.get(key);
+
+  // 반씩 줄여 가며 계단 없이 줄인다
+  let src = img;
+  let sw = natW;
+  let sh = natH;
+  while (sw / 2 >= pw && sh / 2 >= ph) {
+    const nw = Math.max(1, Math.round(sw / 2));
+    const nh = Math.max(1, Math.round(sh / 2));
+    const step = createSurface(nw, nh);
+    const sctx = step?.getContext?.('2d');
+    if (!sctx || typeof sctx.drawImage !== 'function') break;
+    sctx.imageSmoothingEnabled = true;
+    sctx.imageSmoothingQuality = 'high';
+    sctx.drawImage(src, 0, 0, nw, nh);
+    src = step;
+    sw = nw;
+    sh = nh;
+  }
+  const out = createSurface(pw, ph);
+  const octx = out?.getContext?.('2d');
+  if (!octx || typeof octx.drawImage !== 'function') {
+    byKey.set(key, null);
+    return null;
+  }
+  octx.imageSmoothingEnabled = true;
+  octx.imageSmoothingQuality = 'high';
+  octx.drawImage(src, 0, 0, pw, ph);
+  if (tone) {
+    octx.globalCompositeOperation = 'source-atop';
+    octx.fillStyle = tone;
+    octx.fillRect(0, 0, pw, ph);
+    octx.globalCompositeOperation = 'source-over';
+  }
+  const piece = { src: out, w: size.w, h: size.h, fit };
+  byKey.set(key, piece);
+  return piece;
+}
+
+/**
+ * 렌더러가 한 장면에서 쓰는 지형 그림 찾기.
+ * loadImage(id) 는 art_extra/terrain 의 그림(Image)을 돌려준다. 없으면 null.
+ */
+function createTerrainArt(loadImage, backdrop, theme, assetScale = 2) {
+  const set = getTerrainSet(backdrop, theme);
+  const get = (id, fit) => {
+    if (!fit) return null;
+    const img = loadImage(id);
+    return img ? getScaledPiece(img, id, fit, assetScale) : null;
+  };
+  return {
+    set,
+    /** 지형 칸의 조각. 그림이 없으면 null (코드로 그린다) */
+    piece(type) {
+      const key = PIECE_FOR_TYPE[type];
+      if (!key) return null;
+      const id = HAZARD_ART_IDS.includes(key) ? key : `${set}_${key}`;
+      return get(id, PIECE_FIT[key]);
+    },
+    /** 장애물 그림. 그림이 없으면 null (지금 그림을 쓴다) */
+    obstacle(decorId) {
+      return OBSTACLE_ART_IDS.includes(decorId) ? get(decorId, OBSTACLE_FIT[decorId]) : null;
+    },
+  };
+}
+
+__exports.TERRAIN_SETS = TERRAIN_SETS;
+__exports.TERRAIN_PIECES = TERRAIN_PIECES;
+__exports.HAZARD_ART_IDS = HAZARD_ART_IDS;
+__exports.OBSTACLE_ART_IDS = OBSTACLE_ART_IDS;
+__exports.TERRAIN_ART_IDS = TERRAIN_ART_IDS;
+__exports.TERRAIN_SET_BY_BACKDROP = TERRAIN_SET_BY_BACKDROP;
+__exports.getTerrainSet = getTerrainSet;
+__exports.PIECE_FOR_TYPE = PIECE_FOR_TYPE;
+__exports.PIECE_FIT = PIECE_FIT;
+__exports.OBSTACLE_FIT = OBSTACLE_FIT;
+__exports.PIECE_TONE = PIECE_TONE;
+__exports.GRASS_SHADE = GRASS_SHADE;
+__exports.fitPieceSize = fitPieceSize;
+__exports.getScaledPiece = getScaledPiece;
+__exports.createTerrainArt = createTerrainArt;
+
+  });
+
   // --- src/gfx/battlefieldFx.mjs ---
   __define('src/gfx/battlefieldFx.mjs', function(__require, __exports) {
 /**
@@ -16732,6 +16968,7 @@ const {
   BATTLE_ORIGIN_Y,
 } = __require('src/core/constants.mjs');
 const { createSurface } = __require('src/gfx/surface.mjs');
+const { GRASS_SHADE } = __require('src/gfx/terrainArt.mjs');
 
 const TAU = Math.PI * 2;
 
@@ -16933,10 +17170,12 @@ function drawEmber(ctx, rect, time, col, row) {
   }
 }
 
-function drawFlames(ctx, rect, time, col, row) {
+function drawFlames(ctx, rect, time, col, row, { count = 7, alpha = 1 } = {}) {
   const { x, y, w, h } = rect;
-  for (let i = 0; i < 7; i += 1) {
-    const fx = x + 8 + i * ((w - 16) / 6);
+  const prevAlpha = ctx.globalAlpha;
+  if (alpha < 1) ctx.globalAlpha = (prevAlpha ?? 1) * alpha;
+  for (let i = 0; i < count; i += 1) {
+    const fx = x + 8 + i * ((w - 16) / Math.max(1, count - 1));
     const t = time * 7 + i * 1.9 + col;
     const height = 7 + Math.abs(Math.sin(t)) * 6 + hash2(col, row, i) * 4;
     const base = y + h - 5 - (i % 3) * 5;
@@ -16953,6 +17192,7 @@ function drawFlames(ctx, rect, time, col, row) {
       }
     }
   }
+  if (alpha < 1) ctx.globalAlpha = prevAlpha ?? 1;
 }
 
 function drawThorns(ctx, rect, time, col, row, { front }) {
@@ -17043,10 +17283,137 @@ function drawCoverFront(ctx, rect, theme, col, row) {
   });
 }
 
-/** 유닛보다 먼저 그리는 지형 밑면. */
-function drawTerrainBase(ctx, cell, theme, time) {
+// ---------------------------------------------------------------------------
+// art_extra/terrain 의 그림 조각 (terrainArt.mjs). 조각이 없으면 아래의 코드 그림을 쓴다.
+// ---------------------------------------------------------------------------
+
+const snapHalf = (v) => Math.round(v * 2) / 2;
+
+/** 조각을 칸 가운데에 놓는다. 기본은 칸 아래 변에 발을 딛게, center 면 칸 높이의 가운데에. */
+function pieceBox(rect, pic, center = false) {
+  const drop = pic.fit?.drop || 0;
+  return {
+    x: snapHalf(rect.x + (rect.w - pic.w) / 2),
+    y: snapHalf(center ? rect.y + (rect.h - pic.h) / 2 + drop : rect.y + rect.h + drop - pic.h),
+    w: pic.w,
+    h: pic.h,
+  };
+}
+
+function drawPiece(ctx, pic, box) {
+  if (typeof ctx.drawImage === 'function') ctx.drawImage(pic.src, box.x, box.y, box.w, box.h);
+}
+
+/** 조각의 아랫부분만 다시 그려 인물의 발을 가린다. */
+function drawPieceLower(ctx, pic, box) {
+  if (typeof ctx.drawImage !== 'function') return;
+  const sw = pic.src.width;
+  const sh = pic.src.height;
+  const sy = Math.round(sh * (1 - (pic.fit?.front || 0.45)));
+  if (!(sw > 0) || !(sh > sy)) return;
+  const dh = (box.h * (sh - sy)) / sh;
+  ctx.drawImage(pic.src, 0, sy, sw, sh - sy, box.x, box.y + box.h - dh, box.w, dh);
+}
+
+function drawPieceShade(ctx, rect, color) {
+  if (typeof ctx.ellipse !== 'function' || typeof ctx.beginPath !== 'function') return;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(rect.x + rect.w / 2, rect.y + rect.h * 0.66, rect.w * 0.5, rect.h * 0.34, 0, 0, TAU);
+  ctx.fill();
+}
+
+/** 물웅덩이 위로 천천히 흐르는 물빛 두 줄과 가끔 반짝임. */
+function drawWaterGlints(ctx, box, time, col, row) {
+  for (let i = 0; i < 2; i += 1) {
+    const t = (time * (0.22 + i * 0.07) + hash2(col, row, i + 60)) % 1;
+    const a = Math.sin(t * Math.PI) * 0.5;
+    if (a < 0.04) continue;
+    const len = box.w * (0.12 + hash2(col, row, i + 62) * 0.08);
+    const lx = box.x + box.w * (0.24 + t * 0.4);
+    const ly = box.y + box.h * (0.4 + i * 0.2 + hash2(col, row, i + 64) * 0.06);
+    ctx.fillStyle = `rgba(226, 246, 255, ${a.toFixed(3)})`;
+    ctx.fillRect(snapHalf(lx), snapHalf(ly), snapHalf(len), 0.5);
+  }
+  if (Math.sin(time * 3 + col * 2.1 + row) > 0.6) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(snapHalf(box.x + box.w * (0.3 + hash2(col, row, 3) * 0.4)), snapHalf(box.y + box.h * (0.35 + hash2(col, row, 4) * 0.3)), 1.5, 1.5);
+  }
+}
+
+/** 불타는 땅의 금이 숨 쉬듯 밝아졌다 어두워진다. */
+function drawEmberPulse(ctx, box, time, col, row) {
+  if (typeof ctx.ellipse !== 'function' || typeof ctx.beginPath !== 'function') return;
+  const glow = 0.12 + Math.sin(time * 5 + col + row * 2) * 0.07;
+  const prev = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = `rgba(255, 110, 36, ${glow.toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(box.x + box.w / 2, box.y + box.h * 0.55, box.w * 0.4, box.h * 0.36, 0, 0, TAU);
+  ctx.fill();
+  ctx.globalCompositeOperation = prev || 'source-over';
+}
+
+function drawArtBase(ctx, cell, rect, pic, time) {
+  switch (cell.type) {
+    case 'high': {
+      const box = pieceBox(rect, pic);
+      ctx.fillStyle = 'rgba(4, 4, 12, 0.32)';
+      ctx.fillRect(rect.x + 3, box.y + box.h - 2, rect.w, 3);
+      drawPiece(ctx, pic, box);
+      break;
+    }
+    // 막는 물건은 인물 앞에 그리고, 뒤에는 그늘만 둔다
+    case 'cover': drawCoverBack(ctx, rect); break;
+    case 'water': {
+      const box = pieceBox(rect, pic, true);
+      drawPiece(ctx, pic, box);
+      drawWaterGlints(ctx, box, time, cell.col, cell.row);
+      break;
+    }
+    case 'thicket':
+      drawPieceShade(ctx, rect, GRASS_SHADE);
+      drawPiece(ctx, pic, pieceBox(rect, pic));
+      break;
+    case 'ember': {
+      const box = pieceBox(rect, pic, true);
+      drawPiece(ctx, pic, box);
+      drawEmberPulse(ctx, box, time, cell.col, cell.row);
+      break;
+    }
+    case 'thorn':
+      drawPieceShade(ctx, rect, 'rgba(34, 10, 44, 0.36)');
+      drawPiece(ctx, pic, pieceBox(rect, pic));
+      break;
+    default: break;
+  }
+}
+
+function drawArtFront(ctx, cell, rect, pic, time) {
+  switch (cell.type) {
+    case 'cover': drawPiece(ctx, pic, pieceBox(rect, pic)); break;
+    case 'thicket':
+    case 'thorn': drawPieceLower(ctx, pic, pieceBox(rect, pic)); break;
+    // 그림에 불길이 있으므로 움직이는 불꽃은 작게 몇 개만 더한다
+    case 'ember': drawFlames(ctx, rect, time, cell.col, cell.row, { count: 3, alpha: 0.5 }); break;
+    default: break;
+  }
+}
+
+/**
+ * 유닛보다 먼저 그리는 지형 밑면.
+ * art 는 terrainArt.createTerrainArt 가 만든 그림 찾기. 그 칸의 그림이 있으면 그림을 얹는다.
+ */
+function drawTerrainBase(ctx, cell, theme, time, art = null) {
   if (!cell) return;
   const rect = cellRect(cell.col, cell.row);
+  const pic = art?.piece?.(cell.type);
+  if (pic) {
+    ctx.save();
+    drawArtBase(ctx, cell, rect, pic, time);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   switch (cell.type) {
     case 'high': drawHighGround(ctx, rect, theme, cell.col, cell.row); break;
@@ -17066,9 +17433,16 @@ function drawTerrainBase(ctx, cell, theme, time) {
 }
 
 /** 유닛의 발을 가리는 앞쪽 지형. 엄폐물 뒤에 서 있다는 느낌을 준다. */
-function drawTerrainFront(ctx, cell, theme, time) {
+function drawTerrainFront(ctx, cell, theme, time, art = null) {
   if (!cell) return;
   const rect = cellRect(cell.col, cell.row);
+  const pic = art?.piece?.(cell.type);
+  if (pic) {
+    ctx.save();
+    drawArtFront(ctx, cell, rect, pic, time);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   switch (cell.type) {
     case 'thicket': drawGrassBlades(ctx, rect, time, cell.col, cell.row, { front: true }); break;
@@ -18762,6 +19136,7 @@ const {
   getTerrainLift,
   getTintedSprite,
 } = __require('src/gfx/battlefieldFx.mjs');
+const { createTerrainArt } = __require('src/gfx/terrainArt.mjs');
 const { FOLLOWER_DRAW_SPACING_PX } = __require('src/world/worldEngine.mjs');
 const {
   EDGE,
@@ -19108,6 +19483,19 @@ class Renderer {
     if (!group) return null;
     const id = ids.find((i) => i && group[i]);
     return id ? this._loadCachedImage(`art:${slot}:${id}`, group[id]) : null;
+  }
+
+  /**
+   * 전투 지형·장애물 그림(art_extra/terrain) 찾기. 장소와 바닥 묶음이 같으면 같은 것을 돌려준다.
+   * 그림이 없는 조각은 null 을 돌려주어 지금처럼 코드 그림을 쓴다.
+   */
+  _getBattleTerrainArt(battleEngine, theme) {
+    const key = `${battleEngine?.backdrop || ''}|${theme}`;
+    if (this._terrainArt?.key !== key) {
+      const art = createTerrainArt((id) => this._getExtraArt('terrain', id), battleEngine?.backdrop, theme, this._getAssetScale());
+      this._terrainArt = { key, art };
+    }
+    return this._terrainArt.art;
   }
 
   /** 오의 컷인에 쓰는 큰 상반신 그림. 다 불러온 뒤에만 돌려준다. */
@@ -20719,7 +21107,8 @@ class Renderer {
     // 지형 밑면(고지·수풀·물·불씨 등)
     const terrain = battleEngine?.grid?.terrain;
     if (terrain instanceof Map) {
-      for (const cell of terrain.values()) drawTerrainBase(ctx, cell, theme, time);
+      const terrainArt = this._getBattleTerrainArt(battleEngine, theme);
+      for (const cell of terrain.values()) drawTerrainBase(ctx, cell, theme, time, terrainArt);
     }
 
     if (hoverState?.showThreat && typeof battleEngine?.getThreatMap === 'function') {
@@ -20973,6 +21362,7 @@ class Renderer {
     const renderItems = [];
     const animFrame = Math.floor(safeTime * 4) % 3;
 
+    const terrainArt = this._getBattleTerrainArt(battleEngine, theme);
     const obstacles = battleEngine?.obstacles || battleEngine?.grid?.obstacleList || [];
     for (const obs of obstacles) {
       if (!obs) continue;
@@ -20983,7 +21373,8 @@ class Renderer {
         obs.decorId ||
         obs.type ||
         (theme === 'woods' ? 'tree_trunk' : theme === 'sanctum' ? 'pillar_base' : 'rock');
-      const dec = this._resolveDecorDrawable(decorId, animFrame);
+      const pic = terrainArt.obstacle(decorId);
+      const dec = pic ? { drawSrc: pic.src, width: pic.w, height: pic.h } : this._resolveDecorDrawable(decorId, animFrame);
       renderItems.push({
         kind: 'obstacle',
         gx,
@@ -21061,7 +21452,7 @@ class Renderer {
     for (const item of renderItems) {
       if (item.kind === 'terrainFront') {
         if (silhouette) continue;
-        drawTerrainFront(ctx, item.cell, theme, safeTime);
+        drawTerrainFront(ctx, item.cell, theme, safeTime, terrainArt);
         continue;
       }
       const centerX = BATTLE_ORIGIN_X + (item.gx + 0.5) * BATTLE_CELL_W;
