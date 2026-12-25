@@ -969,11 +969,13 @@
       color: #f7eedc;
     }
 
+    /* The banner shows on the title only. On phones it sits at the bottom
+       centre, between the stick and the A/B buttons, so it does not cover
+       the title plaque at the top. */
     @media (pointer: coarse), (max-width: 920px), (max-height: 560px) {
       .pwa-install-banner {
-        top: max(38px, calc(env(safe-area-inset-top) + 34px));
-        bottom: auto;
-        max-width: min(540px, calc(100vw - 20px));
+        bottom: max(6px, env(safe-area-inset-bottom));
+        max-width: min(540px, calc(100vw - 150px));
         padding: 4px 10px;
       }
     }
@@ -1081,7 +1083,7 @@
     </footer>
 
     <div id="pwa-install-banner" class="pwa-install-banner" role="region" aria-label="앱 전체화면 설치 안내" hidden>
-      <span id="pwa-banner-text" class="pwa-banner-text">홈 화면에 추가하면 주소창 없이 100% 전체화면으로 실행됩니다.</span>
+      <span id="pwa-banner-text" class="pwa-banner-text">홈 화면에 추가하면 주소창 없이 전체화면으로 실행됩니다.</span>
       <button id="btn-pwa-banner-action" class="mini-pill-btn install-pill" type="button">설치 방법</button>
       <button id="btn-pwa-banner-close" class="pwa-banner-close" type="button" aria-label="안내 닫기">✕</button>
     </div>

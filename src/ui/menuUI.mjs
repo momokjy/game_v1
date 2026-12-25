@@ -77,7 +77,14 @@ const TITLE_ENTRIES = Object.freeze([
   { id: 'controls', label: '조작 안내' },
   { id: 'backup', label: '저장 백업' },
 ]);
-const TITLE_ROW_Y = 404;
+// The title art has a red crystal at about x 870-950, y 60-200 and the
+// cathedral spires at about x 760-840 from y 230; the plaque stays left of
+// both. It starts at x 150 because on 16:9 phones the [screen settings] pill
+// sits over the game at about x 8-138, y 122-198.
+export const TITLE_LOGO_BOX = Object.freeze({ x: 150, y: 44, w: 680, h: 176 });
+// The last row ends at 602 so the phone install banner, pinned to the
+// bottom of the screen on the title, does not cover it.
+const TITLE_ROW_Y = 380;
 const TITLE_ROW_GAP = 58;
 
 const STAT_DELTA_KEYS = [
@@ -733,20 +740,23 @@ export class MenuUI {
       ctx.fillRect(ex, ey, r * 2, r * 2);
     }
 
-    // Ornate game logo plaque
-    drawWindow(ctx, 210, 88, 860, 210, { alpha: 0.88, filigree: true });
-    drawCrestRibbon(ctx, DISPLAY_WIDTH / 2, 88, 340, 'CHRONICLES OF ESTELLIA');
+    // Ornate game logo plaque. It sits in the empty sky on the left so the
+    // red crystal and the cathedral spires of the title art stay in view.
+    const lp = TITLE_LOGO_BOX;
+    const lcx = lp.x + lp.w / 2;
+    drawWindow(ctx, lp.x, lp.y, lp.w, lp.h, { alpha: 0.86, filigree: true });
+    drawCrestRibbon(ctx, lcx, lp.y, 340, 'CHRONICLES OF ESTELLIA');
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = `bold 15px ${FONT_FAMILY}`;
-    drawTextShadow(ctx, GAME_SUBTITLE.toUpperCase(), DISPLAY_WIDTH / 2, 136, THEME_COLORS.goldBright);
+    drawTextShadow(ctx, GAME_SUBTITLE.toUpperCase(), lcx, lp.y + 44, THEME_COLORS.goldBright);
 
-    ctx.font = `bold 44px ${FONT_FAMILY}`;
-    drawTextShadow(ctx, `《${GAME_TITLE}》`, DISPLAY_WIDTH / 2, 192, '#fff5d4', 'rgba(28, 6, 8, 0.96)');
+    ctx.font = `bold 40px ${FONT_FAMILY}`;
+    drawTextShadow(ctx, `《${GAME_TITLE}》`, lcx, lp.y + 96, '#fff5d4', 'rgba(28, 6, 8, 0.96)');
 
     ctx.font = `16px ${FONT_FAMILY}`;
-    drawTextShadow(ctx, '성흔을 지닌 이들의 여정 · 전술 스토리 RPG', DISPLAY_WIDTH / 2, 248, '#e6d4b8');
+    drawTextShadow(ctx, '성흔을 지닌 이들의 여정 · 전술 스토리 RPG', lcx, lp.y + 144, '#e6d4b8');
 
     // Menu buttons
     const hasSave = Boolean(saveManager && saveManager.hasAnySave());
