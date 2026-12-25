@@ -18,6 +18,7 @@
 7. **캐릭터·몬스터·소품 시트 11장**(`assets/sheets/`)도 같은 예외로 2026-12-23에 새로 만들어 넣었습니다. 주문 내용은 [ART_ORDER_SHEETS.md](ART_ORDER_SHEETS.md)에 있습니다. 이로써 게임 이름이 든 지시문으로 만든 원화는 모두 바뀌었습니다.
 8. **주민 얼굴 3장**(뜨개질하는 할머니, 장로 부인 헬가, 항만 경비 베르타)은 2026-12-24에 받아 넣었습니다. `assets/`의 원화를 바꾸지 않고 `art_extra/portraits/`에 새로 더한 그림입니다. 주문 내용은 [ART_ORDER_VILLAGERS.md](ART_ORDER_VILLAGERS.md)에 있습니다.
 9. **마르코의 어머니 얼굴 1장**도 2026-12-24에 같은 문서 4번으로 주문해 같은 날 받아 넣었습니다. 역시 `art_extra/portraits/`에 새로 더한 그림입니다.
+10. **전투 지형·장애물 6장과 슬라임 우두머리 1장**은 2026-12-25에 주문했고 아직 받지 않았습니다. 지형과 장애물은 `assets/`를 바꾸지 않고 `art_extra/terrain/`에 새로 더합니다. 슬라임 우두머리는 사용자가 허락해 `assets/sheets/bosses.png`의 왼쪽 위 칸만 바꾸는 예외입니다. 주문 내용은 [ART_ORDER_TERRAIN.md](ART_ORDER_TERRAIN.md)에 있습니다.
 
 ## 꼭 지킬 것
 

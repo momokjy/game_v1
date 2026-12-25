@@ -471,10 +471,10 @@ export class MobileOverlayController {
     }
     if (showBanner && this.els.pwaBannerText && this.els.pwaBannerAction) {
       if (hasPrompt) {
-        this.els.pwaBannerText.textContent = '앱으로 설치하면 주소창 없이 전체화면 · 오프라인으로 실행됩니다.';
+        this.els.pwaBannerText.textContent = '앱으로 설치하면 전체화면 · 오프라인으로 실행됩니다.';
         this.els.pwaBannerAction.textContent = '앱 설치';
       } else {
-        this.els.pwaBannerText.textContent = '브라우저 바 없이 100% 전체화면으로 실행하려면 홈 화면에 추가하세요.';
+        this.els.pwaBannerText.textContent = '홈 화면에 추가하면 주소창 없이 전체화면으로 실행됩니다.';
         this.els.pwaBannerAction.textContent = '설치 방법';
       }
     }
