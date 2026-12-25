@@ -853,6 +853,13 @@ function drawSlimeFrame(ctx, isKing, dir, frameIdx, battleMode = null) {
 
   const rx = 10 + squish;
   const ry = Math.max(5, 9 - squish);
+  if (isKing) {
+    // 우두머리는 작은 슬라임이 뭉친 덩어리: 옆구리에 혹이 붙는다 (2026-12-25 새 원화에 맞춰 왕관을 뺌)
+    ellipseFill(ctx, cx - rx + 1, cy + 3, 5, 4, ramp[4]);
+    ellipseFill(ctx, cx + rx - 1, cy + 3, 5, 4, ramp[4]);
+    ellipseFill(ctx, cx - rx + 1, cy + 3, 4, 3, ramp[2]);
+    ellipseFill(ctx, cx + rx - 1, cy + 3, 4, 3, ramp[2]);
+  }
   ellipseFill(ctx, cx, cy, rx + 1, ry + 1, ramp[4]);
   ellipseFill(ctx, cx, cy, rx, ry, ramp[2]);
   ellipseFill(ctx, cx, cy - 1, rx - 2, ry - 2, ramp[1]);
@@ -861,21 +868,27 @@ function drawSlimeFrame(ctx, isKing, dir, frameIdx, battleMode = null) {
 
   if (dir !== 'up') {
     const off = dir === 'left' ? -2 : dir === 'right' ? 2 : 0;
-    const eyeCol = isKing ? PALETTE.gold[0] : '#ffffff';
     rect(ctx, cx - 4 + off, cy - 1, 2, 3, PALETTE.outlineDark);
     rect(ctx, cx + 2 + off, cy - 1, 2, 3, PALETTE.outlineDark);
-    px(ctx, cx - 4 + off, cy - 1, eyeCol);
-    px(ctx, cx + 2 + off, cy - 1, eyeCol);
+    px(ctx, cx - 4 + off, cy - 1, '#ffffff');
+    px(ctx, cx + 2 + off, cy - 1, '#ffffff');
+    if (isKing) {
+      // 성난 눈썹과 벌린 입
+      px(ctx, cx - 5 + off, cy - 3, PALETTE.outlineDark);
+      px(ctx, cx - 4 + off, cy - 2, PALETTE.outlineDark);
+      px(ctx, cx + 4 + off, cy - 3, PALETTE.outlineDark);
+      px(ctx, cx + 3 + off, cy - 2, PALETTE.outlineDark);
+      rect(ctx, cx - 1 + off, cy + 2, 3, 2, ramp[4]);
+    }
   }
 
   if (isKing) {
-    const crY = cy - ry - 4;
-    rect(ctx, cx - 6, crY, 12, 5, PALETTE.gold[4]);
-    rect(ctx, cx - 5, crY + 2, 10, 2, PALETTE.gold[1]);
-    px(ctx, cx - 5, crY, PALETTE.gold[0]);
-    px(ctx, cx, crY - 1, PALETTE.gold[0]);
-    px(ctx, cx + 4, crY, PALETTE.gold[0]);
-    px(ctx, cx, crY + 2, PALETTE.crimson[1]);
+    // 삼킨 단검 한 자루와 동전이 젤리 속에 비친다
+    rect(ctx, cx + 5, cy - 4, 1, 4, PALETTE.steel[2]);
+    px(ctx, cx + 5, cy - 5, PALETTE.steel[0]);
+    rect(ctx, cx + 4, cy, 3, 1, PALETTE.gold[3]);
+    px(ctx, cx - 6, cy + 3, PALETTE.gold[2]);
+    px(ctx, cx + 2, cy + 5, PALETTE.gold[2]);
   }
 
   if (battleMode === 'cast') {
