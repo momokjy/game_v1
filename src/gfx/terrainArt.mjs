@@ -11,32 +11,91 @@ export const TERRAIN_PIECES = Object.freeze(['high', 'cover', 'water', 'grass'])
 /** 모든 장소가 같이 쓰는 조각. */
 export const HAZARD_ART_IDS = Object.freeze(['ember', 'thorn']);
 export const OBSTACLE_ART_IDS = Object.freeze(['rock', 'bush', 'pillar_base', 'tree_trunk', 'crate', 'barrel']);
+
+const freezePlace = ({ base, pieces, obstacles = {} }) => Object.freeze({
+  base,
+  pieces: Object.freeze(Object.fromEntries(Object.entries(pieces).map(([k, ids]) => [k, Object.freeze([...ids])]))),
+  obstacles: Object.freeze({ ...obstacles }),
+});
+
+/**
+ * 한 장소만 쓰는 조각 (docs/ART_ORDER_TERRAIN2.md). 있는 조각만 그 장소의 그림을 쓰고,
+ * 없는 조각은 base 묶음의 것을 빌려 쓴다 (폐광의 물웅덩이는 유적 조각).
+ *  pieces     조각 이름이 둘이면 칸 자리에 따라 번갈아 놓는다 (pickVariant)
+ *  obstacles  장애물 이름 → 그 장소의 그림. 막힘은 그대로이고 모습만 바뀐다
+ */
+export const PLACE_SETS = Object.freeze({
+  lake: freezePlace({
+    base: 'ruins',
+    pieces: { high: ['lake_high'], water: ['lake_water', 'lake_water2'], grass: ['lake_grass'] },
+  }),
+  mine: freezePlace({
+    base: 'ruins',
+    pieces: { high: ['mine_high'], cover: ['mine_cover'] },
+    obstacles: { rock: 'mine_rock', crate: 'mine_cart' },
+  }),
+  swamp: freezePlace({
+    base: 'woods',
+    pieces: { high: ['swamp_high'], water: ['swamp_water', 'swamp_water2'], grass: ['swamp_grass'] },
+  }),
+  tower: freezePlace({
+    base: 'ruins',
+    pieces: {
+      high: ['tower_high', 'tower_high2'],
+      cover: ['tower_cover', 'tower_cover2'],
+      water: ['tower_water'],
+      grass: ['tower_grass'],
+      ember: ['tower_ember'],
+      thorn: ['tower_thorn'],
+    },
+  }),
+});
+export const PLACE_ART_IDS = Object.freeze([...new Set(Object.values(PLACE_SETS).flatMap((place) => [
+  ...Object.values(place.pieces).flat(),
+  ...Object.values(place.obstacles),
+]))]);
+
 export const TERRAIN_ART_IDS = Object.freeze([
   ...TERRAIN_SETS.flatMap((set) => TERRAIN_PIECES.map((piece) => `${set}_${piece}`)),
   ...HAZARD_ART_IDS,
   ...OBSTACLE_ART_IDS,
+  ...PLACE_ART_IDS,
 ]);
 
 /**
  * 전투 장소(battleEngine.backdrop)마다 쓰는 지형 묶음.
- * 은월 호수의 바닥은 회색 돌이라 풀밭인 가도보다 유적 조각이 어울린다.
- * 시련의 탑은 바닥이 밝은 대리석이라, 검은 돌로 된 성소 조각보다 밝은 회색 돌인 유적 조각이 어울린다.
+ * 호수·폐광(수정 공동 포함)·늪·탑은 그 장소의 조각을 쓰고, 지하 묘지는 유적 조각을 빌려 쓴다.
  */
 export const TERRAIN_SET_BY_BACKDROP = Object.freeze({
   field: 'road',
   road: 'road',
-  lake: 'ruins',
+  lake: 'lake',
   woods: 'woods',
-  swamp: 'woods',
+  swamp: 'swamp',
   ruins: 'ruins',
-  mine: 'ruins',
+  mine: 'mine',
   crypt: 'ruins',
   sanctum: 'sanctum',
-  tower: 'ruins',
+  tower: 'tower',
 });
 
 export function getTerrainSet(backdrop, theme) {
   return TERRAIN_SET_BY_BACKDROP[backdrop] || (TERRAIN_SETS.includes(theme) ? theme : 'road');
+}
+
+/** 장소 묶음이 빌려 쓰는 기본 묶음. 기본 묶음이면 그대로. */
+export function getBaseSet(set) {
+  return PLACE_SETS[set]?.base || (TERRAIN_SETS.includes(set) ? set : 'road');
+}
+
+/**
+ * 모양이 n가지인 조각 가운데 이 칸에 놓을 것. 바둑판처럼 번갈아 놓아 이웃한 칸끼리는 모양이 다르고,
+ * 같은 칸에는 언제나 같은 모양이 놓인다.
+ */
+export function pickVariant(n, col = 0, row = 0) {
+  if (!(n > 1)) return 0;
+  const k = (Math.trunc(col) || 0) + (Math.trunc(row) || 0);
+  return ((k % n) + n) % n;
 }
 
 /** 지형 종류(grid.terrain 의 type) → 그림 조각. 마법진(sigil)은 빛나는 선이라 코드로 그린다. */
@@ -77,12 +136,32 @@ export const OBSTACLE_FIT = Object.freeze({
   barrel: Object.freeze({ h: 36 }),
 });
 
+/** 장소 그림으로 바꾼 장애물의 크기. 없으면 원래 장애물(OBSTACLE_FIT)의 크기. */
+export const PLACE_OBSTACLE_FIT = Object.freeze({
+  mine_cart: Object.freeze({ w: 40 }),
+});
+
+/** 얹을 때의 불투명도. 테두리 없는 물막은 밑의 바닥이 조금 비치게 한다. 없으면 1. */
+export const PIECE_ALPHA = Object.freeze({
+  lake_water: 0.86,
+  lake_water2: 0.86,
+  tower_water: 0.82,
+});
+
+/** 불타는 땅 조각 위에 코드가 더하는 불의 빛깔. 없으면 주황 불. 탑의 불은 보랏빛 마법의 불이다. */
+export const PIECE_FLAME = Object.freeze({
+  tower_ember: 'arcane',
+});
+
 /**
  * 조각 위에 덮는 색. 가도의 수풀은 풀밭 바닥과 색이 비슷해 조금 어둡고 진한 풀색을 덮는다.
  * (canvas 의 filter 는 오래된 사파리에 없어서, 어디서나 되는 source-atop 칠하기를 쓴다)
  */
 export const PIECE_TONE = Object.freeze({
   road_grass: 'rgba(18, 52, 14, 0.30)',
+  // 호수의 물막은 은빛이라 어두운 돌바닥 위에서 안개처럼 보인다. 짙은 물빛을 덮어 물로 읽히게 한다
+  lake_water: 'rgba(20, 50, 86, 0.40)',
+  lake_water2: 'rgba(20, 50, 86, 0.40)',
 });
 
 /** 수풀 밑에 까는 그늘. 바닥과 구별되게 한다. */
@@ -169,7 +248,7 @@ export function getScaledPiece(img, id, fit, assetScale = 2) {
     octx.fillRect(0, 0, pw, ph);
     octx.globalCompositeOperation = 'source-over';
   }
-  const piece = { src: out, w: size.w, h: size.h, fit };
+  const piece = { src: out, w: size.w, h: size.h, fit, alpha: PIECE_ALPHA[id] ?? 1, flame: PIECE_FLAME[id] || 'fire' };
   byKey.set(key, piece);
   return piece;
 }
@@ -180,6 +259,8 @@ export function getScaledPiece(img, id, fit, assetScale = 2) {
  */
 export function createTerrainArt(loadImage, backdrop, theme, assetScale = 2) {
   const set = getTerrainSet(backdrop, theme);
+  const place = PLACE_SETS[set] || null;
+  const base = getBaseSet(set);
   const get = (id, fit) => {
     if (!fit) return null;
     const img = loadImage(id);
@@ -187,16 +268,28 @@ export function createTerrainArt(loadImage, backdrop, theme, assetScale = 2) {
   };
   return {
     set,
-    /** 지형 칸의 조각. 그림이 없으면 null (코드로 그린다) */
-    piece(type) {
+    base,
+    /**
+     * 지형 칸의 조각. col·row 는 모양이 둘인 조각을 번갈아 놓는 데 쓴다.
+     * 장소 그림이 없으면 기본 묶음의 그림, 그것도 없으면 null (코드로 그린다)
+     */
+    piece(type, col = 0, row = 0) {
       const key = PIECE_FOR_TYPE[type];
       if (!key) return null;
-      const id = HAZARD_ART_IDS.includes(key) ? key : `${set}_${key}`;
-      return get(id, PIECE_FIT[key]);
+      const fit = PIECE_FIT[key];
+      const own = place?.pieces[key];
+      if (own?.length) {
+        const pic = get(own[pickVariant(own.length, col, row)], fit) || (own.length > 1 ? get(own[0], fit) : null);
+        if (pic) return pic;
+      }
+      return get(HAZARD_ART_IDS.includes(key) ? key : `${base}_${key}`, fit);
     },
     /** 장애물 그림. 그림이 없으면 null (지금 그림을 쓴다) */
     obstacle(decorId) {
-      return OBSTACLE_ART_IDS.includes(decorId) ? get(decorId, OBSTACLE_FIT[decorId]) : null;
+      if (!OBSTACLE_ART_IDS.includes(decorId)) return null;
+      const own = place?.obstacles[decorId];
+      const pic = own ? get(own, PLACE_OBSTACLE_FIT[own] || OBSTACLE_FIT[decorId]) : null;
+      return pic || get(decorId, OBSTACLE_FIT[decorId]);
     },
   };
 }

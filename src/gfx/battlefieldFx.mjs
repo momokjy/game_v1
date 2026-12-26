@@ -214,8 +214,15 @@ function drawEmber(ctx, rect, time, col, row) {
   }
 }
 
-function drawFlames(ctx, rect, time, col, row, { count = 7, alpha = 1 } = {}) {
+/** 움직이는 불의 빛깔. arcane 은 시련의 탑의 보랏빛 마법의 불 (속은 그림처럼 노랗다). */
+const FLAME_PALETTES = Object.freeze({
+  fire: Object.freeze({ tip: 'rgba(226, 58, 24, 0.78)', body: 'rgba(255, 112, 32, 0.88)', core: '#fff3bc', inner: '#ffcf52', glow: '255, 110, 36' }),
+  arcane: Object.freeze({ tip: 'rgba(150, 82, 226, 0.78)', body: 'rgba(196, 134, 255, 0.86)', core: '#fff3bc', inner: '#ffc768', glow: '176, 108, 255' }),
+});
+
+function drawFlames(ctx, rect, time, col, row, { count = 7, alpha = 1, palette = 'fire' } = {}) {
   const { x, y, w, h } = rect;
+  const pal = FLAME_PALETTES[palette] || FLAME_PALETTES.fire;
   const prevAlpha = ctx.globalAlpha;
   if (alpha < 1) ctx.globalAlpha = (prevAlpha ?? 1) * alpha;
   for (let i = 0; i < count; i += 1) {
@@ -228,10 +235,10 @@ function drawFlames(ctx, rect, time, col, row, { count = 7, alpha = 1 } = {}) {
       const sway = Math.sin(t + s * 0.7) * k * 2.2;
       const wide = 5 * (1 - k) + 0.5;
       const ly = base - height * (k + 1 / 6);
-      ctx.fillStyle = k > 0.66 ? 'rgba(226, 58, 24, 0.78)' : 'rgba(255, 112, 32, 0.88)';
+      ctx.fillStyle = k > 0.66 ? pal.tip : pal.body;
       ctx.fillRect(fx + sway - wide * 0.5, ly, wide, height / 6 + 0.5);
       if (k < 0.6) {
-        ctx.fillStyle = k < 0.3 ? '#fff3bc' : '#ffcf52';
+        ctx.fillStyle = k < 0.3 ? pal.core : pal.inner;
         ctx.fillRect(fx + sway - wide * 0.24, ly, wide * 0.48, height / 6 + 0.5);
       }
     }
@@ -345,7 +352,12 @@ function pieceBox(rect, pic, center = false) {
 }
 
 function drawPiece(ctx, pic, box) {
-  if (typeof ctx.drawImage === 'function') ctx.drawImage(pic.src, box.x, box.y, box.w, box.h);
+  if (typeof ctx.drawImage !== 'function') return;
+  const alpha = pic.alpha ?? 1;
+  const prev = ctx.globalAlpha;
+  if (alpha < 1) ctx.globalAlpha = (prev ?? 1) * alpha;
+  ctx.drawImage(pic.src, box.x, box.y, box.w, box.h);
+  if (alpha < 1) ctx.globalAlpha = prev ?? 1;
 }
 
 /** 조각의 아랫부분만 다시 그려 인물의 발을 가린다. */
@@ -386,12 +398,13 @@ function drawWaterGlints(ctx, box, time, col, row) {
 }
 
 /** 불타는 땅의 금이 숨 쉬듯 밝아졌다 어두워진다. */
-function drawEmberPulse(ctx, box, time, col, row) {
+function drawEmberPulse(ctx, box, time, col, row, palette = 'fire') {
   if (typeof ctx.ellipse !== 'function' || typeof ctx.beginPath !== 'function') return;
   const glow = 0.12 + Math.sin(time * 5 + col + row * 2) * 0.07;
+  const rgb = (FLAME_PALETTES[palette] || FLAME_PALETTES.fire).glow;
   const prev = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = `rgba(255, 110, 36, ${glow.toFixed(3)})`;
+  ctx.fillStyle = `rgba(${rgb}, ${glow.toFixed(3)})`;
   ctx.beginPath();
   ctx.ellipse(box.x + box.w / 2, box.y + box.h * 0.55, box.w * 0.4, box.h * 0.36, 0, 0, TAU);
   ctx.fill();
@@ -422,7 +435,7 @@ function drawArtBase(ctx, cell, rect, pic, time) {
     case 'ember': {
       const box = pieceBox(rect, pic, true);
       drawPiece(ctx, pic, box);
-      drawEmberPulse(ctx, box, time, cell.col, cell.row);
+      drawEmberPulse(ctx, box, time, cell.col, cell.row, pic.flame);
       break;
     }
     case 'thorn':
@@ -439,7 +452,7 @@ function drawArtFront(ctx, cell, rect, pic, time) {
     case 'thicket':
     case 'thorn': drawPieceLower(ctx, pic, pieceBox(rect, pic)); break;
     // 그림에 불길이 있으므로 움직이는 불꽃은 작게 몇 개만 더한다
-    case 'ember': drawFlames(ctx, rect, time, cell.col, cell.row, { count: 3, alpha: 0.5 }); break;
+    case 'ember': drawFlames(ctx, rect, time, cell.col, cell.row, { count: 3, alpha: 0.5, palette: pic.flame }); break;
     default: break;
   }
 }
@@ -451,7 +464,7 @@ function drawArtFront(ctx, cell, rect, pic, time) {
 export function drawTerrainBase(ctx, cell, theme, time, art = null) {
   if (!cell) return;
   const rect = cellRect(cell.col, cell.row);
-  const pic = art?.piece?.(cell.type);
+  const pic = art?.piece?.(cell.type, cell.col, cell.row);
   if (pic) {
     ctx.save();
     drawArtBase(ctx, cell, rect, pic, time);
@@ -480,7 +493,7 @@ export function drawTerrainBase(ctx, cell, theme, time, art = null) {
 export function drawTerrainFront(ctx, cell, theme, time, art = null) {
   if (!cell) return;
   const rect = cellRect(cell.col, cell.row);
-  const pic = art?.piece?.(cell.type);
+  const pic = art?.piece?.(cell.type, cell.col, cell.row);
   if (pic) {
     ctx.save();
     drawArtFront(ctx, cell, rect, pic, time);
