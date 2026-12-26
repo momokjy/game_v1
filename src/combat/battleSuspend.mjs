@@ -25,7 +25,7 @@ const UNIT_LINKED_KEYS = new Set(['script']);
 
 /** 전장의 진행을 담은 엔진 값. 모두 숫자·문자열·평범한 배열과 객체다. */
 const ENGINE_KEYS = [
-  'turnsTaken', 'maxDamageDealt', 'stolenItems', 'summonCount', 'crystalSpawnCount', 'tactics',
+  'turnsTaken', 'itemUses', 'maxDamageDealt', 'stolenItems', 'summonCount', 'crystalSpawnCount', 'tactics',
   'valenPhase2', 'telegraphedTiles', 'gatherTiles', 'gatherCenters', 'safeTiles', 'lastValenAction', 'coach',
 ];
 

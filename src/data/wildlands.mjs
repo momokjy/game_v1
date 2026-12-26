@@ -26,6 +26,7 @@ const SKILL_LIST = [
   skill('sk_war_drum', '북 울리기', { ...spell, mpCost: 10, targetType: 'ally', shape: 'all_allies', range: 9, minRange: 0, power: 0, buffEffect: { id: 'atk_up', duration: 3, value: 0.25 }, vfx: 'buff_red', sfx: 'guard' }, '북소리로 무리의 사기를 끌어올린다.'),
   skill('sk_bandit_volley', '몰래 쏘기', { range: 4, minRange: 2, power: 1.3, statusEffect: { id: 'poison', chance: 0.3, duration: 2 }, vfx: 'arrow_hit', sfx: 'bow' }, '풀숲에서 독화살을 쏜다.'),
   skill('sk_mimic_bite', '덥석', { power: 1.75, statusEffect: { id: 'stun', chance: 0.3, duration: 1 }, sfx: 'hit' }, '상자 뚜껑이 커다란 입으로 변한다.'),
+  skill('sk_hag_grasp', '도둑의 손', { ...spell, ...cast, element: 'dark', pattern: 'marks', power: 1.25, poise: 70, stealItemUse: true, vfx: 'dark_mist', castHint: '발밑의 손자국에서 비켜라 — 맞으면 가방을 털린다' }, '늪에서 뻗은 손이 저마다의 가방을 노린다. 맞은 사람마다 이번 전투에서 쓸 수 있는 아이템이 한 번 줄어든다.'),
   skill('sk_bog_curse', '늪의 저주', { ...spell, ...cast, element: 'dark', range: 6, power: 1.45, statusEffect: { id: 'poison', chance: 0.9, duration: 4 }, vfx: 'dark_mist', castHint: '초록 안개가 고인 칸을 비켜라' }, '3×3 범위를 독안개로 뒤덮는다.'),
   skill('sk_frost_cleave', '서리 가르기', { element: 'ice', shape: 'line4', range: 1, power: 1.3, statusEffect: { id: 'slow', chance: 0.4, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '얼어붙은 칼로 길게 벤다.'),
   skill('sk_zeal_slash', '광신의 일격', { element: 'fire', power: 1.45, statusEffect: { id: 'burn', chance: 0.5, duration: 2 }, vfx: 'fire_slash', sfx: 'fire' }, '제 몸까지 태우며 내리친다.'),
@@ -33,10 +34,11 @@ const SKILL_LIST = [
   // 폐광의 파수 골렘
   skill('sk_golem_quake', '갱도 울림', { ...cast, pattern: 'near', power: 1.75, poise: 84, statusEffect: { id: 'slow', chance: 0.6, duration: 2 }, vfx: 'earth', sfx: 'ult_stone', castHint: '골렘에게서 4칸 이상 떨어져라' }, '두 주먹으로 바닥을 내리쳐 둘레를 무너뜨린다.'),
   skill('sk_rockfall', '천장 붕괴', { ...cast, pattern: 'marks', power: 1.5, poise: 80, vfx: 'earth', sfx: 'ult_stone', castHint: '서로 떨어져 서라' }, '각자의 머리 위로 바위가 쏟아진다.'),
+  skill('sk_golem_cavein', '갱도 붕락', { ...cast, pattern: 'far', power: 1.6, poise: 84, vfx: 'earth', sfx: 'ult_stone', castHint: '골렘 곁만 무너지지 않는다' }, '멀리 떨어진 갱도부터 무너뜨려 침입자를 곁으로 몰아붙인다.'),
   skill('sk_golem_fist', '바위 주먹', { power: 1.4, range: 1, knockback: 1, vfx: 'hit', sfx: 'hit' }, '육중한 주먹으로 밀쳐 낸다.'),
   // 은월 호수의 여왕
-  skill('sk_tidal_rows', '은빛 물마루', { ...cast, ...spell, element: 'ice', pattern: 'rows', power: 1.45, poise: 76, statusEffect: { id: 'slow', chance: 0.5, duration: 2 }, vfx: 'ice_shard', sfx: 'ice', castHint: '한 줄 옆으로 비켜라' }, '한 줄 걸러 거센 물결이 밀려온다.'),
-  skill('sk_moonlit_court', '달빛 무도회', { ...cast, ...spell, element: 'holy', pattern: 'checker', power: 1.5, poise: 82, vfx: 'holy_beam', castHint: '달빛이 비치지 않는 칸으로 한 걸음' }, '바둑판처럼 달빛이 내리꽂힌다.'),
+  skill('sk_tidal_rows', '은빛 물마루', { ...cast, ...spell, element: 'ice', pattern: 'rows', power: 1.45, poise: 96, statusEffect: { id: 'slow', chance: 0.5, duration: 2 }, vfx: 'ice_shard', sfx: 'ice', castHint: '한 줄 옆으로 비켜라' }, '한 줄 걸러 거센 물결이 밀려온다.'),
+  skill('sk_moonlit_court', '달빛 무도회', { ...cast, ...spell, element: 'holy', pattern: 'checker', power: 1.5, poise: 104, vfx: 'holy_beam', castHint: '달빛이 비치지 않는 칸으로 한 걸음' }, '바둑판처럼 달빛이 내리꽂힌다.'),
   skill('sk_moon_tide', '달물결', { ...spell, element: 'ice', mpCost: 8, shape: 'cross', range: 3, power: 0.9, statusEffect: { id: 'slow', chance: 0.35, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '달빛 어린 물결이 십자로 번진다.'),
   skill('sk_queens_kiss', '여왕의 입맞춤', { ...spell, element: 'ice', mpCost: 8, range: 3, power: 1.4, healRatio: 0, statusEffect: { id: 'blind', chance: 0.4, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '차가운 물방울이 눈을 가린다.'),
   // 잿빛 왕
@@ -79,11 +81,11 @@ const ENEMY_LIST = [
   foe('goblin_shaman', '고블린 주술사', 5, [160, 60, 18, 12, 31, 18, 18, 3, 3], { aiRole: 'support', weaknesses: ['holy', 'physical'], resistances: ['dark'], skills: ['sk_hex_bolt', 'sk_war_drum'], drops: [drop('mat_mana_shard', 0.4), drop('it_ether_small', 0.25)], lore: '북을 치는 동안에는 아무도 그보다 크지 않다.' }),
   foe('crystal_shard', '깨어난 수정', 4, [150, 60, 18, 18, 30, 12, 16, 0, 4], { aiRole: 'turret', noLoot: true, weaknesses: ['physical'], resistances: ['ice', 'fire'], skills: ['sk_hex_bolt'], xp: 34, gold: 30, drops: [drop('mat_mana_shard', 0.5)], lore: '광부들의 노랫소리를 아직도 되풀이한다.' }),
   foe('mimic', '미믹', 6, [470, 20, 44, 22, 18, 18, 20, 3, 1], { elite: true, sureLoot: true, weaknesses: ['lightning', 'fire'], resistances: ['physical'], skills: ['sk_mimic_bite'], xp: 170, gold: 700, drops: [drop('mat_mana_shard', 1), drop('it_tonic_power', 0.5)], lore: '욕심을 먹고 산다. 배 속에는 이전 손님의 보물이 들어 있다.' }),
-  foe('mine_golem', '폐광의 파수 골렘', 6, [1580, 30, 48, 31, 16, 14, 13, 2, 1], { isBoss: true, width: 48, height: 56, weaknesses: ['lightning', 'ice'], resistances: ['fire'], skills: ['sk_golem_fist', 'sk_stone_slam'], gearPool: ['eq_golem_fist', 'eq_golem_plate', 'eq_golem_core'], xp: 360, gold: 640, drops: [drop('mat_golem_heart', 1)], charge: { skillId: 'sk_golem_quake', openAfter: 1, cooldown: 3, poise: 84 }, aiRole: 'boss', lore: '마지막 명령은 "아무도 다치지 않게 하라"였다. 그래서 아무도 들이지 않는다.' }),
+  foe('mine_golem', '폐광의 파수 골렘', 6, [1580, 30, 48, 31, 16, 14, 13, 2, 1], { isBoss: true, width: 48, height: 56, weaknesses: ['lightning', 'ice'], resistances: ['fire'], skills: ['sk_golem_fist', 'sk_stone_slam', 'sk_rock_throw'], gearPool: ['eq_golem_fist', 'eq_golem_plate', 'eq_golem_core'], xp: 360, gold: 640, drops: [drop('mat_golem_heart', 1)], charge: { skillId: 'sk_golem_quake', openAfter: 1, cooldown: 3, poise: 84 }, aiRole: 'boss', lore: '마지막 명령은 "아무도 다치지 않게 하라"였다. 그래서 아무도 들이지 않는다.' }),
   // 숲·늪
   foe('bandit_archer', '붉은 송곳니 궁수', 4, [138, 14, 28, 11, 10, 11, 18, 3, 4], { aiRole: 'ranged', minRng: 2, weaknesses: ['lightning'], skills: ['sk_bandit_volley'], drops: [drop('it_herb_medium', 0.3), drop('mat_beast_hide', 0.2)], lore: '두목 몰래 자기 몫을 화살통에 숨긴다.' }),
   foe('treant_bog', '늪에 잠긴 고목', 6, [320, 40, 35, 19, 28, 17, 15, 2, 2], { aiRole: 'bruiser', weaknesses: ['fire'], resistances: ['ice', 'dark'], skills: ['sk_treant_roots', 'sk_spore_cloud'], drops: [drop('it_panacea', 0.4), drop('mat_mana_shard', 0.2)], lore: '제 무게로 가라앉으면서도 지나가는 이에게 그늘을 내민다.' }),
-  foe('swamp_hag', '늪의 마녀 그리멜다', 7, [1050, 120, 24, 18, 48, 28, 27, 3, 4], { elite: true, aiRole: 'caster', weaknesses: ['holy', 'fire'], resistances: ['dark'], skills: ['sk_hex_bolt', 'sk_dark_lance', 'sk_enemy_heal'], charge: { skillId: 'sk_bog_curse', openAfter: 1, cooldown: 2, poise: 60 }, gearPool: ['eq_phantom_edge', 'eq_bandit_mask', 'eq_shadow_garb', 'eq_thief_gloves'], sureLoot: true, xp: 260, gold: 480, drops: [drop('mat_mana_shard', 1), drop('it_spirit_tonic', 0.7)], lore: '잃어버린 물건을 모은다. 돌려준 적은 한 번도 없다.' }),
+  foe('swamp_hag', '늪의 마녀 그리멜다', 7, [1050, 120, 24, 18, 48, 28, 27, 3, 4], { isBoss: true, width: 48, height: 48, aiRole: 'caster', weaknesses: ['holy', 'fire'], resistances: ['dark'], skills: ['sk_hex_bolt', 'sk_dark_lance', 'sk_enemy_heal'], charge: { skillId: 'sk_bog_curse', openAfter: 1, cooldown: 2, poise: 60 }, gearPool: ['eq_phantom_edge', 'eq_bandit_mask', 'eq_shadow_garb', 'eq_thief_gloves'], sureLoot: true, xp: 260, gold: 480, drops: [drop('mat_mana_shard', 1), drop('it_spirit_tonic', 0.7)], lore: '잃어버린 물건을 모은다. 돌려준 적은 한 번도 없다.' }),
   // 묘역·성소
   foe('skeleton_frost', '서리 맺힌 해골병', 8, [430, 24, 47, 24, 18, 18, 23, 3, 1], { weaknesses: ['fire', 'holy'], resistances: ['ice', 'dark'], skills: ['sk_frost_cleave'], drops: [drop('it_herb_medium', 0.35), drop('it_ice_bomb', 0.25)], lore: '왕의 마지막 겨울을 함께 난 근위병.' }),
   foe('cult_zealot', '성흔교단 광신도', 8, [370, 30, 50, 18, 30, 20, 29, 4, 1], { aiRole: 'flanker', weaknesses: ['ice', 'holy'], resistances: ['fire'], skills: ['sk_zeal_slash'], drops: [drop('it_tonic_power', 0.2), drop('mat_mana_shard', 0.35)], lore: '성흔을 얻지 못한 이들이 제 손으로 흉내 낸 흉터를 지녔다.' }),
@@ -128,14 +130,14 @@ const GROUP_LIST = [
   // 숲·늪
   group('grp_woods_bandits', '숲에 숨은 도적', 'woods', 'bandit_archer@81 bandit_scout@62 bandit_archer@84', { thicket: '41 44 53', high: '80', thorn: '63' }, { bush: '50 55' }),
   group('grp_swamp_bog', '가라앉는 숲', 'swamp', 'treant_bog@71 slime_moss@63 treant_bog@74', { water: '51 54 62 65', thorn: '43', thicket: '31 34', sigil: '42' }, { rock: '50' }),
-  group('grp_swamp_wisps', '안개 속의 이빨', 'swamp', 'wolf_frost@61 slime_moss@82 slime_moss@83 wolf_frost@64', { water: '52 53 90 95', thicket: '41 44', high: '33' }, { rock: '55' }),
-  group('grp_swamp_hag', '늪의 마녀 그리멜다', 'swamp', 'slime_moss@61 swamp_hag@82 treant_bog@74', { water: '50 55 63', thorn: '52', sigil: '41 34', high: '43' }, { rock: '60' }, { canFlee: false, bgm: 'boss_wild' }),
+  group('grp_swamp_wisps', '안개 속의 이빨', 'swamp', 'wolf_frost@61 slime_moss@81 slime_moss@84 wolf_frost@64', { water: '52 53 90 95', thicket: '41 44', high: '33' }, { rock: '55' }),
+  group('grp_swamp_hag', '늪의 마녀 그리멜다', 'swamp', 'slime_moss@61 swamp_hag@82 treant_bog@74', { water: '50 55 63', thorn: '52', sigil: '41 34', high: '43' }, { rock: '60' }, { isBoss: true, canFlee: false, bgm: 'boss_wild' }),
   // 유적·묘역·성소
   group('grp_ruins_zealots', '교단의 광신도', 'ruins', 'cult_zealot@61 cult_mage@82 cult_zealot@64', { cover: '41 44', ember: '62 63', high: '30 35', sigil: '52' }, { pillar_base: '50 55' }),
   group('grp_crypt_guard', '얼어붙은 근위대', 'crypt', 'skeleton_frost@71 skeleton_frost@63 skeleton_knight@74', { cover: '42 43', high: '61 64', sigil: '31' }, { pillar_base: '50 55' }),
-  group('grp_crypt_wings', '낮은 천장의 날개', 'crypt', 'gargoyle_obsidian@72 skeleton_frost@64 cult_mage@83', { cover: '31 34', high: '52', ember: '63' }, { pillar_base: '41 44' }),
+  group('grp_crypt_wings', '낮은 천장의 날개', 'crypt', 'gargoyle_obsidian@71 skeleton_frost@65 cult_mage@83', { cover: '31 34', high: '52', ember: '63' }, { pillar_base: '41 44' }),
   group('grp_crypt_king', '잿빛 왕 오르덴', 'crypt', 'skeleton_frost@61 skeleton_king@82 skeleton_frost@64', { sigil: '32 43', high: '51 54', cover: '41 44' }, { pillar_base: '50 55' }, { isBoss: true }),
-  group('grp_sanctum_zealots', '성소의 불침번', 'sanctum', 'cult_zealot@61 cult_mage@82 gargoyle_obsidian@73 cult_zealot@65', { cover: '41 44', ember: '62 63', sigil: '52', high: '30 35' }, { pillar_base: '50' }),
+  group('grp_sanctum_zealots', '성소의 불침번', 'sanctum', 'cult_zealot@61 cult_mage@91 gargoyle_obsidian@73 cult_zealot@65', { cover: '41 44', ember: '62 63', sigil: '52', high: '30 35' }, { pillar_base: '50' }),
   group('grp_mimic', '수상한 보물상자', 'ruins', 'mimic@72', { high: '52', cover: '41 44', sigil: '43' }, { rock: '50' }, { canFlee: false }),
   group('grp_mine_ambush', '광맥의 주인', 'mine', 'goblin_miner@61 slime_ember@72 goblin_miner@64', { cover: '42 33', high: '53', ember: '62' }, { rock: '40' }, { canFlee: false }),
   group('grp_garret_duel', '창고의 그림자', 'road', 'bandit_scout@61 bandit_archer@83 bandit_scout@64', { cover: '41 44', high: '52' }, { crate: '50 53', barrel: '55' }, { canFlee: false }),
@@ -201,7 +203,7 @@ export const WILD_SCRIPTS = Object.freeze({
     phases: [
       { name: '파수꾼', rotation: ['strike', 'cast:sk_golem_quake', 'strike', 'cast:sk_rockfall'] },
       { at: 0.62, name: '수정 갑옷', text: '골렘이 수정을 두른다!', subtext: '수정을 먼저 부수거나, 주문으로 안쪽을 노려라', buff: { id: 'def_up', duration: 4, value: 0.35 }, rotation: ['summon:crystal_shard:2', 'cast:sk_rockfall', 'strike', 'cast:sk_golem_quake', 'strike'] },
-      { at: 0.28, name: '마지막 교대', text: '심장석이 붉게 달아오른다!', subtext: '가까이 있으면 휘말린다', mult: { atk: 1.15, spd: 1.4 }, terrain: { type: 'ember', count: 3, turns: 8 }, rotation: ['cast:sk_golem_quake', 'strike', 'cast:sk_rockfall', 'strike'] },
+      { at: 0.28, name: '마지막 교대', text: '심장석이 붉게 달아오른다!', subtext: '갱도가 안팎으로 번갈아 무너진다 — 영창마다 설 자리를 바꿔라', mult: { atk: 1.15, spd: 1.4 }, terrain: { type: 'ember', count: 3, turns: 8 }, rotation: ['cast:sk_golem_quake', 'strike', 'cast:sk_golem_cavein', 'strike', 'cast:sk_rockfall'] },
     ],
   },
   lake_queen: {
@@ -211,6 +213,15 @@ export const WILD_SCRIPTS = Object.freeze({
       { name: '잔물결', rotation: ['strike', 'cast:sk_tidal_rows', 'strike', 'strike'] },
       { at: 0.66, name: '달빛 무도회', text: '호수 위로 달빛이 쏟아진다!', subtext: '빛나는 칸과 어두운 칸이 번갈아 온다', terrain: { type: 'water', count: 5, turns: 10 }, rotation: ['cast:sk_moonlit_court', 'strike', 'cast:sk_tidal_rows', 'summon:slime_azure:2', 'strike'] },
       { at: 0.3, name: '만월', text: '여왕이 달을 삼켰다!', subtext: '물 위에 서 있으면 번개에 크게 다친다 — 여왕도 마찬가지다', mult: { mag: 1.15, spd: 1.15 }, rotation: ['cast:sk_moonlit_court', 'cast:sk_tidal_rows', 'strike'] },
+    ],
+  },
+  swamp_hag: {
+    title: '돌려주지 않는 마녀',
+    tagline: '"주운 건 내 거란다. 너희 것도 곧 주워 주마."',
+    phases: [
+      { name: '늪의 주인', rotation: ['strike', 'cast:sk_hag_grasp', 'strike', 'cast:sk_bog_curse'] },
+      { at: 0.6, name: '가라앉은 것들', text: '마녀가 늪 바닥의 고목을 깨운다!', subtext: '고목이 길을 막는 사이 마녀는 저주를 건다', terrain: { type: 'water', count: 4, turns: 10 }, rotation: ['summon:treant_bog:1', 'cast:sk_bog_curse', 'strike', 'cast:sk_hag_grasp', 'strike'] },
+      { at: 0.3, name: '늪이 삼킨다', text: '늪이 끓어오른다!', subtext: '독안개와 가시가 번진다 — 오래 끌수록 불리하다', mult: { mag: 1.15, spd: 1.2 }, terrain: { type: 'thorn', count: 3, turns: 8 }, rotation: ['cast:sk_bog_curse', 'cast:sk_hag_grasp', 'strike'] },
     ],
   },
   skeleton_king: {

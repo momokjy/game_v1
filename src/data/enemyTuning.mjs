@@ -7,8 +7,9 @@ const BOSS = Object.freeze({
   boss_corrupted_treant: { hp: 1.2, might: 1.55, ward: 1.8, spd: 1.45 },
   cult_captain: { hp: 1.28, might: 1.85, ward: 2, spd: 1.35 },
   boss_valen: { hp: 1.12, might: 1.75, ward: 2, spd: 1.35 },
-  lake_queen: { hp: 1.5, might: 2, ward: 1.9, spd: 1.5 },
-  mine_golem: { hp: 1.05, might: 2, ward: 1.9, spd: 2.2 },
+  lake_queen: { hp: 1.8, might: 2, ward: 1.9, spd: 1.8 },
+  swamp_hag: { hp: 2.4, might: 2.2, ward: 1.9, spd: 1.5 },
+  mine_golem: { hp: 1.05, might: 2, ward: 1.9, spd: 2.5 },
   skeleton_king: { hp: 1.7, might: 2.05, ward: 2.1, spd: 1.5 },
   shadow_knight: { hp: 1.5, might: 1.6, ward: 2, spd: 1.2 },
 });

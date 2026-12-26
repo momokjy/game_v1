@@ -56,6 +56,15 @@ import {
 } from './terrain.mjs';
 import { decideEnemyAction, chooseHeroAutoAction } from './ai.mjs';
 
+/** 보스가 기술에 맞아 기절할 확률의 배율. 장비의 기절은 gearCombat 에서 30%만 걸린다. 기절 한 번에 보스전이 기울지 않게 한다. */
+export const BOSS_SKILL_STUN = 0.5;
+
+/** 기술의 상태 이상이 이 대상에게 걸릴 확률. */
+export function statusChanceOn(se, target) {
+  const chance = se?.chance ?? 1;
+  return target?.isBoss && se?.id === 'stun' ? chance * BOSS_SKILL_STUN : chance;
+}
+
 const NEGATIVE_STATUSES = new Set(['poison', 'burn', 'slow', 'stun', 'blind', 'armor_break', 'mark']);
 const TURN_END_BUFFS = new Set(['atk_up', 'def_up', 'mag_up', 'shield', 'regen', 'taunt']);
 
@@ -205,6 +214,7 @@ export class BattleEngine {
     this.vfxEvents = [];
     this.battleLog = [];
     this.turnsTaken = 0;
+    this.itemUses = 0;
     this.maxDamageDealt = 0;
     this.enemiesKilled = [];
     this.stolenItems = [];
@@ -2380,7 +2390,33 @@ export class BattleEngine {
   canUseItem(itemId) {
     const item = ITEMS[itemId];
     if (!item || item.type !== 'consumable' || item.fieldOnly) return false;
+    if (this.getItemUsesLeft() <= 0) return false;
     return (this.gameState.inventory?.[itemId] || 0) > 0;
+  }
+
+  /** 이번 전투에서 일행이 아이템을 쓸 수 있는 횟수(난이도마다 다르다). 한도가 없으면 null. */
+  getItemLimit() {
+    const n = this.difficulty?.itemLimit;
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+  }
+
+  /**
+   * 맞은 영웅의 가방을 터는 기술(그리멜다의 '도둑의 손'): 이번 전투에서 쓸 수 있는 아이템이 한 번 줄어든다.
+   * 한도가 없는 난이도이거나 이미 다 썼으면 아무 일도 없다. 마녀는 돌려주지 않는다.
+   */
+  _stealItemUse(attacker, target) {
+    if (this.getItemLimit() == null || this.getItemUsesLeft() <= 0) return false;
+    this.itemUses = (Math.floor(this.itemUses) || 0) + 1;
+    this._addFloatingText(target.col, target.row, '가방을 털렸다!', '#c39bd3', false, { yOffset: -26 });
+    this._log(`${attacker.name}이(가) ${target.name}의 가방을 뒤졌다! 이번 전투에서 쓸 수 있는 아이템이 한 번 줄었다.`);
+    return true;
+  }
+
+  /** 이번 전투에서 아이템을 더 쓸 수 있는 횟수. 한도가 없으면 Infinity. */
+  getItemUsesLeft() {
+    const limit = this.getItemLimit();
+    if (limit == null) return Infinity;
+    return Math.max(0, limit - (Math.floor(this.itemUses) || 0));
   }
 
   beginTargetSelect(actionType, id = null) {
@@ -3065,6 +3101,8 @@ export class BattleEngine {
     }
 
     this._log(`${unit.name}은(는) ${item.name}을(를) 사용했다!`);
+    this.itemUses = (Math.floor(this.itemUses) || 0) + 1;
+    if (this.getItemLimit() != null && this.getItemUsesLeft() === 0) this._log('이번 전투에서 쓸 수 있는 아이템을 모두 썼다.');
     unit.hasActed = true;
 
     if (animate) {
@@ -3371,8 +3409,9 @@ export class BattleEngine {
     const se = skill?.statusEffect;
     const seOk = se && expSim.hp > 0 && STATUS_IDS.includes(se.id) && !target.gear?.immune?.includes(se.id) && !target.immune?.includes(se.id);
     const withStatus = () => ({ ...target, statuses: [...(target.statuses || []).filter((st) => st.id !== se.id), { id: se.id, duration: Math.max(1, safeInt(se.duration, 2)) }] });
-    const likely = seOk && (se.chance ?? 1) >= 0.75 ? withStatus() : target;
-    const after = seOk && (se.chance ?? 1) >= 1 ? withStatus() : target;
+    const seChance = statusChanceOn(se, target);
+    const likely = seOk && seChance >= 0.75 ? withStatus() : target;
+    const after = seOk && seChance >= 1 ? withStatus() : target;
 
     const singleTarget = !skill || (skill.shape || 'single') === 'single';
     const follow = !isMagic && singleTarget && !knockMoves && !sureKill && expSim.hp > 0 ? this._findFollowupPartner(attacker, target) : null;
@@ -3597,7 +3636,7 @@ export class BattleEngine {
 
     // Status effect, AT delay, and knockback on surviving target
     if (target.hp > 0 && skill) {
-      if (skill.statusEffect && this.rng.chance(skill.statusEffect.chance ?? 1)) {
+      if (skill.statusEffect && this.rng.chance(statusChanceOn(skill.statusEffect, target))) {
         this._applyStatus(target, skill.statusEffect.id, skill.statusEffect.duration || 2);
         this._addFloatingText(target.col, target.row, STATUS_LABELS[skill.statusEffect.id] || skill.statusEffect.id, '#d7bde2');
       }
@@ -3637,6 +3676,7 @@ export class BattleEngine {
     }
 
     if (skill?.steal && totalDamage > 0) trySteal(this, attacker, target, skill.steal);
+    if (skill?.stealItemUse && totalDamage > 0 && target.team === 'hero') this._stealItemUse(attacker, target);
     applyGearOnHit(this, attacker, target, { dealt: totalDamage, skill, isMagic, hitCol, hitRow });
     this._resolveFollowups(attacker, target, skill, flank.flank, { ...strikeOpts, dealt: totalDamage }, hitCol, hitRow);
   }
