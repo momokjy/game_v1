@@ -84,7 +84,8 @@ export function renderQuestList(ui, ctx, state, list, index, renderer, y0 = 108)
     drawTextShadow(ctx, place.report ? '보고  엘름하트 모험가 길드 (길드장 그레그)' : `장소  ${place.mapName}`, 682, y, '#ffd88a');
     y += 22;
     ctx.font = `13px ${FONT_FAMILY}`;
-    const route = place.route.length <= 1 ? '지금 있는 곳입니다' : place.route.slice(1).join(' → ');
+    // 지금 있는 곳부터 적는다. 바로 옆 지도면 '장소'와 같은 이름만 되풀이되기 때문이다
+    const route = place.route.length <= 1 ? '지금 있는 곳입니다' : place.route.join(' → ');
     for (const line of wrapKoreanText(ctx, `가는 길  ${route}`, 556).slice(0, 2)) {
       drawTextShadow(ctx, line, 682, y, THEME_COLORS.textMuted);
       y += 19;

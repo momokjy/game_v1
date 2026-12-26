@@ -65,7 +65,8 @@ export function getObjective(state) {
   // 엔딩 뒤: 남은 이야기를 하나씩 가리킨다
   if (!flags.cryptKingDefeated) {
     if (!flags.cryptRunesSolved && state?.world?.mapId === 'ashen_crypt') {
-      return at('ashen_crypt', '왕의 시를 읽고, 네 룬을 계절이 흐르는 순서로 깨우자', findById(MAPS.ashen_crypt.nodes, 'node_crypt_poem'));
+      const p = puzzlePoint(state, MAPS.ashen_crypt, 'node_crypt_poem', 'crypt_runes');
+      return at('ashen_crypt', p.read ? '왕의 시대로 네 룬을 계절이 흐르는 순서로 깨우자' : '왕의 시를 읽고, 네 룬을 계절이 흐르는 순서로 깨우자', p.point);
     }
     return at('ashen_crypt', '잿빛 유적 아래, 잠들지 못한 왕을 찾아가자', zoneCenter(findById(MAPS.ashen_crypt.triggers, 'trg_crypt_king')));
   }
@@ -75,6 +76,17 @@ export function getObjective(state) {
   const best = state?.world?.tower?.best || 0;
   const altar = findById(MAPS.trial_tower.nodes, 'ev_tower_altar');
   return at('trial_tower', best < 30 ? `시련의 탑을 올라 보자 (최고 ${best}층)` : '탑은 끝이 없다. 어디까지 오를 수 있을까', altar);
+}
+
+/**
+ * 차례 퍼즐의 안내 지점. 실마리 비석을 아직 안 읽었으면 비석, 읽었으면 아직 켜지 않은 장치
+ * 가운데 가장 가까운 것. 어느 차례가 맞는지는 알려 주지 않는다. 비석 앞만 맴돌지 않게 한다.
+ */
+function puzzlePoint(state, map, clueId, group, { unlitOnly = true } = {}) {
+  const clue = findById(map?.nodes, clueId);
+  if (!state?.world?.readTablets?.[clueId]) return { point: clue, read: false };
+  const devices = (map?.switches || []).filter((sw) => sw.puzzleGroup === group && !(unlitOnly && state.world.switches?.[sw.id]));
+  return { point: nearestTo(devices, state) || clue, read: true };
 }
 
 /**
@@ -100,7 +112,7 @@ export function getLocalObjective(state) {
       return null;
     case 'lib_warehouse':
       if (!f.garretMet || f.garretJoined) return null;
-      if (!f.garretBeaten) return local('외눈의 가렛과 겨뤄 지갑을 되찾자', npc('npc_ware_garret'));
+      if (!f.garretBeaten) return local('외눈의 사내와 겨뤄 지갑을 되찾자', npc('npc_ware_garret'));
       if (!has('key_old_locket')) return local('가렛의 로켓은 안개 늪의 마녀 그리멜다가 가지고 있다');
       return local('늪에서 찾은 로켓을 가렛에게 돌려주자', npc('npc_ware_garret'));
     case 'moon_lake':
@@ -122,16 +134,31 @@ export function getLocalObjective(state) {
     case 'old_mine_deep':
       return f.golemDefeated ? null : local('수정 공동을 지키는 파수 골렘을 멈추자', trigger('trg_mine_golem'));
     case 'mist_swamp':
-      if (!f.swampLanternsLit) return local('길잡이의 묘비를 읽고, 세 등불을 알맞은 순서로 밝히자', node('node_swamp_grave'));
+      if (!f.swampLanternsLit) {
+        const p = puzzlePoint(state, map, 'node_swamp_grave', 'swamp_lanterns');
+        return local(p.read ? '묘비의 실마리대로 세 등불을 알맞은 순서로 밝히자' : '길잡이의 묘비를 읽고, 세 등불을 알맞은 순서로 밝히자', p.point);
+      }
       if (!f.hagDefeated) return local('안개가 걷힌 북서쪽, 늪의 마녀가 사는 집을 찾아가자', trigger('trg_swamp_hag'));
       return null;
     case 'sylphid_woods':
-      return f.woodsSpiritPuzzleSolved ? null : local('비석의 노래를 읽고, 세 정령석을 차례대로 깨우자', node('node_woods_stele'));
+      if (f.woodsSpiritPuzzleSolved) return null;
+      {
+        const p = puzzlePoint(state, map, 'node_woods_stele', 'woods_spirit_trio');
+        return local(p.read ? '비석의 노래대로 세 정령석을 차례대로 깨우자' : '비석의 노래를 읽고, 세 정령석을 차례대로 깨우자', p.point);
+      }
     case 'ashen_crypt':
-      if (!f.cryptRunesSolved) return local('왕의 시를 읽고, 네 룬을 계절 순서로 깨우자', node('node_crypt_poem'));
+      if (!f.cryptRunesSolved) {
+        const p = puzzlePoint(state, map, 'node_crypt_poem', 'crypt_runes');
+        return local(p.read ? '왕의 시대로 네 룬을 계절 순서로 깨우자' : '왕의 시를 읽고, 네 룬을 계절 순서로 깨우자', p.point);
+      }
       return f.cryptKingDefeated ? null : local('묘역 가장 깊은 곳, 잠들지 못한 왕을 찾아가자', trigger('trg_crypt_king'));
     case 'ashen_ruins':
-      return f.ruinsResonanceSolved ? null : local('사방 공명의 석판을 읽고, 네 공명석을 모두 밝히자', node('node_ruins_plaque'));
+      if (f.ruinsResonanceSolved) return null;
+      {
+        // 공명석은 켰다 껐다 하는 장치라 켠 것도 다시 가리킬 수 있다
+        const p = puzzlePoint(state, map, 'node_ruins_plaque', 'ruins_resonance', { unlitOnly: false });
+        return local(p.read ? '석판에 적힌 대로 네 공명석의 빛을 맞추자' : '사방 공명의 석판을 읽고, 네 공명석을 모두 밝히자', p.point);
+      }
     default:
       return null;
   }
@@ -192,10 +219,11 @@ function groupHasEnemy(groupId, enemyIds) {
   return (getEnemyGroup(groupId)?.members || []).some((m) => enemyIds.includes(m.enemyId));
 }
 
-/** 이미 다 쓴 조사 지점. 숨은 지점도 건너뛴다. keep 단계(퍼즐의 실마리)는 몇 번이고 다시 가리킨다. */
+/** 이미 다 쓴 조사 지점. 숨은 지점과 이미 켠 장치도 건너뛴다. keep 단계는 몇 번이고 다시 가리킨다. */
 function nodeSpent(node, state, place) {
   const flags = state?.flags || {};
   if ((node.requireFlag && !flags[node.requireFlag]) || (node.hideFlag && flags[node.hideFlag])) return true;
+  if (state?.world?.switches?.[node.id]) return true;
   if (node.repeat || place.keep) return false;
   return Boolean(state?.world?.collectedNodes?.[node.id] || state?.world?.readTablets?.[node.id]);
 }
@@ -287,7 +315,7 @@ export function getQuestStep(state, quest) {
   if (!quest) return null;
   const need = quest.requiredCount || 1;
   if (getQuestProgress(state, quest) >= need && state?.quests?.active?.[quest.id]) return REPORT_PLACE;
-  return asList(quest.where).find((step) => !step.until || !state?.flags?.[step.until]) || null;
+  return asList(quest.where).find((step) => (!step.until || !state?.flags?.[step.until]) && !(step.untilRead && state?.world?.readTablets?.[step.untilRead])) || null;
 }
 
 /** 길 안내를 켠 의뢰. 끝냈거나 맡지 않은 의뢰면 null. */

@@ -34,14 +34,13 @@ const FX_WORTH = {
   guard: 150, counter: 20, thorns: 22, shieldStart: 40, lastStand: 14, safeStep: 3, itemPower: 8, gold: 8, xp: 10, luck: 10,
 };
 
-/** 장비의 쓸모를 한 숫자로 어림한다. 추천 장비와 ▲▼ 표시에만 쓴다. */
-export function scoreGear(hero, def) {
-  if (!def) return 0;
+/** 능력치와 효과 묶음 하나의 쓸모를 한 숫자로 어림한다. */
+function scoreParts(hero, stats, fx) {
   const mage = MAGES.has(hero?.id);
   const w = { atk: mage ? 0.15 : 1.2, mag: mage ? 1.2 : 0.2, def: 0.9, maxHp: 0.13, maxMp: mage ? 0.2 : 0.06, spd: 1.7, crit: mage ? 40 : 75, eva: 60, mov: 10, rng: 12 };
   let s = 0;
-  for (const [k, v] of Object.entries(def.stats || {})) s += (w[k] || 0) * v;
-  for (const [k, v] of Object.entries(def.fx || {})) {
+  for (const [k, v] of Object.entries(stats || {})) s += (w[k] || 0) * v;
+  for (const [k, v] of Object.entries(fx || {})) {
     if (k === 'elem') for (const [el, x] of Object.entries(v)) s += x * (el === hero?.element || mage ? 34 : 8);
     else if (k === 'elemGuard') s += 4;
     else if (k === 'immune') s += 4 * v.length;
@@ -54,27 +53,56 @@ export function scoreGear(hero, def) {
   return s;
 }
 
+/** 장비 하나의 쓸모를 한 숫자로 어림한다. 세트 효과는 scoreLoadout이 따로 센다. */
+export function scoreGear(hero, def) {
+  if (!def) return 0;
+  return scoreParts(hero, def.stats, def.fx);
+}
+
+/** 입은 장비 전체의 쓸모. 켜진 세트 효과까지 더한다. */
+export function scoreLoadout(hero, equipment) {
+  let s = 0;
+  for (const id of Object.values(equipment || {})) if (id) s += scoreGear(hero, ITEMS[id]);
+  for (const set of getSetProgress(equipment)) for (const b of set.active) s += scoreParts(hero, b.stats, b.fx);
+  return s;
+}
+
+/**
+ * 그 칸을 이 장비로 바꾸면 전체 쓸모가 얼마나 달라지는지. id가 비면 벗는다.
+ * 세트 조각을 빼면 잃는 세트 효과도 셈하므로, 추천이 맞춰 입은 세트를 함부로 깨지 않는다.
+ */
+export function loadoutGain(hero, slot, id) {
+  const now = hero?.equipment || {};
+  const next = { ...now, [slot]: id || null };
+  return scoreLoadout(hero, next) - scoreLoadout(hero, now);
+}
+
+/** 그 칸에 입을 수 있는 가방 속 장비. 바꿨을 때 더 좋아지는 차례로 늘어놓는다. */
 export function getCandidates(state, hero, slot) {
   const list = [];
   for (const [id, qty] of Object.entries(state?.inventory || {})) {
     const def = qty > 0 ? ITEMS[id] : null;
-    if (def?.slot === slot && canEquip(hero, def)) list.push({ id, qty, def, score: scoreGear(hero, def) });
+    if (def?.slot === slot && canEquip(hero, def)) list.push({ id, qty, def, score: scoreGear(hero, def), gain: loadoutGain(hero, slot, id) });
   }
-  return list.sort((a, b) => b.score - a.score);
+  return list.sort((a, b) => b.gain - a.gain || b.score - a.score);
 }
 
-/** 모든 칸에서 점수가 더 높은 장비로 갈아입는다. 바뀐 칸 수를 돌려준다. */
+/**
+ * 모든 칸에서 더 좋은 장비로 갈아입는다. 세트 효과까지 셈한 전체 쓸모가 오를 때만 바꾼다.
+ * 한 칸을 바꾸면 다른 칸의 셈이 달라지므로 두 번 훑는다. 바뀐 칸 수를 돌려준다.
+ */
 export function equipBest(state, hero, swap) {
-  let changed = 0;
-  for (const slot of EQUIPMENT_SLOTS) {
-    const best = getCandidates(state, hero, slot)[0];
-    const cur = ITEMS[hero.equipment?.[slot]];
-    if (best && best.score > scoreGear(hero, cur) + 0.01) {
-      swap(slot, best);
-      changed += 1;
+  const changed = new Set();
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (const slot of EQUIPMENT_SLOTS) {
+      const best = getCandidates(state, hero, slot)[0];
+      if (best && best.gain > 0.01) {
+        swap(slot, best);
+        changed.add(slot);
+      }
     }
   }
-  return changed;
+  return changed.size;
 }
 
 /**

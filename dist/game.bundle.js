@@ -3846,7 +3846,8 @@ const EVENTS = Object.freeze({
 
   garret_ware(state) {
     const f = state.flags;
-    const G = 'garret';
+    // 결투 뒤에야 "나는 가렛"이라고 밝힌다. 그 전에는 거리에서처럼 '외눈의 사내'다
+    const G = f.garretBeaten ? 'garret' : ['외눈의 사내', 'bandit_scout'];
     const debt = Number(f.garretDebt) || 0;
     if (!f.garretBeaten) {
       return [
@@ -4543,7 +4544,7 @@ const LIB_ROOMS = {
   lib_warehouse: make('lib_warehouse', '부두 창고', 'Dockside Warehouse', 'dungeon', ware.done(), {
     ...indoor(9, 13), theme: 'ruins', portals: out('liberne_harbor', 'from_ware', 9, 13, '밖으로'),
     npcs: [
-      folk('npc_ware_garret', '외눈의 가렛', 'bandit_scout', 9, 4, null, { eventId: 'garret_ware', requireFlag: 'garretMet', hideFlag: 'garretJoined' }),
+      folk('npc_ware_garret', '외눈의 사내', 'bandit_scout', 9, 4, null, { eventId: 'garret_ware', requireFlag: 'garretMet', hideFlag: 'garretJoined' }),
       folk('npc_ware_kid1', '담요 두른 아이', 'folk_girl_green', 5, 6, ['외눈 아저씨가 여기 있으라고 했어. 따뜻하고 쥐도 안 나와.', '아저씨는 나쁜 사람 아니야. 자기 저녁도 우리 주는걸.'], { requireFlag: 'garretMet' }),
       folk('npc_ware_kid2', '기침하는 아이', 'folk_girl_red', 13, 6, ['콜록… 약 덕분에 많이 나았어.', S('잠깐 이마 좀 짚어 볼게요. …열은 내렸네요. 다행이다.')], { requireFlag: 'garretMet' }),
     ],
@@ -5894,7 +5895,8 @@ __exports.getMap = getMap;
 //   hunt     그 적이 든 무리(지도 위 몬스터)   nodes  조사 지점(다 쓴 곳은 건너뛴다)
 //   trigger  보스가 기다리는 자리. 자동 이동은 그 앞에서 멈춘다
 //   rest     다시 쓸 수 있는 지점이 쉬어야 하는 싸움 수   waitText  모두 쉬는 중일 때 문구
-//   keep     한 번 읽어도 계속 가리킨다(퍼즐의 실마리가 적힌 비석)
+//   keep     한 번 조사해도 계속 가리킨다
+//   untilRead 그 비석을 읽으면 이 단계를 건너뛴다(퍼즐의 실마리). 다음 단계는 아직 켜지 않은 장치를 가리킨다
 
 const QUESTS = Object.freeze({
   q_slime_hunt: {
@@ -6024,7 +6026,8 @@ const QUESTS = Object.freeze({
     type: 'flag', flag: 'hagDefeated', requiredCount: 1,
     rewardGold: 680, rewardXp: 340, rewardItems: [{ itemId: 'eq_relic_mirror', qty: 1 }],
     where: [
-      { until: 'swampLanternsLit', keep: true, maps: ['mist_swamp'], nodes: ['node_swamp_grave'], text: '안개 늪의 묘비를 읽고 세 등불을 밝히자' },
+      { until: 'swampLanternsLit', untilRead: 'node_swamp_grave', maps: ['mist_swamp'], nodes: ['node_swamp_grave'], text: '안개 늪의 길잡이 묘비를 읽어 등불의 차례를 알아내자' },
+      { until: 'swampLanternsLit', maps: ['mist_swamp'], nodes: ['sw_lantern_1', 'sw_lantern_2', 'sw_lantern_3'], text: '묘비의 실마리대로 세 등불을 차례로 밝히자' },
       { maps: ['mist_swamp'], trigger: 'trg_swamp_hag', text: '안개 늪 북서쪽, 마녀의 집으로 가자' },
     ],
     desc: '안개 늪을 지난 이들은 꼭 하나씩 물건을 잃어버린다. 등불 셋을 바른 차례로 켜면 마녀의 오두막으로 가는 길이 열린다고 한다.',
@@ -6041,7 +6044,8 @@ const QUESTS = Object.freeze({
     type: 'flag', flag: 'cryptKingDefeated', requiredCount: 1,
     rewardGold: 1200, rewardXp: 620, rewardItems: [{ itemId: 'eq_sage_mitre', qty: 1 }],
     where: [
-      { until: 'cryptRunesSolved', keep: true, maps: ['ashen_crypt'], nodes: ['node_crypt_poem'], text: '묘역에서 왕의 시를 읽고 네 룬을 깨우자' },
+      { until: 'cryptRunesSolved', untilRead: 'node_crypt_poem', maps: ['ashen_crypt'], nodes: ['node_crypt_poem'], text: '묘역에서 왕의 시를 읽어 룬의 차례를 알아내자' },
+      { until: 'cryptRunesSolved', maps: ['ashen_crypt'], nodes: ['sw_rune_spring', 'sw_rune_summer', 'sw_rune_autumn', 'sw_rune_winter'], text: '왕의 시대로 네 룬을 계절 차례로 깨우자' },
       { maps: ['ashen_crypt'], trigger: 'trg_crypt_king', text: '묘역 가장 깊은 곳, 잠들지 못한 왕에게 가자' },
     ],
     desc: '“폐하, 저희는 모두 무사히 강을 건넜습니다. 이제 주무십시오.” 삼백 년 전의 편지가 이제야 도착했다. 잿빛 유적 아래 묘역의 왕에게 전하자.',
@@ -6157,7 +6161,8 @@ function getObjective(state) {
   // 엔딩 뒤: 남은 이야기를 하나씩 가리킨다
   if (!flags.cryptKingDefeated) {
     if (!flags.cryptRunesSolved && state?.world?.mapId === 'ashen_crypt') {
-      return at('ashen_crypt', '왕의 시를 읽고, 네 룬을 계절이 흐르는 순서로 깨우자', findById(MAPS.ashen_crypt.nodes, 'node_crypt_poem'));
+      const p = puzzlePoint(state, MAPS.ashen_crypt, 'node_crypt_poem', 'crypt_runes');
+      return at('ashen_crypt', p.read ? '왕의 시대로 네 룬을 계절이 흐르는 순서로 깨우자' : '왕의 시를 읽고, 네 룬을 계절이 흐르는 순서로 깨우자', p.point);
     }
     return at('ashen_crypt', '잿빛 유적 아래, 잠들지 못한 왕을 찾아가자', zoneCenter(findById(MAPS.ashen_crypt.triggers, 'trg_crypt_king')));
   }
@@ -6167,6 +6172,17 @@ function getObjective(state) {
   const best = state?.world?.tower?.best || 0;
   const altar = findById(MAPS.trial_tower.nodes, 'ev_tower_altar');
   return at('trial_tower', best < 30 ? `시련의 탑을 올라 보자 (최고 ${best}층)` : '탑은 끝이 없다. 어디까지 오를 수 있을까', altar);
+}
+
+/**
+ * 차례 퍼즐의 안내 지점. 실마리 비석을 아직 안 읽었으면 비석, 읽었으면 아직 켜지 않은 장치
+ * 가운데 가장 가까운 것. 어느 차례가 맞는지는 알려 주지 않는다. 비석 앞만 맴돌지 않게 한다.
+ */
+function puzzlePoint(state, map, clueId, group, { unlitOnly = true } = {}) {
+  const clue = findById(map?.nodes, clueId);
+  if (!state?.world?.readTablets?.[clueId]) return { point: clue, read: false };
+  const devices = (map?.switches || []).filter((sw) => sw.puzzleGroup === group && !(unlitOnly && state.world.switches?.[sw.id]));
+  return { point: nearestTo(devices, state) || clue, read: true };
 }
 
 /**
@@ -6192,7 +6208,7 @@ function getLocalObjective(state) {
       return null;
     case 'lib_warehouse':
       if (!f.garretMet || f.garretJoined) return null;
-      if (!f.garretBeaten) return local('외눈의 가렛과 겨뤄 지갑을 되찾자', npc('npc_ware_garret'));
+      if (!f.garretBeaten) return local('외눈의 사내와 겨뤄 지갑을 되찾자', npc('npc_ware_garret'));
       if (!has('key_old_locket')) return local('가렛의 로켓은 안개 늪의 마녀 그리멜다가 가지고 있다');
       return local('늪에서 찾은 로켓을 가렛에게 돌려주자', npc('npc_ware_garret'));
     case 'moon_lake':
@@ -6214,16 +6230,31 @@ function getLocalObjective(state) {
     case 'old_mine_deep':
       return f.golemDefeated ? null : local('수정 공동을 지키는 파수 골렘을 멈추자', trigger('trg_mine_golem'));
     case 'mist_swamp':
-      if (!f.swampLanternsLit) return local('길잡이의 묘비를 읽고, 세 등불을 알맞은 순서로 밝히자', node('node_swamp_grave'));
+      if (!f.swampLanternsLit) {
+        const p = puzzlePoint(state, map, 'node_swamp_grave', 'swamp_lanterns');
+        return local(p.read ? '묘비의 실마리대로 세 등불을 알맞은 순서로 밝히자' : '길잡이의 묘비를 읽고, 세 등불을 알맞은 순서로 밝히자', p.point);
+      }
       if (!f.hagDefeated) return local('안개가 걷힌 북서쪽, 늪의 마녀가 사는 집을 찾아가자', trigger('trg_swamp_hag'));
       return null;
     case 'sylphid_woods':
-      return f.woodsSpiritPuzzleSolved ? null : local('비석의 노래를 읽고, 세 정령석을 차례대로 깨우자', node('node_woods_stele'));
+      if (f.woodsSpiritPuzzleSolved) return null;
+      {
+        const p = puzzlePoint(state, map, 'node_woods_stele', 'woods_spirit_trio');
+        return local(p.read ? '비석의 노래대로 세 정령석을 차례대로 깨우자' : '비석의 노래를 읽고, 세 정령석을 차례대로 깨우자', p.point);
+      }
     case 'ashen_crypt':
-      if (!f.cryptRunesSolved) return local('왕의 시를 읽고, 네 룬을 계절 순서로 깨우자', node('node_crypt_poem'));
+      if (!f.cryptRunesSolved) {
+        const p = puzzlePoint(state, map, 'node_crypt_poem', 'crypt_runes');
+        return local(p.read ? '왕의 시대로 네 룬을 계절 순서로 깨우자' : '왕의 시를 읽고, 네 룬을 계절 순서로 깨우자', p.point);
+      }
       return f.cryptKingDefeated ? null : local('묘역 가장 깊은 곳, 잠들지 못한 왕을 찾아가자', trigger('trg_crypt_king'));
     case 'ashen_ruins':
-      return f.ruinsResonanceSolved ? null : local('사방 공명의 석판을 읽고, 네 공명석을 모두 밝히자', node('node_ruins_plaque'));
+      if (f.ruinsResonanceSolved) return null;
+      {
+        // 공명석은 켰다 껐다 하는 장치라 켠 것도 다시 가리킬 수 있다
+        const p = puzzlePoint(state, map, 'node_ruins_plaque', 'ruins_resonance', { unlitOnly: false });
+        return local(p.read ? '석판에 적힌 대로 네 공명석의 빛을 맞추자' : '사방 공명의 석판을 읽고, 네 공명석을 모두 밝히자', p.point);
+      }
     default:
       return null;
   }
@@ -6284,10 +6315,11 @@ function groupHasEnemy(groupId, enemyIds) {
   return (getEnemyGroup(groupId)?.members || []).some((m) => enemyIds.includes(m.enemyId));
 }
 
-/** 이미 다 쓴 조사 지점. 숨은 지점도 건너뛴다. keep 단계(퍼즐의 실마리)는 몇 번이고 다시 가리킨다. */
+/** 이미 다 쓴 조사 지점. 숨은 지점과 이미 켠 장치도 건너뛴다. keep 단계는 몇 번이고 다시 가리킨다. */
 function nodeSpent(node, state, place) {
   const flags = state?.flags || {};
   if ((node.requireFlag && !flags[node.requireFlag]) || (node.hideFlag && flags[node.hideFlag])) return true;
+  if (state?.world?.switches?.[node.id]) return true;
   if (node.repeat || place.keep) return false;
   return Boolean(state?.world?.collectedNodes?.[node.id] || state?.world?.readTablets?.[node.id]);
 }
@@ -6379,7 +6411,7 @@ function getQuestStep(state, quest) {
   if (!quest) return null;
   const need = quest.requiredCount || 1;
   if (getQuestProgress(state, quest) >= need && state?.quests?.active?.[quest.id]) return REPORT_PLACE;
-  return asList(quest.where).find((step) => !step.until || !state?.flags?.[step.until]) || null;
+  return asList(quest.where).find((step) => (!step.until || !state?.flags?.[step.until]) && !(step.untilRead && state?.world?.readTablets?.[step.untilRead])) || null;
 }
 
 /** 길 안내를 켠 의뢰. 끝냈거나 맡지 않은 의뢰면 null. */
@@ -6918,6 +6950,9 @@ const { SAVE_SLOTS, SCENES } = __require('src/core/constants.mjs');
 const STORAGE_PREFIX = 'crimson_stigma_estellia_save_v1_';
 // 백업을 불러오기 직전의 저장 4칸을 한 벌 남겨 두는 자리. 한 번 되돌릴 수 있다
 const UNDO_KEY = `${STORAGE_PREFIX}undo_import`;
+// 전투 중간 저장. 저장 4칸과 따로 한 벌만 두고, 자동 저장이 새로 쓰이면 지운다
+const SUSPEND_KEY = `${STORAGE_PREFIX}battle_suspend`;
+const SUSPEND_FORMAT = 1;
 const BACKUP_FORMAT = 'estellia-save-backup';
 const BACKUP_VERSION = 1;
 // 저장 한 칸은 수십 KB다. 이보다 큰 파일은 이 게임의 백업이 아니다
@@ -7108,7 +7143,75 @@ class SaveManager {
     }
     const payload = buildPayload(slotId, snapshot, mapTitle);
     this.storage.setItem(this._key(slotId), JSON.stringify(payload));
+    // 자동 저장이 전투 뒤의 자리를 담았다. 그 전의 멈춘 전투는 더 이을 일이 없다
+    if (slotId === SAVE_SLOTS.AUTO) this.clearSuspend();
     return payload;
+  }
+
+  /**
+   * 전투 중간 저장을 쓴다. state는 그 순간의 게임 상태, battle은 captureBattle의 결과,
+   * summary는 이어하기 목록에 보일 짧은 요약이다(summarizeBattle).
+   */
+  saveSuspend({ state, context = null, battle, summary = {}, mapTitle = '' }, now = new Date()) {
+    if (!isPlainObject(state) || !isPlainObject(battle)) throw new Error('saveSuspend needs state and battle');
+    const snapshot = structuredClone(state);
+    const leader = snapshot.party?.[0];
+    const payload = {
+      format: SUSPEND_FORMAT,
+      savedAt: now.toISOString(),
+      mapTitle: mapTitle || snapshot.world?.mapId || '',
+      playTimeSec: Math.floor(snapshot.playTimeSec || 0),
+      leaderName: leader?.name || '카이엔',
+      leaderLevel: leader?.level || 1,
+      ...summary,
+      context: context ? structuredClone(context) : null,
+      battle,
+      state: snapshot,
+    };
+    this.storage.setItem(SUSPEND_KEY, JSON.stringify(payload));
+    return payload;
+  }
+
+  /** 멈춘 전투를 읽는다. 없거나 읽을 수 없으면 null. */
+  loadSuspend() {
+    const raw = this.storage.getItem(SUSPEND_KEY);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!isPlainObject(parsed) || parsed.format !== SUSPEND_FORMAT) return null;
+      stripProtoKeys(parsed);
+      if (!isUsableState(parsed.state) || !isPlainObject(parsed.battle)) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  /** 이어하기 목록이 매 프레임 묻는다. 내용이 그대로면 다시 풀지 않는다 */
+  getSuspendSummary() {
+    const raw = this.storage.getItem(SUSPEND_KEY);
+    const hit = this._summaryCache.get(SUSPEND_KEY);
+    if (hit && hit.raw === raw) return hit.meta;
+    const parsed = raw ? this.loadSuspend() : null;
+    let meta = null;
+    if (parsed) {
+      const { state: _s, battle: _b, context: _c, ...rest } = parsed;
+      meta = rest;
+    }
+    this._summaryCache.set(SUSPEND_KEY, { raw, meta });
+    return meta;
+  }
+
+  hasSuspend() {
+    return this.getSuspendSummary() !== null;
+  }
+
+  clearSuspend() {
+    try {
+      this.storage.removeItem(SUSPEND_KEY);
+    } catch {
+      // 지우지 못해도 다음 자동 저장이 다시 지운다
+    }
   }
 
   load(slotId) {
@@ -7208,6 +7311,8 @@ class SaveManager {
       throw new SaveBackupError('quota', '기기의 저장 공간이 모자라 불러오지 못했습니다. 이 기기의 저장은 그대로입니다.');
     }
     this._summaryCache.clear();
+    // 다른 기기의 저장으로 바꿨다. 이 기기에서 멈춘 전투는 그 저장과 이어지지 않는다
+    this.clearSuspend();
     return true;
   }
 
@@ -8140,6 +8245,8 @@ function drawBevelButton(ctx, x, y, w, h, label, options = {}) {
     iconDef = null,
     labelColor = null,
     stackSub = false,
+    // 단추 안의 글을 부르는 쪽이 직접 쓸 때는 바탕만 그린다
+    frameOnly = false,
   } = options;
 
   ctx.save();
@@ -8194,6 +8301,11 @@ function drawBevelButton(ctx, x, y, w, h, label, options = {}) {
   if ((selected || hovered) && !disabled) {
     ctx.fillStyle = 'rgba(255, 212, 120, 0.11)';
     ctx.fillRect(x + 4, y + 4, Math.max(0, w - 8), Math.max(0, h - 8));
+  }
+
+  if (frameOnly) {
+    ctx.restore();
+    return;
   }
 
   ctx.font = `${selected ? 'bold ' : ''}${fontSize}px ${FONT_FAMILY}`;
@@ -8474,14 +8586,13 @@ const FX_WORTH = {
   guard: 150, counter: 20, thorns: 22, shieldStart: 40, lastStand: 14, safeStep: 3, itemPower: 8, gold: 8, xp: 10, luck: 10,
 };
 
-/** 장비의 쓸모를 한 숫자로 어림한다. 추천 장비와 ▲▼ 표시에만 쓴다. */
-function scoreGear(hero, def) {
-  if (!def) return 0;
+/** 능력치와 효과 묶음 하나의 쓸모를 한 숫자로 어림한다. */
+function scoreParts(hero, stats, fx) {
   const mage = MAGES.has(hero?.id);
   const w = { atk: mage ? 0.15 : 1.2, mag: mage ? 1.2 : 0.2, def: 0.9, maxHp: 0.13, maxMp: mage ? 0.2 : 0.06, spd: 1.7, crit: mage ? 40 : 75, eva: 60, mov: 10, rng: 12 };
   let s = 0;
-  for (const [k, v] of Object.entries(def.stats || {})) s += (w[k] || 0) * v;
-  for (const [k, v] of Object.entries(def.fx || {})) {
+  for (const [k, v] of Object.entries(stats || {})) s += (w[k] || 0) * v;
+  for (const [k, v] of Object.entries(fx || {})) {
     if (k === 'elem') for (const [el, x] of Object.entries(v)) s += x * (el === hero?.element || mage ? 34 : 8);
     else if (k === 'elemGuard') s += 4;
     else if (k === 'immune') s += 4 * v.length;
@@ -8494,27 +8605,56 @@ function scoreGear(hero, def) {
   return s;
 }
 
+/** 장비 하나의 쓸모를 한 숫자로 어림한다. 세트 효과는 scoreLoadout이 따로 센다. */
+function scoreGear(hero, def) {
+  if (!def) return 0;
+  return scoreParts(hero, def.stats, def.fx);
+}
+
+/** 입은 장비 전체의 쓸모. 켜진 세트 효과까지 더한다. */
+function scoreLoadout(hero, equipment) {
+  let s = 0;
+  for (const id of Object.values(equipment || {})) if (id) s += scoreGear(hero, ITEMS[id]);
+  for (const set of getSetProgress(equipment)) for (const b of set.active) s += scoreParts(hero, b.stats, b.fx);
+  return s;
+}
+
+/**
+ * 그 칸을 이 장비로 바꾸면 전체 쓸모가 얼마나 달라지는지. id가 비면 벗는다.
+ * 세트 조각을 빼면 잃는 세트 효과도 셈하므로, 추천이 맞춰 입은 세트를 함부로 깨지 않는다.
+ */
+function loadoutGain(hero, slot, id) {
+  const now = hero?.equipment || {};
+  const next = { ...now, [slot]: id || null };
+  return scoreLoadout(hero, next) - scoreLoadout(hero, now);
+}
+
+/** 그 칸에 입을 수 있는 가방 속 장비. 바꿨을 때 더 좋아지는 차례로 늘어놓는다. */
 function getCandidates(state, hero, slot) {
   const list = [];
   for (const [id, qty] of Object.entries(state?.inventory || {})) {
     const def = qty > 0 ? ITEMS[id] : null;
-    if (def?.slot === slot && canEquip(hero, def)) list.push({ id, qty, def, score: scoreGear(hero, def) });
+    if (def?.slot === slot && canEquip(hero, def)) list.push({ id, qty, def, score: scoreGear(hero, def), gain: loadoutGain(hero, slot, id) });
   }
-  return list.sort((a, b) => b.score - a.score);
+  return list.sort((a, b) => b.gain - a.gain || b.score - a.score);
 }
 
-/** 모든 칸에서 점수가 더 높은 장비로 갈아입는다. 바뀐 칸 수를 돌려준다. */
+/**
+ * 모든 칸에서 더 좋은 장비로 갈아입는다. 세트 효과까지 셈한 전체 쓸모가 오를 때만 바꾼다.
+ * 한 칸을 바꾸면 다른 칸의 셈이 달라지므로 두 번 훑는다. 바뀐 칸 수를 돌려준다.
+ */
 function equipBest(state, hero, swap) {
-  let changed = 0;
-  for (const slot of EQUIPMENT_SLOTS) {
-    const best = getCandidates(state, hero, slot)[0];
-    const cur = ITEMS[hero.equipment?.[slot]];
-    if (best && best.score > scoreGear(hero, cur) + 0.01) {
-      swap(slot, best);
-      changed += 1;
+  const changed = new Set();
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (const slot of EQUIPMENT_SLOTS) {
+      const best = getCandidates(state, hero, slot)[0];
+      if (best && best.gain > 0.01) {
+        swap(slot, best);
+        changed.add(slot);
+      }
     }
   }
-  return changed;
+  return changed.size;
 }
 
 /**
@@ -8680,6 +8820,8 @@ __exports.itemIcon = itemIcon;
 __exports.drawGearIcon = drawGearIcon;
 __exports.canEquip = canEquip;
 __exports.scoreGear = scoreGear;
+__exports.scoreLoadout = scoreLoadout;
+__exports.loadoutGain = loadoutGain;
 __exports.getCandidates = getCandidates;
 __exports.equipBest = equipBest;
 __exports.diffGearFx = diffGearFx;
@@ -8719,7 +8861,7 @@ const DIALOGUES = Object.freeze({
     {
       speaker: '세리아',
       portraitId: 'seria',
-      text: '먼저 길드장 그레그 씨에게 들러 의뢰를 확인하거나, 대장간과 도구점에서 장비를 정비하는 편이 좋겠어요!',
+      text: '먼저 그레그 길드장님께 들러 의뢰를 확인하거나, 대장간과 도구점에서 장비를 정비하는 편이 좋겠어요!',
     },
     {
       speaker: '카이엔',
@@ -8919,7 +9061,7 @@ const DIALOGUES = Object.freeze({
     {
       speaker: '레이븐',
       portraitId: 'raven',
-      text: '말이 길군. 악당 연설은 활시위로 끊어주는 게 예의지!',
+      text: '말이 길군. 긴 설교는 활시위로 끊어 주는 게 예의지!',
     },
     {
       speaker: '카이엔',
@@ -26864,7 +27006,8 @@ class BattleEngine {
     }
 
     const boss = this.units.find((u) => u.isBoss && u.script);
-    if (boss && !this.options.instant) {
+    // 멈춘 전투를 이어 갈 때는 보스 소개를 다시 띄우지 않는다
+    if (boss && !this.options.instant && !this.options.resume) {
       this.introTimer = 2.6;
       this.banner = null;
       this.bossIntro = { unit: boss, kicker: boss.script.title, title: boss.name, text: boss.script.tagline, subtext: '', duration: 2.6 };
@@ -29836,9 +29979,27 @@ class BattleEngine {
       dmg = Math.max(1, Math.round(dmg * 0.60));
     }
     const armored = isValenUnit(target) && this.valenPhase2 && this.hasAliveCrystal();
-    if (armored) {
-      dmg = Math.max(1, Math.round(dmg * 0.5));
-    }
+
+    // 실제로 깎일 체력은 보호막, 심연 갑옷, 국면의 문턱, 마지막 버티기를 거친다. 같은 순서로 셈한다
+    const hits = Math.max(1, safeInt(skill?.hits, 1));
+    const shieldSt = (target.statuses || []).find((st) => st.id === 'shield' && (st.shieldHp || 0) > 0);
+    const freshSim = () => ({
+      hp: safeNum(target.hp, 0),
+      shield: shieldSt ? shieldSt.shieldHp : 0,
+      phaseIndex: target.phaseIndex || 0,
+      phaseGuard: Boolean(target.phaseGuard),
+      lastStand: Boolean(target.gear?.lastStand),
+      lastStandUsed: Boolean(target.lastStandUsed),
+      armored,
+    });
+    const strike = (sim, total) => {
+      const per = Math.max(1, Math.round(total / hits));
+      let dealt = 0;
+      for (let h = 0; h < hits && sim.hp > 0; h += 1) dealt += this._simulateDamage(target, sim, per);
+      return dealt;
+    };
+    const expSim = freshSim();
+    const expected = strike(expSim, dmg);
 
     const isUlt = skill?.category === 'ultimate';
     const sureHit = isMagic || isUlt || flank.flank === 'BACK';
@@ -29846,24 +30007,39 @@ class BattleEngine {
       * (!isMagic && !isUlt && isBlinded(attacker) ? 1 - BLIND_MISS : 1);
     const critChance = attacker.turnBonus === 'crit' ? 1 : Math.min(0.95, safeNum(attacker.crit, 0.08) + flank.critBonus);
 
-    // 밀치기는 본 타격 뒤에 대상을 옮긴다. 옮겨진 대상에게는 협공도 반격도 이어지지 않는다
-    const sureKill = Math.floor(dmg * 0.95) >= safeNum(target.hp, 0);
+    // 밀치기는 본 타격 뒤에 대상을 옮긴다. 옮겨진 대상에게는 협공도 반격도 이어지지 않는다.
+    // 뒤가 막혀 부딪히면 충돌 피해가 더해진다. 가장 약하게 맞아도 쓰러지면 확실한 처치로 본다
     let knockInto = null;
-    let knockMoves = false;
+    let canMove = false;
+    let kb = null;
     if ((skill?.knockback || 0) > 0) {
-      const canMove = target.mov > 0 && !target.isBoss;
-      const kb = canMove ? getKnockbackDestination(this.grid, attacker, target, this.units) : { blocked: true };
+      canMove = target.mov > 0 && !target.isBoss;
+      kb = canMove ? getKnockbackDestination(this.grid, attacker, target, this.units) : { blocked: true };
       knockInto = kb.blocked ? 'crash' : (getTerrainAt(this.grid, kb.col, kb.row)?.type || 'move');
-      knockMoves = canMove && !kb.blocked && !sureKill;
     }
+    const minSim = freshSim();
+    const minDealt = strike(minSim, Math.floor(dmg * 0.95));
+    if (knockInto === 'crash' && minSim.hp > 0 && minDealt > 0 && target.trait?.id !== 'squishy') {
+      this._simulateDamage(target, minSim, Math.max(1, Math.round(minDealt * 0.25)));
+    }
+    const sureKill = minSim.hp <= 0;
+    const knockMoves = canMove && kb && !kb.blocked && !sureKill;
+
+    // 본 타격의 상태 이상(갑옷 깨기, 기절)은 협공과 반격보다 먼저 걸린다.
+    // 협공 피해는 걸릴 가능성이 높으면(75% 이상) 걸린 것으로 보고, 반격을 막는 기절은 틀림없을 때만 믿는다
+    const se = skill?.statusEffect;
+    const seOk = se && expSim.hp > 0 && STATUS_IDS.includes(se.id) && !target.gear?.immune?.includes(se.id) && !target.immune?.includes(se.id);
+    const withStatus = () => ({ ...target, statuses: [...(target.statuses || []).filter((st) => st.id !== se.id), { id: se.id, duration: Math.max(1, safeInt(se.duration, 2)) }] });
+    const likely = seOk && (se.chance ?? 1) >= 0.75 ? withStatus() : target;
+    const after = seOk && (se.chance ?? 1) >= 1 ? withStatus() : target;
 
     const singleTarget = !skill || (skill.shape || 'single') === 'single';
-    const follow = !isMagic && singleTarget && !knockMoves ? this._findFollowupPartner(attacker, target) : null;
+    const follow = !isMagic && singleTarget && !knockMoves && !sureKill && expSim.hp > 0 ? this._findFollowupPartner(attacker, target) : null;
     const pincer = follow
       ? {
         unit: follow.unit,
         surround: follow.surround,
-        amount: Math.max(1, Math.round(this._getPincerDamage(follow.unit, target, attacker, follow.surround) * (armored ? 0.5 : 1))),
+        amount: this._simulateDamage(target, expSim, this._getPincerDamage(follow.unit, likely, attacker, follow.surround)),
       }
       : null;
 
@@ -29874,8 +30050,8 @@ class BattleEngine {
       willBreak = poise >= target.casting.poise;
     }
 
-    // 방어 자세면 반드시, 반격 장비만 있으면 그 확률로 되받아친다
-    const canCounter = !sureKill && !knockMoves && this._canCounter(target, attacker, skill, flank.flank, { gear: true });
+    // 방어 자세면 반드시, 반격 장비만 있으면 그 확률로 되받아친다. 기절하면 되받아치지 못한다
+    const canCounter = !sureKill && !knockMoves && this._canCounter(after, attacker, skill, flank.flank, { gear: true });
     const counterChance = canCounter ? (target.defending ? 1 : Math.min(1, safeNum(target.gear?.counter, 0))) : 0;
 
     let delay = 0;
@@ -29887,7 +30063,7 @@ class BattleEngine {
     if (willBreak) delay += 45;
 
     return {
-      amount: dmg,
+      amount: expected,
       flank,
       elemMult,
       isMagic,
@@ -29903,6 +30079,40 @@ class BattleEngine {
       counter: counterChance > 0,
       counterChance,
     };
+  }
+
+  /**
+   * _applyDamage가 체력에서 실제로 깎을 양을 미리 셈한다. 대상은 그대로 두고 sim만 바꾼다.
+   * sim: { hp, shield, phaseIndex, phaseGuard, lastStand, lastStandUsed, armored }
+   */
+  _simulateDamage(target, sim, rawDmg) {
+    if (sim.hp <= 0) return 0;
+    let dmg = Math.max(0, safeInt(rawDmg, 0));
+    if (dmg > 0 && sim.shield > 0) {
+      const absorbed = Math.min(dmg, sim.shield);
+      dmg -= absorbed;
+      sim.shield -= absorbed;
+    }
+    if (sim.armored && dmg > 0) dmg = Math.max(1, Math.round(dmg * 0.5));
+    const phases = target.script?.phases;
+    const gate = dmg > 0 ? phases?.[sim.phaseIndex + 1] || null : null;
+    if (gate || sim.phaseGuard) {
+      const floor = gate ? Math.ceil(target.maxHp * gate.at) : 1;
+      if (sim.phaseGuard) dmg = Math.max(1, Math.round(dmg * 0.35));
+      if (sim.hp > floor) dmg = Math.min(dmg, sim.hp - floor);
+      if (gate && sim.phaseGuard && sim.hp - dmg <= floor) dmg = Math.max(0, sim.hp - floor - 1);
+    }
+    if (sim.lastStand && !sim.lastStandUsed && sim.hp > 1 && dmg >= sim.hp) {
+      sim.lastStandUsed = true;
+      dmg = sim.hp - 1;
+    }
+    sim.hp = Math.max(0, sim.hp - dmg);
+    const reached = phases?.[sim.phaseIndex + 1];
+    if (reached && (sim.hp > 0 || reached.unique) && sim.hp <= Math.ceil(target.maxHp * reached.at)) {
+      sim.phaseIndex += 1;
+      sim.phaseGuard = true;
+    }
+    return dmg;
   }
 
   _computeSupportHeal(caster, ally, skill, overchargeMult = 1.0) {
@@ -31037,6 +31247,249 @@ __exports.BattleEngine = BattleEngine;
 
   });
 
+  // --- src/combat/battleSuspend.mjs ---
+  __define('src/combat/battleSuspend.mjs', function(__require, __exports) {
+/**
+ * 전투 중간 저장. 아군 차례가 막 시작된 순간의 전장을 그대로 남기고, 다시 켰을 때 그 차례부터 잇는다.
+ *
+ * - 남기는 것: 유닛의 수치·상태·자리, 지형, 차례 게이지, 보스 국면과 영창, 전과, 난수의 상태.
+ * - 남기지 않는 것: 움직이던 모습, 떠 있던 숫자, 연출 타이머. 다시 켜면 모두 멈춘 자세로 선다.
+ * - 난수의 상태도 남긴다. 껐다 켜도 같은 행동에는 같은 결과가 나오므로, 결과를 다시 굴리는 데 쓸 수 없다.
+ */
+const { BOSS_SCRIPTS } = __require('src/data/bossScripts.mjs');
+const { ENEMIES } = __require('src/data/enemies.mjs');
+const { DIFFICULTIES } = __require('src/data/difficulty.mjs');
+const { BATTLE_COLS, BATTLE_ROWS } = __require('src/core/constants.mjs');
+const { getReachableTiles, tileKey } = __require('src/combat/grid.mjs');
+
+/** 담는 꼴이 바뀌면 올린다. 다른 판의 중간 저장은 이어 가지 않고 자동 저장으로 돌아간다. */
+const BATTLE_SUSPEND_VERSION = 1;
+
+/** 화면에만 쓰이는 유닛 값. 남기지 않고, 되살릴 때 멈춘 자세로 맞춘다. */
+const UNIT_VISUAL_KEYS = new Set([
+  'visualX', 'visualY', 'animOffsetY', 'animPose', 'walkFrame', 'displayHp', 'afterimages',
+  'motionTrack', 'walkTrail', 'visualHold', 'flashTimer', 'shakeTimer', 'deathTimer',
+]);
+
+/** 데이터 표를 가리키는 값. 남기지 않고 되살릴 때 다시 잇는다. */
+const UNIT_LINKED_KEYS = new Set(['script']);
+
+/** 전장의 진행을 담은 엔진 값. 모두 숫자·문자열·평범한 배열과 객체다. */
+const ENGINE_KEYS = [
+  'turnsTaken', 'maxDamageDealt', 'stolenItems', 'summonCount', 'crystalSpawnCount', 'tactics',
+  'valenPhase2', 'telegraphedTiles', 'gatherTiles', 'gatherCenters', 'safeTiles', 'lastValenAction', 'coach',
+];
+
+const LOG_KEEP = 30;
+
+/**
+ * 지금 남겨도 되는가. 아군이 아직 움직이지도 행동하지도 않았고, 연출이 모두 끝난 때만 그렇다.
+ */
+function isBattleSuspendPoint(engine) {
+  if (!engine || engine.phase !== 'PLAYER_COMMAND') return false;
+  const unit = engine.activeUnit;
+  if (!unit || unit.team !== 'hero' || unit.hp <= 0 || unit.hasMoved || unit.hasActed) return false;
+  if (engine.pendingAction || engine.ultimate || engine._onAnimDone) return false;
+  if (Array.isArray(engine._scheduledEvents) && engine._scheduledEvents.length > 0) return false;
+  if ((engine.units || []).some((u) => u.motionTrack || u.summoning)) return false;
+  return true;
+}
+
+function captureUnit(unit) {
+  const out = {};
+  for (const [key, value] of Object.entries(unit)) {
+    if (UNIT_VISUAL_KEYS.has(key) || UNIT_LINKED_KEYS.has(key)) continue;
+    if (typeof value === 'function') continue;
+    out[key] = value;
+  }
+  return out;
+}
+
+/** 엔진의 지금 전장을 JSON으로 옮길 수 있는 값으로 뜬다. */
+function captureBattle(engine) {
+  if (!isBattleSuspendPoint(engine)) throw new Error('battle is not at a suspend point');
+  const fields = {};
+  for (const key of ENGINE_KEYS) fields[key] = engine[key] ?? null;
+  const snap = {
+    version: BATTLE_SUSPEND_VERSION,
+    groupId: engine.groupId,
+    mode: engine.mode,
+    difficultyId: engine.difficulty?.id || null,
+    retryCount: engine.retryCount || 0,
+    autoBattle: Boolean(engine.autoBattle),
+    activeUnitId: engine.activeUnit.id,
+    // 난수의 상태는 32비트를 넘어 자라는 정수다. 그대로 담는다(JSON은 2^53까지 정확하다)
+    rngState: Number.isFinite(engine.rng?.state) ? engine.rng.state : null,
+    initialSnapshot: engine.initialSnapshot,
+    units: engine.units.map(captureUnit),
+    terrain: [...(engine.grid?.terrain?.values?.() || [])],
+    enemiesKilled: (engine.enemiesKilled || []).map((u) => u.id),
+    battleLog: (engine.battleLog || []).slice(-LOG_KEEP),
+    fields,
+  };
+  return JSON.parse(JSON.stringify(snap));
+}
+
+function isTile(t) {
+  return t && Number.isInteger(t.col) && Number.isInteger(t.row);
+}
+
+/** 되살릴 수 있는 꼴인지 본다. 지금 판의 데이터에 없는 적이 있으면 잇지 않는다. */
+function validateBattleSnapshot(snap, groupId = null) {
+  if (!snap || typeof snap !== 'object') return 'empty';
+  if (snap.version !== BATTLE_SUSPEND_VERSION) return 'version';
+  if (typeof snap.groupId !== 'string' || (groupId && snap.groupId !== groupId)) return 'group';
+  if (!Array.isArray(snap.units) || snap.units.length === 0) return 'units';
+  const ids = new Set();
+  for (const u of snap.units) {
+    if (!u || typeof u.id !== 'string' || ids.has(u.id)) return 'unit_id';
+    ids.add(u.id);
+    if (u.team !== 'hero' && u.team !== 'enemy') return 'unit_team';
+    if (!isTile(u) || !Number.isFinite(u.hp) || !Number.isFinite(u.maxHp)) return 'unit_stats';
+    if (u.team === 'enemy' && !ENEMIES[u.enemyId]) return 'enemy_def';
+  }
+  const active = snap.units.find((u) => u.id === snap.activeUnitId);
+  if (!active || active.team !== 'hero' || active.hp <= 0) return 'active';
+  if (!snap.initialSnapshot || !Array.isArray(snap.initialSnapshot.party)) return 'initial';
+  return null;
+}
+
+function restoreUnit(raw) {
+  const unit = { ...raw };
+  if (unit.team === 'enemy') unit.script = BOSS_SCRIPTS[unit.enemyId] || null;
+  if (!Array.isArray(unit.statuses)) unit.statuses = [];
+  const alive = unit.hp > 0;
+  Object.assign(unit, {
+    visualX: unit.col,
+    visualY: unit.row,
+    animOffsetY: 0,
+    animPose: alive ? 'idle' : 'down',
+    walkFrame: 1,
+    displayHp: Math.max(0, unit.hp),
+    afterimages: [],
+    motionTrack: null,
+    walkTrail: [],
+    visualHold: null,
+    flashTimer: 0,
+    shakeTimer: 0,
+    // 쓰러진 적은 이미 흩어진 뒤다
+    deathTimer: alive ? 0 : 99,
+  });
+  return unit;
+}
+
+/**
+ * 같은 무리로 막 만든 엔진에 남긴 전장을 입힌다. 아군의 그 차례가 막 시작된 모습이 된다.
+ * 꼴이 맞지 않으면 아무것도 바꾸지 않고 오류를 던진다.
+ */
+function restoreBattle(engine, snap) {
+  const problem = validateBattleSnapshot(snap, engine?.groupId);
+  if (problem) throw new Error(`battle snapshot rejected: ${problem}`);
+
+  // 바위 자리가 바뀐 뒤의 판이면, 서 있던 자리가 바위나 판 밖일 수 있다
+  for (const u of snap.units) {
+    if (u.hp <= 0 || u.summoning) continue;
+    const off = u.col < 0 || u.row < 0 || u.col >= BATTLE_COLS || u.row >= BATTLE_ROWS;
+    if (off || engine.grid.obstacles.has(tileKey(u.col, u.row))) throw new Error(`battle snapshot rejected: tile ${u.id}`);
+  }
+
+  const units = snap.units.map(restoreUnit);
+  const byId = new Map(units.map((u) => [u.id, u]));
+  const terrain = new Map();
+  for (const cell of Array.isArray(snap.terrain) ? snap.terrain : []) {
+    if (!isTile(cell) || typeof cell.type !== 'string') continue;
+    const key = tileKey(cell.col, cell.row);
+    if (engine.grid.obstacles.has(key)) continue;
+    terrain.set(key, { ...cell });
+  }
+
+  engine.units = units;
+  engine.grid.terrain = terrain;
+  for (const key of ENGINE_KEYS) {
+    if (snap.fields && snap.fields[key] !== undefined) engine[key] = snap.fields[key];
+  }
+  if (!Array.isArray(engine.stolenItems)) engine.stolenItems = [];
+  for (const key of ['telegraphedTiles', 'gatherTiles', 'gatherCenters', 'safeTiles']) {
+    if (!Array.isArray(engine[key])) engine[key] = [];
+  }
+  engine.tactics = { breaks: 0, pincers: 0, backs: 0, counters: 0, hazards: 0, drives: 0, heroKos: 0, ...(engine.tactics || {}) };
+  engine.turnsTaken = Number.isFinite(engine.turnsTaken) ? engine.turnsTaken : 0;
+  engine.enemiesKilled = (snap.enemiesKilled || []).map((id) => byId.get(id)).filter(Boolean);
+  engine.battleLog = Array.isArray(snap.battleLog) ? snap.battleLog.slice(-LOG_KEEP) : [];
+  engine.initialSnapshot = snap.initialSnapshot;
+  engine.retryCount = Math.max(0, Math.round(Number(snap.retryCount) || 0));
+  if (snap.difficultyId && DIFFICULTIES[snap.difficultyId]) engine.difficulty = DIFFICULTIES[snap.difficultyId];
+  engine.mode = snap.mode || engine.mode;
+  // 다시 켠 사람이 판을 먼저 보도록 자동 전투는 끈 채로 잇는다. 한 번 누르면 다시 켜진다
+  engine.autoBattle = false;
+  if (Number.isFinite(snap.rngState) && snap.rngState > 0 && engine.rng && 'state' in engine.rng) engine.rng.state = snap.rngState;
+
+  // 연출과 고르던 중인 것은 모두 비운다
+  engine.floatingTexts = [];
+  engine.vfxEvents = [];
+  engine.ultCutIn = null;
+  engine.ultimate = null;
+  engine.phaseCard = null;
+  engine.bossIntro = null;
+  engine.introTimer = 0;
+  engine.hitStopTimer = 0;
+  engine.animTimer = 0;
+  engine._scheduledEvents = [];
+  engine._deferVisuals = false;
+  engine._deferredImpacts = [];
+  engine._deferredVfx = [];
+  engine._deferredTexts = [];
+  engine._deferredSfx = [];
+  engine._deferredMoments = [];
+  engine._deferredFollowups = [];
+  engine._deferredSplits = [];
+  engine._onAnimDone = null;
+  engine._strikeTally = null;
+  engine._moveOrigin = null;
+  engine._autoTimer = 0;
+  engine.enemyThinkTimer = 0;
+  engine.pendingAction = null;
+  engine.victorySummary = null;
+  engine.fled = false;
+  engine.attackableTiles = [];
+  engine.previewAoETiles = [];
+  engine.previewMovePath = [];
+
+  const active = byId.get(snap.activeUnitId);
+  engine.activeUnit = active;
+  engine.phase = 'PLAYER_COMMAND';
+  engine.cursorCol = active.col;
+  engine.cursorRow = active.row;
+  engine.reachableTiles = getReachableTiles(engine.grid, active, engine.units);
+  engine.banner = { text: '전투 재개', subtext: '멈춘 차례부터 이어 갑니다', color: '#f4d03f', timer: 1.4 };
+  return engine;
+}
+
+/** 이어하기 목록에 보일 짧은 요약. 큰 상태를 풀지 않고도 그릴 수 있게 따로 담는다. */
+function summarizeBattle(engine) {
+  const heroes = (engine.units || []).filter((u) => u.team === 'hero');
+  const enemies = (engine.units || []).filter((u) => u.team === 'enemy' && !u.summoning);
+  const leader = engine.gameState?.party?.[0] || null;
+  return {
+    groupName: engine.group?.name || '전투',
+    isBoss: Boolean(engine.isBossBattle),
+    heroesUp: heroes.filter((u) => u.hp > 0).length,
+    heroesTotal: heroes.length,
+    enemiesLeft: enemies.filter((u) => u.hp > 0).length,
+    leaderName: leader?.name || '카이엔',
+    leaderLevel: leader?.level || 1,
+  };
+}
+
+__exports.BATTLE_SUSPEND_VERSION = BATTLE_SUSPEND_VERSION;
+__exports.isBattleSuspendPoint = isBattleSuspendPoint;
+__exports.captureBattle = captureBattle;
+__exports.validateBattleSnapshot = validateBattleSnapshot;
+__exports.restoreBattle = restoreBattle;
+__exports.summarizeBattle = summarizeBattle;
+
+  });
+
   // --- src/ui/dialogueUI.mjs ---
   __define('src/ui/dialogueUI.mjs', function(__require, __exports) {
 const { DISPLAY_WIDTH, DISPLAY_HEIGHT } = __require('src/core/constants.mjs');
@@ -31969,6 +32422,24 @@ class BattleUI {
 
   setSoundEngine(soundEngine) {
     this.soundEngine = soundEngine;
+  }
+
+  /** 멈춘 전투를 이어 갈 때. 앞 싸움의 고르던 자리를 버리고, 첫 프레임에 새 차례로 맞춘다. */
+  resetForBattle() {
+    this.commandIndex = 0;
+    this.subMenu = null;
+    this.subIndex = 0;
+    this.subScroll = 0;
+    this._fleeArmed = false;
+    this._cutInSeen = null;
+    this.defeatIndex = 0;
+    this.hoverCol = null;
+    this.hoverRow = null;
+    this._touchPreviewCol = null;
+    this._touchPreviewRow = null;
+    this.previewTiles = [];
+    this.lastPhase = null;
+    this.lastActiveUnitId = null;
   }
 
   _playSfx(id) {
@@ -34678,7 +35149,7 @@ const { EQUIPMENT_SLOTS } = __require('src/core/constants.mjs');
 const { ITEMS } = __require('src/data/items.mjs');
 const { describeSetBonus, getSetProgress, GEAR_SETS, GEAR_KINDS } = __require('src/data/equipment.mjs');
 const { THEME_COLORS, FONT_FAMILY, drawBar, drawBevelButton, drawItemIconBox, drawTextShadow, drawWindow, getRarity, byInput, withKey } = __require('src/ui/uiTheme.mjs');
-const { SLOT_NAMES, diffGearFx, drawGearCard, drawGearIcon, equipBest, getCandidates, previewTotals, scoreGear, summarizeGearFx } = __require('src/ui/gearView.mjs');
+const { SLOT_NAMES, diffGearFx, drawGearCard, drawGearIcon, equipBest, getCandidates, previewTotals, summarizeGearFx } = __require('src/ui/gearView.mjs');
 const { PANEL_H, PANEL_Y, drawCellCursor, drawGridScroll, drawHeroList, drawHint, gridMove, gridScroll, gridStart, registerGridScroll, registerHeroList } = __require('src/ui/panels/panelKit.mjs');
 
 const COLS = 8;
@@ -34876,7 +35347,7 @@ const gearPanel = {
       const sel = idx === ui.slotIndex;
       const rarity = getRarity(def);
       const better = getCandidates(state, hero, s)[0];
-      const hasBetter = better && better.score > scoreGear(hero, def) + 0.01;
+      const hasBetter = better && better.gain > 0.01;
       drawWindow(ctx, r.x, r.y, r.w, r.h, { alpha: 0.95, cornerOrnaments: false, shadow: false, borderInner: sel ? '#ffe394' : '#6e4e2a' });
       if (sel) {
         ctx.fillStyle = ui.equipPickerOpen ? 'rgba(255, 212, 120, 0.08)' : 'rgba(216, 70, 80, 0.24)';
@@ -34970,7 +35441,7 @@ const gearPanel = {
         drawBevelButton(ctx, p.x, p.y, CELL, CELL, '벗기', { fontSize: 15 });
       } else {
         drawGearIcon(ctx, renderer, cand.def, p.x, p.y, CELL);
-        const d = cand.score - scoreGear(hero, worn);
+        const d = cand.gain;
         if (Math.abs(d) > 0.5) {
           ctx.font = `bold 14px ${FONT_FAMILY}`;
           ctx.textAlign = 'left';
@@ -35668,7 +36139,8 @@ function renderQuestList(ui, ctx, state, list, index, renderer, y0 = 108) {
     drawTextShadow(ctx, place.report ? '보고  엘름하트 모험가 길드 (길드장 그레그)' : `장소  ${place.mapName}`, 682, y, '#ffd88a');
     y += 22;
     ctx.font = `13px ${FONT_FAMILY}`;
-    const route = place.route.length <= 1 ? '지금 있는 곳입니다' : place.route.slice(1).join(' → ');
+    // 지금 있는 곳부터 적는다. 바로 옆 지도면 '장소'와 같은 이름만 되풀이되기 때문이다
+    const route = place.route.length <= 1 ? '지금 있는 곳입니다' : place.route.join(' → ');
     for (const line of wrapKoreanText(ctx, `가는 길  ${route}`, 556).slice(0, 2)) {
       drawTextShadow(ctx, line, 682, y, THEME_COLORS.textMuted);
       y += 19;
@@ -36635,7 +37107,7 @@ const { questPanel, getQuestList, renderQuestList, syncQuestList, QUEST_ACTION }
 const { codexPanel } = __require('src/ui/panels/codexPanel.mjs');
 const { settingsPanel } = __require('src/ui/panels/settingsPanel.mjs');
 const { FORGE_MODES, forgePanel } = __require('src/ui/panels/forgePanel.mjs');
-const { drawGearCard, scoreGear } = __require('src/ui/gearView.mjs');
+const { drawGearCard, loadoutGain } = __require('src/ui/gearView.mjs');
 
 const PAUSE_TABS = [
   { id: 'status', label: '장비', panel: gearPanel },
@@ -36778,6 +37250,47 @@ function formatDuration(sec) {
     return `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
   }
   return `${String(mm).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+/** 저장한 때를 짧게: 오늘이면 '오늘 15:40', 아니면 '12월 26일 15:40'. 읽을 수 없으면 빈 글. */
+function formatSavedAt(iso, now = new Date()) {
+  const d = typeof iso === 'string' ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return sameDay ? `오늘 ${hm}` : `${d.getMonth() + 1}월 ${d.getDate()}일 ${hm}`;
+}
+
+/** 이어 할 것이 있는가: 저장 4칸 중 하나, 또는 멈춘 전투. */
+function hasContinue(saveManager) {
+  return Boolean(saveManager && (saveManager.hasAnySave() || saveManager.hasSuspend?.()));
+}
+
+/** 이어하기 창의 줄. 멈춘 전투가 있으면 맨 위에 놓는다. */
+function getContinueRows(saveManager) {
+  if (!saveManager) return [];
+  const rows = [];
+  const suspend = saveManager.getSuspendSummary?.() || null;
+  if (suspend) rows.push({ kind: 'suspend', slotId: 'battle_suspend', meta: suspend });
+  for (const slot of saveManager.listSlots()) rows.push({ kind: 'slot', slotId: slot.slotId, meta: slot.meta });
+  return rows;
+}
+
+/** 줄이 다섯이면 조금 좁혀 같은 창에 담는다. */
+function continueRowLayout(count) {
+  return count > 4 ? { top: 200, gap: 64, h: 56 } : { top: 214, gap: 74, h: 62 };
+}
+
+/** 멈춘 전투 줄의 아래 글: 어디서, 누가 남았고, 언제 멈췄나. */
+function describeSuspend(meta, now = new Date()) {
+  if (!meta) return '';
+  const when = formatSavedAt(meta.savedAt, now);
+  const parts = [];
+  if (meta.mapTitle) parts.push(meta.mapTitle);
+  if (Number.isFinite(meta.heroesTotal)) parts.push(`아군 ${meta.heroesUp ?? 0}/${meta.heroesTotal}`);
+  if (Number.isFinite(meta.enemiesLeft)) parts.push(`적 ${meta.enemiesLeft} 남음`);
+  if (when) parts.push(`${when} 멈춤`);
+  return parts.join(' · ');
 }
 
 function getQuestDef(questId) {
@@ -37077,7 +37590,7 @@ class MenuUI {
 
   _syncTitleButtons(saveManager, callbacks) {
     this.buttons.clear();
-    const hasSave = Boolean(saveManager && saveManager.hasAnySave());
+    const hasSave = hasContinue(saveManager);
 
     if (this.titleModal === 'controls') {
       this.buttons.register({
@@ -37121,23 +37634,18 @@ class MenuUI {
     }
 
     if (this.titleModal === 'continue') {
-      const slots = saveManager ? saveManager.listSlots() : [];
-      slots.forEach((slot, idx) => {
-        const sy = 214 + idx * 74;
+      const rows = getContinueRows(saveManager);
+      const lay = continueRowLayout(rows.length);
+      rows.forEach((row, idx) => {
         this.buttons.register({
-          id: `title_slot_${slot.slotId}`,
+          id: `title_slot_${row.slotId}`,
           x: 340,
-          y: sy,
+          y: lay.top + idx * lay.gap,
           w: 600,
-          h: 62,
-          disabled: !slot.meta,
-          data: { type: 'continue_slot', idx, slotId: slot.slotId },
-          onClick: () => {
-            if (!slot.meta) return;
-            this._playSfx('confirm');
-            this.titleModal = null;
-            callbacks?.onLoadGame?.(slot.slotId);
-          },
+          h: lay.h,
+          disabled: !row.meta,
+          data: { type: 'continue_slot', idx, slotId: row.slotId },
+          onClick: () => this._chooseContinueRow(row, callbacks),
         });
       });
       this.buttons.register({
@@ -37183,13 +37691,14 @@ class MenuUI {
       this.difficultyIndex = 1;
       this.titleModal = 'difficulty';
     } else if (actionId === 'continue') {
-      if (!saveManager || !saveManager.hasAnySave()) {
+      if (!hasContinue(saveManager)) {
         this._playSfx('cancel');
         return;
       }
       this._playSfx('confirm');
-      const slots = saveManager.listSlots();
-      const firstPopulated = slots.findIndex((s) => s.meta !== null);
+      // 멈춘 전투가 있으면 그 줄이 맨 위다. 커서도 거기서 시작한다
+      const rows = getContinueRows(saveManager);
+      const firstPopulated = rows.findIndex((r) => r.meta !== null);
       this.continueIndex = firstPopulated >= 0 ? firstPopulated : 0;
       this.titleModal = 'continue';
     } else if (actionId === 'controls') {
@@ -37202,8 +37711,38 @@ class MenuUI {
     }
   }
 
+  _chooseContinueRow(row, callbacks) {
+    if (!row || !row.meta) {
+      this._playSfx('cancel');
+      return;
+    }
+    this._playSfx('confirm');
+    this.titleModal = null;
+    if (row.kind === 'suspend') callbacks?.onResumeBattle?.();
+    else callbacks?.onLoadGame?.(row.slotId);
+  }
+
+  /**
+   * 타이틀에 들어설 때 한 번: 저장이 있으면 커서를 [이어하기]에 둔다.
+   * 다시 켠 사람이 무심코 결정을 눌러 새 게임으로 들어가지 않게 한다.
+   */
+  _initTitleCursor(saveManager) {
+    if (this._titleCursorReady) return;
+    this._titleCursorReady = true;
+    const hasSave = hasContinue(saveManager);
+    const idx = TITLE_ENTRIES.findIndex((e) => e.id === (hasSave ? 'continue' : 'new_game'));
+    this.titleIndex = Math.max(0, idx);
+  }
+
+  /** 타이틀로 돌아갈 때 부른다. 다음에 그릴 때 커서를 다시 정한다. */
+  resetTitleCursor() {
+    this._titleCursorReady = false;
+    this.titleModal = null;
+  }
+
   updateTitle(dt, input, gameState, saveManager, callbacks = {}) {
     this.elapsed += dt || 0;
+    this._initTitleCursor(saveManager);
     this._syncTitleButtons(saveManager, callbacks);
     if (!input) return;
 
@@ -37244,23 +37783,16 @@ class MenuUI {
     }
 
     if (this.titleModal === 'continue') {
-      const slots = saveManager ? saveManager.listSlots() : [];
+      const rows = getContinueRows(saveManager);
       const dir = input.getDirPressed?.();
-      if (dir === 'up' && slots.length > 0) {
-        this.continueIndex = (this.continueIndex - 1 + slots.length) % slots.length;
+      if (dir === 'up' && rows.length > 0) {
+        this.continueIndex = (this.continueIndex - 1 + rows.length) % rows.length;
         this._playSfx('cursor');
-      } else if (dir === 'down' && slots.length > 0) {
-        this.continueIndex = (this.continueIndex + 1) % slots.length;
+      } else if (dir === 'down' && rows.length > 0) {
+        this.continueIndex = (this.continueIndex + 1) % rows.length;
         this._playSfx('cursor');
       } else if (input.isConfirmPressed?.()) {
-        const chosen = slots[this.continueIndex];
-        if (chosen && chosen.meta) {
-          this._playSfx('confirm');
-          this.titleModal = null;
-          callbacks?.onLoadGame?.(chosen.slotId);
-        } else {
-          this._playSfx('cancel');
-        }
+        this._chooseContinueRow(rows[this.continueIndex], callbacks);
       } else if (input.isCancelPressed?.()) {
         this._playSfx('cancel');
         this.titleModal = null;
@@ -37283,6 +37815,7 @@ class MenuUI {
 
   renderTitle(ctx, gameState, renderer, saveManager, time = 0) {
     if (!ctx) return;
+    this._initTitleCursor(saveManager);
     this._syncTitleButtons(saveManager, {});
     const t = time || this.elapsed;
 
@@ -37327,6 +37860,23 @@ class MenuUI {
       ctx.fillRect(ex, ey, r * 2, r * 2);
     }
 
+    // 창이 열리면 제목 상자와 단추는 그리지 않고 그림을 어둡게 덮는다.
+    // 창이 제목 상자와 겹쳐 글자가 반쯤 잘려 보이지 않게 한다
+    if (this.titleModal) {
+      ctx.fillStyle = 'rgba(8, 4, 5, 0.55)';
+      ctx.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+    } else {
+      this._drawTitleFront(ctx, saveManager);
+    }
+
+    // Modals
+    this._drawTitleModal(ctx, saveManager);
+
+    ctx.restore();
+  }
+
+  /** 제목 상자, 단추, 아래 조작 줄. 창이 없을 때만 그린다. */
+  _drawTitleFront(ctx, saveManager) {
     // Ornate game logo plaque. It sits in the empty sky on the left so the
     // red crystal and the cathedral spires of the title art stay in view.
     const lp = TITLE_LOGO_BOX;
@@ -37346,7 +37896,7 @@ class MenuUI {
     drawTextShadow(ctx, '성흔을 지닌 이들의 여정 · 전술 스토리 RPG', lcx, lp.y + 144, '#e6d4b8');
 
     // Menu buttons
-    const hasSave = Boolean(saveManager && saveManager.hasAnySave());
+    const hasSave = hasContinue(saveManager);
     TITLE_ENTRIES.forEach((entry, idx) => {
       drawBevelButton(ctx, 490, TITLE_ROW_Y + idx * TITLE_ROW_GAP, 300, 48, entry.label, {
         selected: !this.titleModal && idx === this.titleIndex,
@@ -37363,8 +37913,9 @@ class MenuUI {
       676,
       '#dfd0b8',
     );
+  }
 
-    // Modals
+  _drawTitleModal(ctx, saveManager) {
     if (this.titleModal === 'difficulty') {
       drawWindow(ctx, 280, 130, 720, 476, { alpha: 0.97, title: '난이도를 골라 주세요' });
       DIFFICULTY_ORDER.forEach((id, idx) => {
@@ -37384,14 +37935,29 @@ class MenuUI {
       drawBevelButton(ctx, 520, 540, 240, 44, withKey('뒤로', 'Esc'), { fontSize: 16 });
     } else if (this.titleModal === 'continue') {
       drawWindow(ctx, 300, 146, 680, 444, { alpha: 0.96, title: '저장 데이터 불러오기' });
-      const slots = saveManager ? saveManager.listSlots() : [];
-      slots.forEach((slot, idx) => {
-        const sy = 214 + idx * 74;
-        const meta = slot.meta;
+      const rows = getContinueRows(saveManager);
+      const lay = continueRowLayout(rows.length);
+      rows.forEach((row, idx) => {
+        const sy = lay.top + idx * lay.gap;
+        const meta = row.meta;
         const selected = idx === this.continueIndex;
-        const label = SLOT_LABELS[slot.slotId] || slot.slotId;
+        if (row.kind === 'suspend') {
+          // 두 줄로 쓴다: 위는 어떤 싸움인지, 아래는 남은 사람과 멈춘 때
+          drawBevelButton(ctx, 340, sy, 600, lay.h, '', { selected, accent: '#235940', frameOnly: true });
+          ctx.save();
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          const tx = 340 + (selected ? 12 : 14);
+          ctx.font = `bold 17px ${FONT_FAMILY}`;
+          drawTextShadow(ctx, `${selected ? '▶ ' : ''}전투 이어하기 · ${meta.groupName || '전투'}`, tx, sy + lay.h * 0.34, '#ffe394');
+          ctx.font = `13px ${FONT_FAMILY}`;
+          drawTextShadow(ctx, describeSuspend(meta), tx + (selected ? 22 : 0), sy + lay.h * 0.72, '#eef3ff');
+          ctx.restore();
+          return;
+        }
+        const label = SLOT_LABELS[row.slotId] || row.slotId;
         if (!meta) {
-          drawBevelButton(ctx, 340, sy, 600, 62, `${label}  —  빈 슬롯`, {
+          drawBevelButton(ctx, 340, sy, 600, lay.h, `${label}  —  빈 슬롯`, {
             selected,
             disabled: true,
             align: 'left',
@@ -37400,8 +37966,9 @@ class MenuUI {
         } else {
           const clearedTag = meta.cleared ? ' ★CLEAR' : '';
           const titleLine = `${label} · ${meta.mapTitle || '에스텔리아'}${clearedTag}`;
-          const sub = `${meta.leaderName || '카이엔'} Lv.${meta.leaderLevel || 1} · ${formatDuration(meta.playTimeSec)}`;
-          drawBevelButton(ctx, 340, sy, 600, 62, titleLine, {
+          const when = formatSavedAt(meta.savedAt);
+          const sub = `${meta.leaderName || '카이엔'} Lv.${meta.leaderLevel || 1} · 플레이 ${formatDuration(meta.playTimeSec)}${when ? ` · ${when} 저장` : ''}`;
+          drawBevelButton(ctx, 340, sy, 600, lay.h, titleLine, {
             selected,
             align: 'left',
             fontSize: 17,
@@ -37431,8 +37998,6 @@ class MenuUI {
       });
       drawBevelButton(ctx, 520, 540, 240, 46, withKey('닫기', 'Esc / 클릭'), { selected: true, fontSize: 17 });
     }
-
-    ctx.restore();
   }
 
   // ==================== FIELD HUD & MINIMAP ====================
@@ -38596,7 +39161,7 @@ class MenuUI {
         });
       } else {
         const deltas = computeEquipStatDeltas(hero, slot, focused);
-        const gain = scoreGear(hero, focused) - scoreGear(hero, currentDef);
+        const gain = loadoutGain(hero, slot, focused.id);
         if (Math.abs(gain) > 0.5) {
           ctx.font = `bold 13px ${FONT_FAMILY}`;
           ctx.textAlign = 'right';
@@ -39155,6 +39720,9 @@ class MenuUI {
 }
 
 __exports.TITLE_LOGO_BOX = TITLE_LOGO_BOX;
+__exports.formatSavedAt = formatSavedAt;
+__exports.getContinueRows = getContinueRows;
+__exports.describeSuspend = describeSuspend;
 __exports.MenuUI = MenuUI;
 
   });
@@ -40314,6 +40882,7 @@ const { Renderer } = __require('src/gfx/renderer.mjs');
 const { SOUND_OPTION_KEYS, SoundEngine, applySoundOptions } = __require('src/audio/soundEngine.mjs');
 const { WorldEngine } = __require('src/world/worldEngine.mjs');
 const { BattleEngine, inferBackdrop } = __require('src/combat/battleEngine.mjs');
+const { captureBattle, isBattleSuspendPoint, restoreBattle, summarizeBattle } = __require('src/combat/battleSuspend.mjs');
 const { getHeroDef } = __require('src/data/roster.mjs');
 const { ENEMIES, getEnemyGroup } = __require('src/data/enemies.mjs');
 const { DialogueUI } = __require('src/ui/dialogueUI.mjs');
@@ -40354,6 +40923,9 @@ class GameApp {
     this.gameState = createInitialGameState(getStarterParty());
     this.battleEngine = null;
     this.battleContext = null;
+    // 전투 중간 저장을 마지막으로 남긴 엔진과 그 차례. 같은 차례를 두 번 쓰지 않는다
+    this._suspendEngine = null;
+    this._suspendMark = null;
     this.dialogueContext = null;
     this.activeShopType = 'weapon';
     this.returnSceneAfterDialogue = SCENES.FIELD;
@@ -40386,7 +40958,15 @@ class GameApp {
     if (!this._visibilityBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       // 앱을 내리거나 탭을 바꾸면 소리도 멈춘다(안드로이드 앱은 화면이 가려져도 소리를 계속 낸다)
       this._visibilityBound = true;
-      document.addEventListener('visibilitychange', () => this.soundEngine.setPaused?.(document.visibilityState === 'hidden'));
+      document.addEventListener('visibilitychange', () => {
+        const hidden = document.visibilityState === 'hidden';
+        this.soundEngine.setPaused?.(hidden);
+        // 휴대폰에서 앱을 내리면 그대로 꺼질 수 있다. 그 자리를 자동 저장에 남긴다
+        if (hidden) this.saveOnLeave();
+      });
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('pagehide', () => this.saveOnLeave());
+      }
     }
     if (typeof globalThis !== 'undefined') {
       globalThis.__GAME__ = this.getDebugApi();
@@ -40535,6 +41115,8 @@ class GameApp {
       if (prevOptions[key] !== undefined) this.gameState.options[key] = prevOptions[key];
     }
     this._lootQueue = [];
+    this._pendingAutoSave = false;
+    this._guideResume = false;
     syncCodex(this.gameState);
     for (const hero of this.gameState.party) fillHeroVitals(hero);
     this.gameState.scene = SCENES.FIELD;
@@ -40548,15 +41130,41 @@ class GameApp {
     }
   }
 
+  /** 지금 있는 곳을 자동 저장 칸에 남긴다. */
+  _autoSave() {
+    const mapName = getMap(this.gameState?.world?.mapId)?.name || '';
+    try {
+      this.saveManager.save(SAVE_SLOTS.AUTO, this.gameState, mapName);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * 앱을 내리거나 닫을 때. 들판과 그 위의 창(메뉴·상점·길드)에서만 저장한다.
+   * 전투 도중에는 아군 차례마다 따로 남기는 전투 중간 저장이 그 몫을 한다(_maybeSuspendBattle).
+   * 대화 도중에는 저장하지 않는다: 그 직전의 자동 저장으로 돌아간다.
+   */
+  saveOnLeave() {
+    const scene = this.gameState?.scene;
+    if (![SCENES.FIELD, SCENES.MENU, SCENES.SHOP, SCENES.GUILD].includes(scene)) return false;
+    return this._autoSave();
+  }
+
   loadFromSlot(slotId) {
     const loaded = this.saveManager.load(slotId);
     if (!loaded || !loaded.state) {
       this.showNotice('저장 데이터를 불러올 수 없습니다.');
       return false;
     }
+    // 다른 저장을 골랐다. 멈춘 전투는 그 저장과 이어지지 않는다
+    this.saveManager.clearSuspend();
     this.gameState = normalizeLoadedState(loaded.state);
     this.gameState.scene = SCENES.FIELD;
     this._lootQueue = [];
+    this._pendingAutoSave = false;
+    this._guideResume = false;
     this._applyOptions();
     this.battleEngine = null;
     this.battleContext = null;
@@ -40731,6 +41339,8 @@ class GameApp {
   }
 
   startBattle(groupId, mode = 'normal', context = {}) {
+    // 길 안내를 따라 걷다 들판의 적과 부딪혔으면, 이긴 뒤에 이어서 걷는다
+    this._guideResume = Boolean(this.guideWalk && context.symbolId);
     this.battleContext = {
       groupId,
       mode,
@@ -40744,8 +41354,15 @@ class GameApp {
     const { ally } = getEnemyGroup(groupId) || {};
     if (ally && !findHero(this.gameState, ally.heroId)) this._addHero(ally.heroId, ally).guest = true;
 
+    this.battleEngine = this._createBattleEngine(groupId, mode, context);
+    this.soundEngine.playBgm(this.battleEngine.bgm || 'battle');
+    this._preloadGroups([this.battleEngine.groupId]);
+  }
+
+  _createBattleEngine(groupId, mode, context = {}, extra = {}) {
     const particles = this.renderer.getParticleSystem();
-    this.battleEngine = new BattleEngine(this.gameState, groupId, {
+    return new BattleEngine(this.gameState, groupId, {
+      ...extra,
       mode,
       battleSpeed: this.gameState.options?.battleSpeed,
       shortCinematics: Boolean(this.gameState.options?.shortCinematics),
@@ -40767,8 +41384,92 @@ class GameApp {
         this.startDialogue('dlg_valen_phase2', { bossPhase2: true }, SCENES.BATTLE);
       },
     });
-    this.soundEngine.playBgm(this.battleEngine.bgm || 'battle');
-    this._preloadGroups([this.battleEngine.groupId]);
+  }
+
+  /**
+   * 아군 차례가 막 시작되면 전장을 따로 남긴다. 앱이 꺼져도 타이틀의 [이어하기]에서 그 차례부터 다시 한다.
+   * 진 싸움은 남기지 않는다: 다시 도전하면 처음부터, 그만두면 전투 직전의 자동 저장으로 돌아간다.
+   */
+  _maybeSuspendBattle() {
+    const engine = this.battleEngine;
+    if (!engine || this.gameState.scene !== SCENES.BATTLE) return false;
+    if (engine.phase === 'DEFEAT') {
+      if (this._suspendEngine !== engine || this._suspendMark !== 'defeat') {
+        this._suspendEngine = engine;
+        this._suspendMark = 'defeat';
+        this.saveManager.clearSuspend();
+      }
+      return false;
+    }
+    if (!isBattleSuspendPoint(engine)) return false;
+    const mark = `${engine.retryCount || 0}:${engine.turnsTaken}`;
+    if (this._suspendEngine === engine && this._suspendMark === mark) return false;
+    this._suspendEngine = engine;
+    this._suspendMark = mark;
+    try {
+      this.saveManager.saveSuspend({
+        state: this.gameState,
+        context: { ...this.battleContext, guideResume: Boolean(this._guideResume) },
+        battle: captureBattle(engine),
+        summary: summarizeBattle(engine),
+        mapTitle: getMap(this.gameState.world?.mapId)?.name || '',
+      });
+      return true;
+    } catch {
+      // 기기 저장 공간이 모자라도 싸움은 계속된다. 전투 직전의 자동 저장은 남아 있다
+      return false;
+    }
+  }
+
+  /** 타이틀의 [이어하기]에서 멈춘 전투를 골랐을 때. 이을 수 없으면 전투 직전의 자동 저장을 불러온다. */
+  resumeSuspendedBattle() {
+    const data = this.saveManager.loadSuspend();
+    const ctx = data?.context || {};
+    if (!data || !getEnemyGroup(ctx.groupId)) return this._resumeFallback();
+    try {
+      this.gameState = normalizeLoadedState(data.state);
+      this._lootQueue = [];
+      this._pendingAutoSave = false;
+      this._queuedEvent = null;
+      this.guideWalk = null;
+      this._guideResume = Boolean(ctx.guideResume);
+      this._applyOptions();
+      this.worldEngine.resetForState(this.gameState);
+      this.renderer.getParticleSystem().clear();
+      this.battleContext = {
+        groupId: ctx.groupId,
+        mode: ctx.mode || 'normal',
+        symbolId: ctx.symbolId || null,
+        trigger: ctx.trigger || null,
+        afterEvent: ctx.afterEvent || null,
+      };
+      this.gameState.scene = SCENES.BATTLE;
+      const engine = this._createBattleEngine(ctx.groupId, this.battleContext.mode, this.battleContext, { resume: true });
+      restoreBattle(engine, data.battle);
+      this.battleEngine = engine;
+      this.battleUI.resetForBattle?.();
+      this._suspendEngine = engine;
+      this._suspendMark = `${engine.retryCount || 0}:${engine.turnsTaken}`;
+      this.soundEngine.playBgm(engine.bgm || 'battle');
+      this._preloadGroups([engine.groupId]);
+      return true;
+    } catch {
+      return this._resumeFallback();
+    }
+  }
+
+  _resumeFallback() {
+    this.saveManager.clearSuspend();
+    this.battleEngine = null;
+    this.battleContext = null;
+    if (this.saveManager.getSlotSummary(SAVE_SLOTS.AUTO) && this.loadFromSlot(SAVE_SLOTS.AUTO)) {
+      this.showNotice('멈춘 전투를 이을 수 없어 전투 직전의 자동 저장을 불러왔습니다', 3.6);
+      return true;
+    }
+    this.gameState.scene = SCENES.TITLE;
+    this.menuUI.resetTitleCursor?.();
+    this.showNotice('멈춘 전투를 이을 수 없습니다', 3);
+    return false;
   }
 
   /** 승리 화면이 뜨는 순간: 도감·인연·쉬는 동료의 몫을 정리한다. */
@@ -40792,11 +41493,13 @@ class GameApp {
     const ctx = this.battleContext || {};
     this.battleEngine = null;
     this.battleContext = null;
+    this.saveManager.clearSuspend();
     if (ctx.symbolId) this.worldEngine.retreatFrom(ctx.symbolId);
     this.gameState.scene = SCENES.FIELD;
     this._playMapBgm();
     for (const itemId of stolen) this.giveItem(itemId, 1, '훔친 물건');
     this.showNotice('무사히 달아났다. 적이 잠시 추격을 멈췄다.', 2.6);
+    this._resumeGuideWalk();
   }
 
   _finalizeBattleVictory() {
@@ -40820,10 +41523,11 @@ class GameApp {
       this.gameState.flags.valenDefeated = true;
     }
 
-    if (ctx.groupId === 'grp_woods_treant' || ctx.groupId === 'grp_sanctum_captain') {
-      const mapName = getMap(this.gameState.world.mapId)?.name || '';
-      this.saveManager.save(SAVE_SLOTS.AUTO, this.gameState, mapName);
-    }
+    // 이긴 뒤 들판으로 돌아오면 자동 저장한다. 싸움 뒤 대화나 사건이 있으면 그것이 끝난 뒤에 한다.
+    // 그 자동 저장이 전투 중간 저장을 지운다. 그 전에 앱이 꺼지면 마지막 차례부터 다시 이긴다.
+    // 마지막 결전 뒤에는 엔딩이 저장을 맡는다
+    if (ctx.groupId !== 'grp_sanctum_valen') this._pendingAutoSave = true;
+    else this.saveManager.clearSuspend();
 
     const afterDlg = ctx.trigger?.afterDialogueId || (
       ctx.groupId === 'grp_road_ambush'
@@ -40839,13 +41543,30 @@ class GameApp {
     this.battleContext = null;
     this.worldEngine.grantPostBattleGrace?.(2.2);
 
-    if (ctx.afterEvent && this.startEvent(ctx.afterEvent)) return;
+    if (ctx.afterEvent && this.startEvent(ctx.afterEvent)) {
+      this._guideResume = false;
+      return;
+    }
     if (afterDlg) {
+      this._guideResume = false;
       this.startDialogue(afterDlg, { afterBattle: true }, SCENES.FIELD);
     } else {
       this.gameState.scene = SCENES.FIELD;
       this._playMapBgm();
+      this._resumeGuideWalk();
     }
+  }
+
+  /** 길을 따라 걷다 들판의 적과 싸웠으면, 싸움이 끝난 뒤 이어서 걷는다. */
+  _resumeGuideWalk() {
+    const resume = this._guideResume;
+    this._guideResume = false;
+    if (!resume || this.guideWalk || this.gameState.scene !== SCENES.FIELD) return false;
+    if (!getGuidePoint(this.gameState, guideLive(this.worldEngine, this.gameState))) return false;
+    this.guideWalk = { mapId: null, legs: 0, retries: 0, retarget: 0, kind: null, zone: false };
+    if (!this._guideWalkLeg()) return false;
+    if (this.guideWalk) this.showNotice('자동 이동을 이어 갑니다', 1.6);
+    return true;
   }
 
   _buildWorldCallbacks() {
@@ -40874,6 +41595,8 @@ class GameApp {
         this.startDialogue(steps, ctx, SCENES.FIELD);
       },
       onTrigger: (trg) => {
+        // 강적 앞: 대화나 첫 아군 차례(전투 중간 저장) 전에 앱이 꺼져도 이 자리부터 다시 할 수 있게 남긴다
+        if (trg.battleGroupId) this._autoSave();
         if (trg.eventId) {
           this.startEvent(trg.eventId, { trigger: trg });
         } else if (trg.dialogueId) {
@@ -40888,6 +41611,7 @@ class GameApp {
       },
       onEncounter: (enc) => {
         this.soundEngine.playSfx('confirm');
+        this._autoSave();
         this.startBattle(enc.groupId, enc.advantage || 'normal', { symbolId: enc.symbolId });
       },
       onEvent: (eventId, ctx) => this.startEvent(eventId, ctx),
@@ -41086,6 +41810,10 @@ class GameApp {
   step(dt = 1 / 60) {
     this.elapsedTime += dt;
     if (this.guideWalk && this.gameState.scene !== SCENES.FIELD) this.guideWalk = null;
+    if (this._pendingAutoSave && this.gameState.scene === SCENES.FIELD && !this._queuedEvent) {
+      this._pendingAutoSave = false;
+      this._autoSave();
+    }
     if (this.noticeTimer > 0) {
       this.noticeTimer = Math.max(0, this.noticeTimer - dt);
     }
@@ -41118,6 +41846,7 @@ class GameApp {
       this.menuUI.updateTitle(dt, this.input, this.gameState, this.saveManager, {
         onNewGame: (opts) => this.startNewGame(opts),
         onLoadGame: (slotId) => this.loadFromSlot(slotId),
+        onResumeBattle: () => this.resumeSuspendedBattle(),
         onBackup: () => this.openBackup(true),
       });
     } else if (scene === SCENES.FIELD) {
@@ -41170,6 +41899,7 @@ class GameApp {
         onBackup: () => this.openBackup(false),
         onTitle: () => {
           this.gameState.scene = SCENES.TITLE;
+          this.menuUI.resetTitleCursor?.();
           this.soundEngine.playBgm('title');
         },
       });
@@ -41191,6 +41921,7 @@ class GameApp {
     } else if (scene === SCENES.BATTLE) {
       if (this.battleEngine) {
         this.battleEngine.update(dt);
+        this._maybeSuspendBattle();
         this.battleUI.update(dt, this.input, this.battleEngine, {
           onVictoryConfirm: () => this._finalizeBattleVictory(),
           onRetry: (opts) => {
@@ -41202,6 +41933,7 @@ class GameApp {
             this.battleEngine = null;
             this.battleContext = null;
             this.gameState.scene = SCENES.TITLE;
+            this.menuUI.resetTitleCursor?.();
             this.soundEngine.playBgm('title');
           },
         });
@@ -41214,6 +41946,7 @@ class GameApp {
         onContinue: () => this._continueAfterEnding(),
         onTitle: () => {
           this.gameState.scene = SCENES.TITLE;
+          this.menuUI.resetTitleCursor?.();
           this.soundEngine.playBgm('title');
         },
       });

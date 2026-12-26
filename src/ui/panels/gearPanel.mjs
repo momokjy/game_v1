@@ -5,7 +5,7 @@ import { EQUIPMENT_SLOTS } from '../../core/constants.mjs';
 import { ITEMS } from '../../data/items.mjs';
 import { describeSetBonus, getSetProgress, GEAR_SETS, GEAR_KINDS } from '../../data/equipment.mjs';
 import { THEME_COLORS, FONT_FAMILY, drawBar, drawBevelButton, drawItemIconBox, drawTextShadow, drawWindow, getRarity, byInput, withKey } from '../uiTheme.mjs';
-import { SLOT_NAMES, diffGearFx, drawGearCard, drawGearIcon, equipBest, getCandidates, previewTotals, scoreGear, summarizeGearFx } from '../gearView.mjs';
+import { SLOT_NAMES, diffGearFx, drawGearCard, drawGearIcon, equipBest, getCandidates, previewTotals, summarizeGearFx } from '../gearView.mjs';
 import { PANEL_H, PANEL_Y, drawCellCursor, drawGridScroll, drawHeroList, drawHint, gridMove, gridScroll, gridStart, registerGridScroll, registerHeroList } from './panelKit.mjs';
 
 const COLS = 8;
@@ -203,7 +203,7 @@ export const gearPanel = {
       const sel = idx === ui.slotIndex;
       const rarity = getRarity(def);
       const better = getCandidates(state, hero, s)[0];
-      const hasBetter = better && better.score > scoreGear(hero, def) + 0.01;
+      const hasBetter = better && better.gain > 0.01;
       drawWindow(ctx, r.x, r.y, r.w, r.h, { alpha: 0.95, cornerOrnaments: false, shadow: false, borderInner: sel ? '#ffe394' : '#6e4e2a' });
       if (sel) {
         ctx.fillStyle = ui.equipPickerOpen ? 'rgba(255, 212, 120, 0.08)' : 'rgba(216, 70, 80, 0.24)';
@@ -297,7 +297,7 @@ export const gearPanel = {
         drawBevelButton(ctx, p.x, p.y, CELL, CELL, '벗기', { fontSize: 15 });
       } else {
         drawGearIcon(ctx, renderer, cand.def, p.x, p.y, CELL);
-        const d = cand.score - scoreGear(hero, worn);
+        const d = cand.gain;
         if (Math.abs(d) > 0.5) {
           ctx.font = `bold 14px ${FONT_FAMILY}`;
           ctx.textAlign = 'left';

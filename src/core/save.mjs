@@ -3,6 +3,9 @@ import { SAVE_SLOTS, SCENES } from './constants.mjs';
 const STORAGE_PREFIX = 'crimson_stigma_estellia_save_v1_';
 // 백업을 불러오기 직전의 저장 4칸을 한 벌 남겨 두는 자리. 한 번 되돌릴 수 있다
 const UNDO_KEY = `${STORAGE_PREFIX}undo_import`;
+// 전투 중간 저장. 저장 4칸과 따로 한 벌만 두고, 자동 저장이 새로 쓰이면 지운다
+const SUSPEND_KEY = `${STORAGE_PREFIX}battle_suspend`;
+const SUSPEND_FORMAT = 1;
 const BACKUP_FORMAT = 'estellia-save-backup';
 const BACKUP_VERSION = 1;
 // 저장 한 칸은 수십 KB다. 이보다 큰 파일은 이 게임의 백업이 아니다
@@ -193,7 +196,75 @@ export class SaveManager {
     }
     const payload = buildPayload(slotId, snapshot, mapTitle);
     this.storage.setItem(this._key(slotId), JSON.stringify(payload));
+    // 자동 저장이 전투 뒤의 자리를 담았다. 그 전의 멈춘 전투는 더 이을 일이 없다
+    if (slotId === SAVE_SLOTS.AUTO) this.clearSuspend();
     return payload;
+  }
+
+  /**
+   * 전투 중간 저장을 쓴다. state는 그 순간의 게임 상태, battle은 captureBattle의 결과,
+   * summary는 이어하기 목록에 보일 짧은 요약이다(summarizeBattle).
+   */
+  saveSuspend({ state, context = null, battle, summary = {}, mapTitle = '' }, now = new Date()) {
+    if (!isPlainObject(state) || !isPlainObject(battle)) throw new Error('saveSuspend needs state and battle');
+    const snapshot = structuredClone(state);
+    const leader = snapshot.party?.[0];
+    const payload = {
+      format: SUSPEND_FORMAT,
+      savedAt: now.toISOString(),
+      mapTitle: mapTitle || snapshot.world?.mapId || '',
+      playTimeSec: Math.floor(snapshot.playTimeSec || 0),
+      leaderName: leader?.name || '카이엔',
+      leaderLevel: leader?.level || 1,
+      ...summary,
+      context: context ? structuredClone(context) : null,
+      battle,
+      state: snapshot,
+    };
+    this.storage.setItem(SUSPEND_KEY, JSON.stringify(payload));
+    return payload;
+  }
+
+  /** 멈춘 전투를 읽는다. 없거나 읽을 수 없으면 null. */
+  loadSuspend() {
+    const raw = this.storage.getItem(SUSPEND_KEY);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!isPlainObject(parsed) || parsed.format !== SUSPEND_FORMAT) return null;
+      stripProtoKeys(parsed);
+      if (!isUsableState(parsed.state) || !isPlainObject(parsed.battle)) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  /** 이어하기 목록이 매 프레임 묻는다. 내용이 그대로면 다시 풀지 않는다 */
+  getSuspendSummary() {
+    const raw = this.storage.getItem(SUSPEND_KEY);
+    const hit = this._summaryCache.get(SUSPEND_KEY);
+    if (hit && hit.raw === raw) return hit.meta;
+    const parsed = raw ? this.loadSuspend() : null;
+    let meta = null;
+    if (parsed) {
+      const { state: _s, battle: _b, context: _c, ...rest } = parsed;
+      meta = rest;
+    }
+    this._summaryCache.set(SUSPEND_KEY, { raw, meta });
+    return meta;
+  }
+
+  hasSuspend() {
+    return this.getSuspendSummary() !== null;
+  }
+
+  clearSuspend() {
+    try {
+      this.storage.removeItem(SUSPEND_KEY);
+    } catch {
+      // 지우지 못해도 다음 자동 저장이 다시 지운다
+    }
   }
 
   load(slotId) {
@@ -293,6 +364,8 @@ export class SaveManager {
       throw new SaveBackupError('quota', '기기의 저장 공간이 모자라 불러오지 못했습니다. 이 기기의 저장은 그대로입니다.');
     }
     this._summaryCache.clear();
+    // 다른 기기의 저장으로 바꿨다. 이 기기에서 멈춘 전투는 그 저장과 이어지지 않는다
+    this.clearSuspend();
     return true;
   }
 

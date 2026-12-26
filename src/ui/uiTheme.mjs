@@ -626,6 +626,8 @@ export function drawBevelButton(ctx, x, y, w, h, label, options = {}) {
     iconDef = null,
     labelColor = null,
     stackSub = false,
+    // 단추 안의 글을 부르는 쪽이 직접 쓸 때는 바탕만 그린다
+    frameOnly = false,
   } = options;
 
   ctx.save();
@@ -680,6 +682,11 @@ export function drawBevelButton(ctx, x, y, w, h, label, options = {}) {
   if ((selected || hovered) && !disabled) {
     ctx.fillStyle = 'rgba(255, 212, 120, 0.11)';
     ctx.fillRect(x + 4, y + 4, Math.max(0, w - 8), Math.max(0, h - 8));
+  }
+
+  if (frameOnly) {
+    ctx.restore();
+    return;
   }
 
   ctx.font = `${selected ? 'bold ' : ''}${fontSize}px ${FONT_FAMILY}`;
