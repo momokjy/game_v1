@@ -40,6 +40,19 @@ import {
 /** 전리품을 귀한 순서로 늘어놓는 기준: 장비가 먼저, 그 안에서는 등급이 높은 것부터. */
 const dropRank = (def) => (def.type === 'equipment' ? 10 : 0) + (RARITIES[def.rarity]?.rank || 0);
 
+/** 이번 전투에서 아이템을 더 쓸 수 있는 횟수. 한도가 없거나 알 수 없으면 Infinity. */
+function itemUsesLeft(engine) {
+  const left = engine?.getItemUsesLeft?.();
+  return Number.isFinite(left) ? left : Infinity;
+}
+
+/** '남은 횟수/한도' 글. 한도가 없으면 null. */
+export function itemUsesLabel(engine) {
+  const limit = engine?.getItemLimit?.();
+  if (limit == null) return null;
+  return `${itemUsesLeft(engine)}/${limit}`;
+}
+
 const COMMAND_DEFS = [
   { id: 'move', label: '이동', hint: '전술 이동' },
   { id: 'attack', label: '공격', hint: '기본 공격' },
@@ -454,7 +467,7 @@ export class BattleUI {
       const needCp = ultSkill?.cpCost ?? 100;
       return !acted && Boolean(ultSkill) && (activeUnit.cp ?? 0) >= needCp;
     }
-    if (cmdId === 'item') return !acted && this._getBattleItems(engine).length > 0;
+    if (cmdId === 'item') return !acted && itemUsesLeft(engine) > 0 && this._getBattleItems(engine).length > 0;
     return false;
   }
 
@@ -580,6 +593,10 @@ export class BattleUI {
       return;
     }
     if (this.subMenu === 'item') {
+      if (!(entry.qty > 0) || itemUsesLeft(engine) <= 0) {
+        this._playSfx('cancel');
+        return;
+      }
       this._playSfx('confirm');
       this.subMenu = null;
       if (typeof engine.beginTargetSelect === 'function') {
@@ -700,7 +717,7 @@ export class BattleUI {
         const offset = this._clampSubScroll(entries.length);
         entries.slice(offset, offset + SUB_ROWS).forEach((entry, row) => {
           const idx = offset + row;
-          const affordable = this.subMenu === 'item' ? entry.qty > 0 : this._canPaySkill(activeUnit, entry);
+          const affordable = this.subMenu === 'item' ? entry.qty > 0 && itemUsesLeft(engine) > 0 : this._canPaySkill(activeUnit, entry);
           this.buttons.register({
             id: `battle_sub_${idx}`,
             x: subX + 14,
@@ -1531,8 +1548,8 @@ export class BattleUI {
         accent: isUltReady ? '#944318' : cmd.id === 'flee' && this._fleeArmed ? '#8a2430' : null,
         align: half ? 'center' : 'left',
         fontSize: half ? 15 : 17,
-        subLabel: isUltReady ? 'READY!' : cmd.id === 'move' && canUndo ? byInput('[X]', null) : null,
-        subColor: '#ffe97d',
+        subLabel: isUltReady ? 'READY!' : cmd.id === 'move' && canUndo ? byInput('[X]', null) : cmd.id === 'item' ? itemUsesLabel(battleEngine) : null,
+        subColor: cmd.id === 'item' && itemUsesLeft(battleEngine) <= 0 ? '#9a8878' : '#ffe97d',
       });
     });
 
@@ -1546,7 +1563,8 @@ export class BattleUI {
     const subY = MENU_Y;
     const subW = 364;
     const subH = MENU_H;
-    const title = this.subMenu === 'skill' ? '기술 (투지)' : this.subMenu === 'magic' ? '마법 (MP)' : '아이템';
+    const usesLabel = this.subMenu === 'item' ? itemUsesLabel(battleEngine) : null;
+    const title = this.subMenu === 'skill' ? '기술 (투지)' : this.subMenu === 'magic' ? '마법 (MP)' : usesLabel ? `아이템 · 남은 횟수 ${usesLabel}` : '아이템';
 
     drawWindow(ctx, subX, subY, subW, subH, { alpha: 0.96, filigree: true, title });
 
@@ -1576,7 +1594,7 @@ export class BattleUI {
       const idx = offset + row;
       const bx = subX + 14;
       const by = subY + 46 + row * (itemH + 6);
-      const affordable = this.subMenu === 'item' ? entry.qty > 0 : this._canPaySkill(activeUnit, entry);
+      const affordable = this.subMenu === 'item' ? entry.qty > 0 && itemUsesLeft(battleEngine) > 0 : this._canPaySkill(activeUnit, entry);
       const costText = this.subMenu === 'item'
         ? `×${entry.qty}`
         : (entry.mpCost ? `MP ${getSkillMpCost(activeUnit, entry)}` : entry.cpCost ? `투지 ${entry.cpCost}` : '');

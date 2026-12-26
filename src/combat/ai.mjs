@@ -667,6 +667,19 @@ function decideValenAction(grid, enemy, reachable, heroes, units, battleState, r
   };
 }
 
+
+/** 자동 전투가 회복약을 쓰는 체력 비율. 이보다 다친 동료가 있을 때만 약을 쓴다. */
+export const AUTO_ITEM_HP = 0.35;
+
+/**
+ * 자동 전투는 이번 전투의 아이템 한도 가운데 절반(올림)까지만 쓴다. 나머지는 손으로 쓸 몫이다.
+ * 한도가 없는 난이도에서는 제한하지 않는다.
+ */
+export function autoMayUseItem(engine) {
+  const limit = engine?.getItemLimit?.();
+  if (limit == null) return true;
+  return (Math.floor(engine.itemUses) || 0) < Math.ceil(limit / 2);
+}
 export function decideEnemyAction(grid, enemy, units = [], battleState = {}, rng = null) {
   if (!enemy || !isAlive(enemy)) {
     return { moveTo: null, actionType: 'wait' };
@@ -859,7 +872,7 @@ export function chooseHeroAutoAction(engine) {
         targetRow: safeTile.row,
       };
     }
-    if (engine.canUseItem('it_revive_leaf')) {
+    if (engine.canUseItem('it_revive_leaf') && autoMayUseItem(engine)) {
       const targetFallen = fallen[0];
       const validTiles = moveCandidates.filter((t) => manhattan(t.col, t.row, targetFallen.col, targetFallen.row) <= 2);
       if (validTiles.length > 0) {
@@ -915,28 +928,34 @@ export function chooseHeroAutoAction(engine) {
       });
       if (validTiles.length > 0) {
         const bestTile = pickSafestTile(validTiles);
+        // 다친 사람이 자기 자신이면 옮겨 간 칸을 겨눈다(떠난 칸은 비어 있다)
+        const aim = targetAlly === hero ? bestTile : targetAlly;
         return {
           moveTo: moveOrNull(hero, bestTile),
           actionType: 'skill',
           skillId: sk.id,
-          targetCol: targetAlly.col,
-          targetRow: targetAlly.row,
+          targetCol: aim.col,
+          targetRow: aim.row,
         };
       }
     }
 
-    const healItem = ['it_herb_high', 'it_herb_medium', 'it_herb_small'].find((id) => engine.canUseItem(id));
+    // 약은 회복 기술로 손쓸 수 없고 누군가 크게 다쳤을 때만, 이번 전투 한도의 절반까지만 쓴다
+    const healItem = worstRatio < AUTO_ITEM_HP && autoMayUseItem(engine)
+      ? ['it_herb_high', 'it_herb_medium', 'it_herb_small'].find((id) => engine.canUseItem(id))
+      : null;
     if (healItem) {
       const targetAlly = injured[0];
       const validTiles = moveCandidates.filter((t) => manhattan(t.col, t.row, targetAlly.col, targetAlly.row) <= 2);
       if (validTiles.length > 0) {
         const bestTile = pickSafestTile(validTiles);
+        const aim = targetAlly === hero ? bestTile : targetAlly;
         return {
           moveTo: moveOrNull(hero, bestTile),
           actionType: 'item',
           itemId: healItem,
-          targetCol: targetAlly.col,
-          targetRow: targetAlly.row,
+          targetCol: aim.col,
+          targetRow: aim.row,
         };
       }
     }

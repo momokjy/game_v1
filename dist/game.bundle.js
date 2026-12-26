@@ -2397,8 +2397,9 @@ const BOSS = Object.freeze({
   boss_corrupted_treant: { hp: 1.2, might: 1.55, ward: 1.8, spd: 1.45 },
   cult_captain: { hp: 1.28, might: 1.85, ward: 2, spd: 1.35 },
   boss_valen: { hp: 1.12, might: 1.75, ward: 2, spd: 1.35 },
-  lake_queen: { hp: 1.5, might: 2, ward: 1.9, spd: 1.5 },
-  mine_golem: { hp: 1.05, might: 2, ward: 1.9, spd: 2.2 },
+  lake_queen: { hp: 1.8, might: 2, ward: 1.9, spd: 1.8 },
+  swamp_hag: { hp: 2.4, might: 2.2, ward: 1.9, spd: 1.5 },
+  mine_golem: { hp: 1.05, might: 2, ward: 1.9, spd: 2.5 },
   skeleton_king: { hp: 1.7, might: 2.05, ward: 2.1, spd: 1.5 },
   shadow_knight: { hp: 1.5, might: 1.6, ward: 2, spd: 1.2 },
 });
@@ -2474,6 +2475,7 @@ const SKILL_LIST = [
   skill('sk_war_drum', '북 울리기', { ...spell, mpCost: 10, targetType: 'ally', shape: 'all_allies', range: 9, minRange: 0, power: 0, buffEffect: { id: 'atk_up', duration: 3, value: 0.25 }, vfx: 'buff_red', sfx: 'guard' }, '북소리로 무리의 사기를 끌어올린다.'),
   skill('sk_bandit_volley', '몰래 쏘기', { range: 4, minRange: 2, power: 1.3, statusEffect: { id: 'poison', chance: 0.3, duration: 2 }, vfx: 'arrow_hit', sfx: 'bow' }, '풀숲에서 독화살을 쏜다.'),
   skill('sk_mimic_bite', '덥석', { power: 1.75, statusEffect: { id: 'stun', chance: 0.3, duration: 1 }, sfx: 'hit' }, '상자 뚜껑이 커다란 입으로 변한다.'),
+  skill('sk_hag_grasp', '도둑의 손', { ...spell, ...cast, element: 'dark', pattern: 'marks', power: 1.25, poise: 70, stealItemUse: true, vfx: 'dark_mist', castHint: '발밑의 손자국에서 비켜라 — 맞으면 가방을 털린다' }, '늪에서 뻗은 손이 저마다의 가방을 노린다. 맞은 사람마다 이번 전투에서 쓸 수 있는 아이템이 한 번 줄어든다.'),
   skill('sk_bog_curse', '늪의 저주', { ...spell, ...cast, element: 'dark', range: 6, power: 1.45, statusEffect: { id: 'poison', chance: 0.9, duration: 4 }, vfx: 'dark_mist', castHint: '초록 안개가 고인 칸을 비켜라' }, '3×3 범위를 독안개로 뒤덮는다.'),
   skill('sk_frost_cleave', '서리 가르기', { element: 'ice', shape: 'line4', range: 1, power: 1.3, statusEffect: { id: 'slow', chance: 0.4, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '얼어붙은 칼로 길게 벤다.'),
   skill('sk_zeal_slash', '광신의 일격', { element: 'fire', power: 1.45, statusEffect: { id: 'burn', chance: 0.5, duration: 2 }, vfx: 'fire_slash', sfx: 'fire' }, '제 몸까지 태우며 내리친다.'),
@@ -2481,10 +2483,11 @@ const SKILL_LIST = [
   // 폐광의 파수 골렘
   skill('sk_golem_quake', '갱도 울림', { ...cast, pattern: 'near', power: 1.75, poise: 84, statusEffect: { id: 'slow', chance: 0.6, duration: 2 }, vfx: 'earth', sfx: 'ult_stone', castHint: '골렘에게서 4칸 이상 떨어져라' }, '두 주먹으로 바닥을 내리쳐 둘레를 무너뜨린다.'),
   skill('sk_rockfall', '천장 붕괴', { ...cast, pattern: 'marks', power: 1.5, poise: 80, vfx: 'earth', sfx: 'ult_stone', castHint: '서로 떨어져 서라' }, '각자의 머리 위로 바위가 쏟아진다.'),
+  skill('sk_golem_cavein', '갱도 붕락', { ...cast, pattern: 'far', power: 1.6, poise: 84, vfx: 'earth', sfx: 'ult_stone', castHint: '골렘 곁만 무너지지 않는다' }, '멀리 떨어진 갱도부터 무너뜨려 침입자를 곁으로 몰아붙인다.'),
   skill('sk_golem_fist', '바위 주먹', { power: 1.4, range: 1, knockback: 1, vfx: 'hit', sfx: 'hit' }, '육중한 주먹으로 밀쳐 낸다.'),
   // 은월 호수의 여왕
-  skill('sk_tidal_rows', '은빛 물마루', { ...cast, ...spell, element: 'ice', pattern: 'rows', power: 1.45, poise: 76, statusEffect: { id: 'slow', chance: 0.5, duration: 2 }, vfx: 'ice_shard', sfx: 'ice', castHint: '한 줄 옆으로 비켜라' }, '한 줄 걸러 거센 물결이 밀려온다.'),
-  skill('sk_moonlit_court', '달빛 무도회', { ...cast, ...spell, element: 'holy', pattern: 'checker', power: 1.5, poise: 82, vfx: 'holy_beam', castHint: '달빛이 비치지 않는 칸으로 한 걸음' }, '바둑판처럼 달빛이 내리꽂힌다.'),
+  skill('sk_tidal_rows', '은빛 물마루', { ...cast, ...spell, element: 'ice', pattern: 'rows', power: 1.45, poise: 96, statusEffect: { id: 'slow', chance: 0.5, duration: 2 }, vfx: 'ice_shard', sfx: 'ice', castHint: '한 줄 옆으로 비켜라' }, '한 줄 걸러 거센 물결이 밀려온다.'),
+  skill('sk_moonlit_court', '달빛 무도회', { ...cast, ...spell, element: 'holy', pattern: 'checker', power: 1.5, poise: 104, vfx: 'holy_beam', castHint: '달빛이 비치지 않는 칸으로 한 걸음' }, '바둑판처럼 달빛이 내리꽂힌다.'),
   skill('sk_moon_tide', '달물결', { ...spell, element: 'ice', mpCost: 8, shape: 'cross', range: 3, power: 0.9, statusEffect: { id: 'slow', chance: 0.35, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '달빛 어린 물결이 십자로 번진다.'),
   skill('sk_queens_kiss', '여왕의 입맞춤', { ...spell, element: 'ice', mpCost: 8, range: 3, power: 1.4, healRatio: 0, statusEffect: { id: 'blind', chance: 0.4, duration: 2 }, vfx: 'ice_shard', sfx: 'ice' }, '차가운 물방울이 눈을 가린다.'),
   // 잿빛 왕
@@ -2527,11 +2530,11 @@ const ENEMY_LIST = [
   foe('goblin_shaman', '고블린 주술사', 5, [160, 60, 18, 12, 31, 18, 18, 3, 3], { aiRole: 'support', weaknesses: ['holy', 'physical'], resistances: ['dark'], skills: ['sk_hex_bolt', 'sk_war_drum'], drops: [drop('mat_mana_shard', 0.4), drop('it_ether_small', 0.25)], lore: '북을 치는 동안에는 아무도 그보다 크지 않다.' }),
   foe('crystal_shard', '깨어난 수정', 4, [150, 60, 18, 18, 30, 12, 16, 0, 4], { aiRole: 'turret', noLoot: true, weaknesses: ['physical'], resistances: ['ice', 'fire'], skills: ['sk_hex_bolt'], xp: 34, gold: 30, drops: [drop('mat_mana_shard', 0.5)], lore: '광부들의 노랫소리를 아직도 되풀이한다.' }),
   foe('mimic', '미믹', 6, [470, 20, 44, 22, 18, 18, 20, 3, 1], { elite: true, sureLoot: true, weaknesses: ['lightning', 'fire'], resistances: ['physical'], skills: ['sk_mimic_bite'], xp: 170, gold: 700, drops: [drop('mat_mana_shard', 1), drop('it_tonic_power', 0.5)], lore: '욕심을 먹고 산다. 배 속에는 이전 손님의 보물이 들어 있다.' }),
-  foe('mine_golem', '폐광의 파수 골렘', 6, [1580, 30, 48, 31, 16, 14, 13, 2, 1], { isBoss: true, width: 48, height: 56, weaknesses: ['lightning', 'ice'], resistances: ['fire'], skills: ['sk_golem_fist', 'sk_stone_slam'], gearPool: ['eq_golem_fist', 'eq_golem_plate', 'eq_golem_core'], xp: 360, gold: 640, drops: [drop('mat_golem_heart', 1)], charge: { skillId: 'sk_golem_quake', openAfter: 1, cooldown: 3, poise: 84 }, aiRole: 'boss', lore: '마지막 명령은 "아무도 다치지 않게 하라"였다. 그래서 아무도 들이지 않는다.' }),
+  foe('mine_golem', '폐광의 파수 골렘', 6, [1580, 30, 48, 31, 16, 14, 13, 2, 1], { isBoss: true, width: 48, height: 56, weaknesses: ['lightning', 'ice'], resistances: ['fire'], skills: ['sk_golem_fist', 'sk_stone_slam', 'sk_rock_throw'], gearPool: ['eq_golem_fist', 'eq_golem_plate', 'eq_golem_core'], xp: 360, gold: 640, drops: [drop('mat_golem_heart', 1)], charge: { skillId: 'sk_golem_quake', openAfter: 1, cooldown: 3, poise: 84 }, aiRole: 'boss', lore: '마지막 명령은 "아무도 다치지 않게 하라"였다. 그래서 아무도 들이지 않는다.' }),
   // 숲·늪
   foe('bandit_archer', '붉은 송곳니 궁수', 4, [138, 14, 28, 11, 10, 11, 18, 3, 4], { aiRole: 'ranged', minRng: 2, weaknesses: ['lightning'], skills: ['sk_bandit_volley'], drops: [drop('it_herb_medium', 0.3), drop('mat_beast_hide', 0.2)], lore: '두목 몰래 자기 몫을 화살통에 숨긴다.' }),
   foe('treant_bog', '늪에 잠긴 고목', 6, [320, 40, 35, 19, 28, 17, 15, 2, 2], { aiRole: 'bruiser', weaknesses: ['fire'], resistances: ['ice', 'dark'], skills: ['sk_treant_roots', 'sk_spore_cloud'], drops: [drop('it_panacea', 0.4), drop('mat_mana_shard', 0.2)], lore: '제 무게로 가라앉으면서도 지나가는 이에게 그늘을 내민다.' }),
-  foe('swamp_hag', '늪의 마녀 그리멜다', 7, [1050, 120, 24, 18, 48, 28, 27, 3, 4], { elite: true, aiRole: 'caster', weaknesses: ['holy', 'fire'], resistances: ['dark'], skills: ['sk_hex_bolt', 'sk_dark_lance', 'sk_enemy_heal'], charge: { skillId: 'sk_bog_curse', openAfter: 1, cooldown: 2, poise: 60 }, gearPool: ['eq_phantom_edge', 'eq_bandit_mask', 'eq_shadow_garb', 'eq_thief_gloves'], sureLoot: true, xp: 260, gold: 480, drops: [drop('mat_mana_shard', 1), drop('it_spirit_tonic', 0.7)], lore: '잃어버린 물건을 모은다. 돌려준 적은 한 번도 없다.' }),
+  foe('swamp_hag', '늪의 마녀 그리멜다', 7, [1050, 120, 24, 18, 48, 28, 27, 3, 4], { isBoss: true, width: 48, height: 48, aiRole: 'caster', weaknesses: ['holy', 'fire'], resistances: ['dark'], skills: ['sk_hex_bolt', 'sk_dark_lance', 'sk_enemy_heal'], charge: { skillId: 'sk_bog_curse', openAfter: 1, cooldown: 2, poise: 60 }, gearPool: ['eq_phantom_edge', 'eq_bandit_mask', 'eq_shadow_garb', 'eq_thief_gloves'], sureLoot: true, xp: 260, gold: 480, drops: [drop('mat_mana_shard', 1), drop('it_spirit_tonic', 0.7)], lore: '잃어버린 물건을 모은다. 돌려준 적은 한 번도 없다.' }),
   // 묘역·성소
   foe('skeleton_frost', '서리 맺힌 해골병', 8, [430, 24, 47, 24, 18, 18, 23, 3, 1], { weaknesses: ['fire', 'holy'], resistances: ['ice', 'dark'], skills: ['sk_frost_cleave'], drops: [drop('it_herb_medium', 0.35), drop('it_ice_bomb', 0.25)], lore: '왕의 마지막 겨울을 함께 난 근위병.' }),
   foe('cult_zealot', '성흔교단 광신도', 8, [370, 30, 50, 18, 30, 20, 29, 4, 1], { aiRole: 'flanker', weaknesses: ['ice', 'holy'], resistances: ['fire'], skills: ['sk_zeal_slash'], drops: [drop('it_tonic_power', 0.2), drop('mat_mana_shard', 0.35)], lore: '성흔을 얻지 못한 이들이 제 손으로 흉내 낸 흉터를 지녔다.' }),
@@ -2576,14 +2579,14 @@ const GROUP_LIST = [
   // 숲·늪
   group('grp_woods_bandits', '숲에 숨은 도적', 'woods', 'bandit_archer@81 bandit_scout@62 bandit_archer@84', { thicket: '41 44 53', high: '80', thorn: '63' }, { bush: '50 55' }),
   group('grp_swamp_bog', '가라앉는 숲', 'swamp', 'treant_bog@71 slime_moss@63 treant_bog@74', { water: '51 54 62 65', thorn: '43', thicket: '31 34', sigil: '42' }, { rock: '50' }),
-  group('grp_swamp_wisps', '안개 속의 이빨', 'swamp', 'wolf_frost@61 slime_moss@82 slime_moss@83 wolf_frost@64', { water: '52 53 90 95', thicket: '41 44', high: '33' }, { rock: '55' }),
-  group('grp_swamp_hag', '늪의 마녀 그리멜다', 'swamp', 'slime_moss@61 swamp_hag@82 treant_bog@74', { water: '50 55 63', thorn: '52', sigil: '41 34', high: '43' }, { rock: '60' }, { canFlee: false, bgm: 'boss_wild' }),
+  group('grp_swamp_wisps', '안개 속의 이빨', 'swamp', 'wolf_frost@61 slime_moss@81 slime_moss@84 wolf_frost@64', { water: '52 53 90 95', thicket: '41 44', high: '33' }, { rock: '55' }),
+  group('grp_swamp_hag', '늪의 마녀 그리멜다', 'swamp', 'slime_moss@61 swamp_hag@82 treant_bog@74', { water: '50 55 63', thorn: '52', sigil: '41 34', high: '43' }, { rock: '60' }, { isBoss: true, canFlee: false, bgm: 'boss_wild' }),
   // 유적·묘역·성소
   group('grp_ruins_zealots', '교단의 광신도', 'ruins', 'cult_zealot@61 cult_mage@82 cult_zealot@64', { cover: '41 44', ember: '62 63', high: '30 35', sigil: '52' }, { pillar_base: '50 55' }),
   group('grp_crypt_guard', '얼어붙은 근위대', 'crypt', 'skeleton_frost@71 skeleton_frost@63 skeleton_knight@74', { cover: '42 43', high: '61 64', sigil: '31' }, { pillar_base: '50 55' }),
-  group('grp_crypt_wings', '낮은 천장의 날개', 'crypt', 'gargoyle_obsidian@72 skeleton_frost@64 cult_mage@83', { cover: '31 34', high: '52', ember: '63' }, { pillar_base: '41 44' }),
+  group('grp_crypt_wings', '낮은 천장의 날개', 'crypt', 'gargoyle_obsidian@71 skeleton_frost@65 cult_mage@83', { cover: '31 34', high: '52', ember: '63' }, { pillar_base: '41 44' }),
   group('grp_crypt_king', '잿빛 왕 오르덴', 'crypt', 'skeleton_frost@61 skeleton_king@82 skeleton_frost@64', { sigil: '32 43', high: '51 54', cover: '41 44' }, { pillar_base: '50 55' }, { isBoss: true }),
-  group('grp_sanctum_zealots', '성소의 불침번', 'sanctum', 'cult_zealot@61 cult_mage@82 gargoyle_obsidian@73 cult_zealot@65', { cover: '41 44', ember: '62 63', sigil: '52', high: '30 35' }, { pillar_base: '50' }),
+  group('grp_sanctum_zealots', '성소의 불침번', 'sanctum', 'cult_zealot@61 cult_mage@91 gargoyle_obsidian@73 cult_zealot@65', { cover: '41 44', ember: '62 63', sigil: '52', high: '30 35' }, { pillar_base: '50' }),
   group('grp_mimic', '수상한 보물상자', 'ruins', 'mimic@72', { high: '52', cover: '41 44', sigil: '43' }, { rock: '50' }, { canFlee: false }),
   group('grp_mine_ambush', '광맥의 주인', 'mine', 'goblin_miner@61 slime_ember@72 goblin_miner@64', { cover: '42 33', high: '53', ember: '62' }, { rock: '40' }, { canFlee: false }),
   group('grp_garret_duel', '창고의 그림자', 'road', 'bandit_scout@61 bandit_archer@83 bandit_scout@64', { cover: '41 44', high: '52' }, { crate: '50 53', barrel: '55' }, { canFlee: false }),
@@ -2649,7 +2652,7 @@ const WILD_SCRIPTS = Object.freeze({
     phases: [
       { name: '파수꾼', rotation: ['strike', 'cast:sk_golem_quake', 'strike', 'cast:sk_rockfall'] },
       { at: 0.62, name: '수정 갑옷', text: '골렘이 수정을 두른다!', subtext: '수정을 먼저 부수거나, 주문으로 안쪽을 노려라', buff: { id: 'def_up', duration: 4, value: 0.35 }, rotation: ['summon:crystal_shard:2', 'cast:sk_rockfall', 'strike', 'cast:sk_golem_quake', 'strike'] },
-      { at: 0.28, name: '마지막 교대', text: '심장석이 붉게 달아오른다!', subtext: '가까이 있으면 휘말린다', mult: { atk: 1.15, spd: 1.4 }, terrain: { type: 'ember', count: 3, turns: 8 }, rotation: ['cast:sk_golem_quake', 'strike', 'cast:sk_rockfall', 'strike'] },
+      { at: 0.28, name: '마지막 교대', text: '심장석이 붉게 달아오른다!', subtext: '갱도가 안팎으로 번갈아 무너진다 — 영창마다 설 자리를 바꿔라', mult: { atk: 1.15, spd: 1.4 }, terrain: { type: 'ember', count: 3, turns: 8 }, rotation: ['cast:sk_golem_quake', 'strike', 'cast:sk_golem_cavein', 'strike', 'cast:sk_rockfall'] },
     ],
   },
   lake_queen: {
@@ -2659,6 +2662,15 @@ const WILD_SCRIPTS = Object.freeze({
       { name: '잔물결', rotation: ['strike', 'cast:sk_tidal_rows', 'strike', 'strike'] },
       { at: 0.66, name: '달빛 무도회', text: '호수 위로 달빛이 쏟아진다!', subtext: '빛나는 칸과 어두운 칸이 번갈아 온다', terrain: { type: 'water', count: 5, turns: 10 }, rotation: ['cast:sk_moonlit_court', 'strike', 'cast:sk_tidal_rows', 'summon:slime_azure:2', 'strike'] },
       { at: 0.3, name: '만월', text: '여왕이 달을 삼켰다!', subtext: '물 위에 서 있으면 번개에 크게 다친다 — 여왕도 마찬가지다', mult: { mag: 1.15, spd: 1.15 }, rotation: ['cast:sk_moonlit_court', 'cast:sk_tidal_rows', 'strike'] },
+    ],
+  },
+  swamp_hag: {
+    title: '돌려주지 않는 마녀',
+    tagline: '"주운 건 내 거란다. 너희 것도 곧 주워 주마."',
+    phases: [
+      { name: '늪의 주인', rotation: ['strike', 'cast:sk_hag_grasp', 'strike', 'cast:sk_bog_curse'] },
+      { at: 0.6, name: '가라앉은 것들', text: '마녀가 늪 바닥의 고목을 깨운다!', subtext: '고목이 길을 막는 사이 마녀는 저주를 건다', terrain: { type: 'water', count: 4, turns: 10 }, rotation: ['summon:treant_bog:1', 'cast:sk_bog_curse', 'strike', 'cast:sk_hag_grasp', 'strike'] },
+      { at: 0.3, name: '늪이 삼킨다', text: '늪이 끓어오른다!', subtext: '독안개와 가시가 번진다 — 오래 끌수록 불리하다', mult: { mag: 1.15, spd: 1.2 }, terrain: { type: 'thorn', count: 3, turns: 8 }, rotation: ['cast:sk_bog_curse', 'cast:sk_hag_grasp', 'strike'] },
     ],
   },
   skeleton_king: {
@@ -25520,12 +25532,15 @@ __exports.BOSS_SCRIPTS = BOSS_SCRIPTS;
 
   // --- src/data/difficulty.mjs ---
   __define('src/data/difficulty.mjs', function(__require, __exports) {
-/** 난이도. 언제든 바꿀 수 있고, 적의 수치와 전리품에만 영향을 준다. */
+/**
+ * 난이도. 언제든 바꿀 수 있고, 적의 수치, 전리품, 전투마다 아이템을 쓸 수 있는 횟수(itemLimit)에 영향을 준다.
+ * itemLimit 은 일행 전체가 한 전투에서 쓰는 횟수다. 없으면 제한하지 않는다.
+ */
 const DIFFICULTIES = Object.freeze({
   story: { id: 'story', name: '이야기', desc: '적이 약해 이야기와 탐험에 집중할 수 있다.', hp: 0.8, power: 0.7, spd: 0.96, luck: 0, reward: 1 },
-  normal: { id: 'normal', name: '모험', desc: '장비를 갖추고 약점을 찌르면 이길 수 있다.', hp: 1.05, power: 1.05, spd: 1, luck: 0, reward: 1 },
-  hard: { id: 'hard', name: '도전', desc: '장비와 동료 조합이 승패를 가른다. 전술 게임에 익숙하다면 권한다.', hp: 1.2, power: 1.2, spd: 1.06, relentless: true, luck: 0.25, reward: 1.1 },
-  nightmare: { id: 'nightmare', name: '악몽', desc: '한 번의 실수가 전멸로 이어진다. 희귀한 전리품이 훨씬 잘 나온다.', hp: 1.4, power: 1.4, spd: 1.12, relentless: true, luck: 0.6, reward: 1.25 },
+  normal: { id: 'normal', name: '모험', desc: '장비를 갖추고 약점을 찌르면 이길 수 있다. 아이템은 전투마다 8번까지 쓴다.', hp: 1.05, power: 1.05, spd: 1, luck: 0, reward: 1, itemLimit: 8 },
+  hard: { id: 'hard', name: '도전', desc: '장비와 동료 조합이 승패를 가른다. 전술 게임에 익숙하다면 권한다. 아이템은 전투마다 6번까지.', hp: 1.2, power: 1.2, spd: 1.06, relentless: true, luck: 0.25, reward: 1.1, itemLimit: 6 },
+  nightmare: { id: 'nightmare', name: '악몽', desc: '한 번의 실수가 전멸로 이어진다. 희귀한 전리품이 훨씬 잘 나온다. 아이템은 전투마다 4번까지.', hp: 1.4, power: 1.4, spd: 1.12, relentless: true, luck: 0.6, reward: 1.25, itemLimit: 4 },
 });
 
 const DIFFICULTY_ORDER = Object.freeze(['story', 'normal', 'hard', 'nightmare']);
@@ -26315,6 +26330,19 @@ function decideValenAction(grid, enemy, reachable, heroes, units, battleState, r
   };
 }
 
+
+/** 자동 전투가 회복약을 쓰는 체력 비율. 이보다 다친 동료가 있을 때만 약을 쓴다. */
+const AUTO_ITEM_HP = 0.35;
+
+/**
+ * 자동 전투는 이번 전투의 아이템 한도 가운데 절반(올림)까지만 쓴다. 나머지는 손으로 쓸 몫이다.
+ * 한도가 없는 난이도에서는 제한하지 않는다.
+ */
+function autoMayUseItem(engine) {
+  const limit = engine?.getItemLimit?.();
+  if (limit == null) return true;
+  return (Math.floor(engine.itemUses) || 0) < Math.ceil(limit / 2);
+}
 function decideEnemyAction(grid, enemy, units = [], battleState = {}, rng = null) {
   if (!enemy || !isAlive(enemy)) {
     return { moveTo: null, actionType: 'wait' };
@@ -26507,7 +26535,7 @@ function chooseHeroAutoAction(engine) {
         targetRow: safeTile.row,
       };
     }
-    if (engine.canUseItem('it_revive_leaf')) {
+    if (engine.canUseItem('it_revive_leaf') && autoMayUseItem(engine)) {
       const targetFallen = fallen[0];
       const validTiles = moveCandidates.filter((t) => manhattan(t.col, t.row, targetFallen.col, targetFallen.row) <= 2);
       if (validTiles.length > 0) {
@@ -26563,28 +26591,34 @@ function chooseHeroAutoAction(engine) {
       });
       if (validTiles.length > 0) {
         const bestTile = pickSafestTile(validTiles);
+        // 다친 사람이 자기 자신이면 옮겨 간 칸을 겨눈다(떠난 칸은 비어 있다)
+        const aim = targetAlly === hero ? bestTile : targetAlly;
         return {
           moveTo: moveOrNull(hero, bestTile),
           actionType: 'skill',
           skillId: sk.id,
-          targetCol: targetAlly.col,
-          targetRow: targetAlly.row,
+          targetCol: aim.col,
+          targetRow: aim.row,
         };
       }
     }
 
-    const healItem = ['it_herb_high', 'it_herb_medium', 'it_herb_small'].find((id) => engine.canUseItem(id));
+    // 약은 회복 기술로 손쓸 수 없고 누군가 크게 다쳤을 때만, 이번 전투 한도의 절반까지만 쓴다
+    const healItem = worstRatio < AUTO_ITEM_HP && autoMayUseItem(engine)
+      ? ['it_herb_high', 'it_herb_medium', 'it_herb_small'].find((id) => engine.canUseItem(id))
+      : null;
     if (healItem) {
       const targetAlly = injured[0];
       const validTiles = moveCandidates.filter((t) => manhattan(t.col, t.row, targetAlly.col, targetAlly.row) <= 2);
       if (validTiles.length > 0) {
         const bestTile = pickSafestTile(validTiles);
+        const aim = targetAlly === hero ? bestTile : targetAlly;
         return {
           moveTo: moveOrNull(hero, bestTile),
           actionType: 'item',
           itemId: healItem,
-          targetCol: targetAlly.col,
-          targetRow: targetAlly.row,
+          targetCol: aim.col,
+          targetRow: aim.row,
         };
       }
     }
@@ -26763,6 +26797,8 @@ function chooseHeroAutoAction(engine) {
   };
 }
 
+__exports.AUTO_ITEM_HP = AUTO_ITEM_HP;
+__exports.autoMayUseItem = autoMayUseItem;
 __exports.decideEnemyAction = decideEnemyAction;
 __exports.chooseHeroAutoAction = chooseHeroAutoAction;
 
@@ -26827,6 +26863,15 @@ const {
   isHazardTerrain,
 } = __require('src/combat/terrain.mjs');
 const { decideEnemyAction, chooseHeroAutoAction } = __require('src/combat/ai.mjs');
+
+/** 보스가 기술에 맞아 기절할 확률의 배율. 장비의 기절은 gearCombat 에서 30%만 걸린다. 기절 한 번에 보스전이 기울지 않게 한다. */
+const BOSS_SKILL_STUN = 0.5;
+
+/** 기술의 상태 이상이 이 대상에게 걸릴 확률. */
+function statusChanceOn(se, target) {
+  const chance = se?.chance ?? 1;
+  return target?.isBoss && se?.id === 'stun' ? chance * BOSS_SKILL_STUN : chance;
+}
 
 const NEGATIVE_STATUSES = new Set(['poison', 'burn', 'slow', 'stun', 'blind', 'armor_break', 'mark']);
 const TURN_END_BUFFS = new Set(['atk_up', 'def_up', 'mag_up', 'shield', 'regen', 'taunt']);
@@ -26977,6 +27022,7 @@ class BattleEngine {
     this.vfxEvents = [];
     this.battleLog = [];
     this.turnsTaken = 0;
+    this.itemUses = 0;
     this.maxDamageDealt = 0;
     this.enemiesKilled = [];
     this.stolenItems = [];
@@ -29152,7 +29198,33 @@ class BattleEngine {
   canUseItem(itemId) {
     const item = ITEMS[itemId];
     if (!item || item.type !== 'consumable' || item.fieldOnly) return false;
+    if (this.getItemUsesLeft() <= 0) return false;
     return (this.gameState.inventory?.[itemId] || 0) > 0;
+  }
+
+  /** 이번 전투에서 일행이 아이템을 쓸 수 있는 횟수(난이도마다 다르다). 한도가 없으면 null. */
+  getItemLimit() {
+    const n = this.difficulty?.itemLimit;
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+  }
+
+  /**
+   * 맞은 영웅의 가방을 터는 기술(그리멜다의 '도둑의 손'): 이번 전투에서 쓸 수 있는 아이템이 한 번 줄어든다.
+   * 한도가 없는 난이도이거나 이미 다 썼으면 아무 일도 없다. 마녀는 돌려주지 않는다.
+   */
+  _stealItemUse(attacker, target) {
+    if (this.getItemLimit() == null || this.getItemUsesLeft() <= 0) return false;
+    this.itemUses = (Math.floor(this.itemUses) || 0) + 1;
+    this._addFloatingText(target.col, target.row, '가방을 털렸다!', '#c39bd3', false, { yOffset: -26 });
+    this._log(`${attacker.name}이(가) ${target.name}의 가방을 뒤졌다! 이번 전투에서 쓸 수 있는 아이템이 한 번 줄었다.`);
+    return true;
+  }
+
+  /** 이번 전투에서 아이템을 더 쓸 수 있는 횟수. 한도가 없으면 Infinity. */
+  getItemUsesLeft() {
+    const limit = this.getItemLimit();
+    if (limit == null) return Infinity;
+    return Math.max(0, limit - (Math.floor(this.itemUses) || 0));
   }
 
   beginTargetSelect(actionType, id = null) {
@@ -29837,6 +29909,8 @@ class BattleEngine {
     }
 
     this._log(`${unit.name}은(는) ${item.name}을(를) 사용했다!`);
+    this.itemUses = (Math.floor(this.itemUses) || 0) + 1;
+    if (this.getItemLimit() != null && this.getItemUsesLeft() === 0) this._log('이번 전투에서 쓸 수 있는 아이템을 모두 썼다.');
     unit.hasActed = true;
 
     if (animate) {
@@ -30143,8 +30217,9 @@ class BattleEngine {
     const se = skill?.statusEffect;
     const seOk = se && expSim.hp > 0 && STATUS_IDS.includes(se.id) && !target.gear?.immune?.includes(se.id) && !target.immune?.includes(se.id);
     const withStatus = () => ({ ...target, statuses: [...(target.statuses || []).filter((st) => st.id !== se.id), { id: se.id, duration: Math.max(1, safeInt(se.duration, 2)) }] });
-    const likely = seOk && (se.chance ?? 1) >= 0.75 ? withStatus() : target;
-    const after = seOk && (se.chance ?? 1) >= 1 ? withStatus() : target;
+    const seChance = statusChanceOn(se, target);
+    const likely = seOk && seChance >= 0.75 ? withStatus() : target;
+    const after = seOk && seChance >= 1 ? withStatus() : target;
 
     const singleTarget = !skill || (skill.shape || 'single') === 'single';
     const follow = !isMagic && singleTarget && !knockMoves && !sureKill && expSim.hp > 0 ? this._findFollowupPartner(attacker, target) : null;
@@ -30369,7 +30444,7 @@ class BattleEngine {
 
     // Status effect, AT delay, and knockback on surviving target
     if (target.hp > 0 && skill) {
-      if (skill.statusEffect && this.rng.chance(skill.statusEffect.chance ?? 1)) {
+      if (skill.statusEffect && this.rng.chance(statusChanceOn(skill.statusEffect, target))) {
         this._applyStatus(target, skill.statusEffect.id, skill.statusEffect.duration || 2);
         this._addFloatingText(target.col, target.row, STATUS_LABELS[skill.statusEffect.id] || skill.statusEffect.id, '#d7bde2');
       }
@@ -30409,6 +30484,7 @@ class BattleEngine {
     }
 
     if (skill?.steal && totalDamage > 0) trySteal(this, attacker, target, skill.steal);
+    if (skill?.stealItemUse && totalDamage > 0 && target.team === 'hero') this._stealItemUse(attacker, target);
     applyGearOnHit(this, attacker, target, { dealt: totalDamage, skill, isMagic, hitCol, hitRow });
     this._resolveFollowups(attacker, target, skill, flank.flank, { ...strikeOpts, dealt: totalDamage }, hitCol, hitRow);
   }
@@ -31351,6 +31427,8 @@ class BattleEngine {
   }
 }
 
+__exports.BOSS_SKILL_STUN = BOSS_SKILL_STUN;
+__exports.statusChanceOn = statusChanceOn;
 __exports.DRIVE_CP_COST = DRIVE_CP_COST;
 __exports.TURN_BONUS_INFO = TURN_BONUS_INFO;
 __exports.STATUS_LABELS = STATUS_LABELS;
@@ -31389,7 +31467,7 @@ const UNIT_LINKED_KEYS = new Set(['script']);
 
 /** 전장의 진행을 담은 엔진 값. 모두 숫자·문자열·평범한 배열과 객체다. */
 const ENGINE_KEYS = [
-  'turnsTaken', 'maxDamageDealt', 'stolenItems', 'summonCount', 'crystalSpawnCount', 'tactics',
+  'turnsTaken', 'itemUses', 'maxDamageDealt', 'stolenItems', 'summonCount', 'crystalSpawnCount', 'tactics',
   'valenPhase2', 'telegraphedTiles', 'gatherTiles', 'gatherCenters', 'safeTiles', 'lastValenAction', 'coach',
 ];
 
@@ -32265,6 +32343,19 @@ const {
 /** 전리품을 귀한 순서로 늘어놓는 기준: 장비가 먼저, 그 안에서는 등급이 높은 것부터. */
 const dropRank = (def) => (def.type === 'equipment' ? 10 : 0) + (RARITIES[def.rarity]?.rank || 0);
 
+/** 이번 전투에서 아이템을 더 쓸 수 있는 횟수. 한도가 없거나 알 수 없으면 Infinity. */
+function itemUsesLeft(engine) {
+  const left = engine?.getItemUsesLeft?.();
+  return Number.isFinite(left) ? left : Infinity;
+}
+
+/** '남은 횟수/한도' 글. 한도가 없으면 null. */
+function itemUsesLabel(engine) {
+  const limit = engine?.getItemLimit?.();
+  if (limit == null) return null;
+  return `${itemUsesLeft(engine)}/${limit}`;
+}
+
 const COMMAND_DEFS = [
   { id: 'move', label: '이동', hint: '전술 이동' },
   { id: 'attack', label: '공격', hint: '기본 공격' },
@@ -32679,7 +32770,7 @@ class BattleUI {
       const needCp = ultSkill?.cpCost ?? 100;
       return !acted && Boolean(ultSkill) && (activeUnit.cp ?? 0) >= needCp;
     }
-    if (cmdId === 'item') return !acted && this._getBattleItems(engine).length > 0;
+    if (cmdId === 'item') return !acted && itemUsesLeft(engine) > 0 && this._getBattleItems(engine).length > 0;
     return false;
   }
 
@@ -32805,6 +32896,10 @@ class BattleUI {
       return;
     }
     if (this.subMenu === 'item') {
+      if (!(entry.qty > 0) || itemUsesLeft(engine) <= 0) {
+        this._playSfx('cancel');
+        return;
+      }
       this._playSfx('confirm');
       this.subMenu = null;
       if (typeof engine.beginTargetSelect === 'function') {
@@ -32925,7 +33020,7 @@ class BattleUI {
         const offset = this._clampSubScroll(entries.length);
         entries.slice(offset, offset + SUB_ROWS).forEach((entry, row) => {
           const idx = offset + row;
-          const affordable = this.subMenu === 'item' ? entry.qty > 0 : this._canPaySkill(activeUnit, entry);
+          const affordable = this.subMenu === 'item' ? entry.qty > 0 && itemUsesLeft(engine) > 0 : this._canPaySkill(activeUnit, entry);
           this.buttons.register({
             id: `battle_sub_${idx}`,
             x: subX + 14,
@@ -33756,8 +33851,8 @@ class BattleUI {
         accent: isUltReady ? '#944318' : cmd.id === 'flee' && this._fleeArmed ? '#8a2430' : null,
         align: half ? 'center' : 'left',
         fontSize: half ? 15 : 17,
-        subLabel: isUltReady ? 'READY!' : cmd.id === 'move' && canUndo ? byInput('[X]', null) : null,
-        subColor: '#ffe97d',
+        subLabel: isUltReady ? 'READY!' : cmd.id === 'move' && canUndo ? byInput('[X]', null) : cmd.id === 'item' ? itemUsesLabel(battleEngine) : null,
+        subColor: cmd.id === 'item' && itemUsesLeft(battleEngine) <= 0 ? '#9a8878' : '#ffe97d',
       });
     });
 
@@ -33771,7 +33866,8 @@ class BattleUI {
     const subY = MENU_Y;
     const subW = 364;
     const subH = MENU_H;
-    const title = this.subMenu === 'skill' ? '기술 (투지)' : this.subMenu === 'magic' ? '마법 (MP)' : '아이템';
+    const usesLabel = this.subMenu === 'item' ? itemUsesLabel(battleEngine) : null;
+    const title = this.subMenu === 'skill' ? '기술 (투지)' : this.subMenu === 'magic' ? '마법 (MP)' : usesLabel ? `아이템 · 남은 횟수 ${usesLabel}` : '아이템';
 
     drawWindow(ctx, subX, subY, subW, subH, { alpha: 0.96, filigree: true, title });
 
@@ -33801,7 +33897,7 @@ class BattleUI {
       const idx = offset + row;
       const bx = subX + 14;
       const by = subY + 46 + row * (itemH + 6);
-      const affordable = this.subMenu === 'item' ? entry.qty > 0 : this._canPaySkill(activeUnit, entry);
+      const affordable = this.subMenu === 'item' ? entry.qty > 0 && itemUsesLeft(battleEngine) > 0 : this._canPaySkill(activeUnit, entry);
       const costText = this.subMenu === 'item'
         ? `×${entry.qty}`
         : (entry.mpCost ? `MP ${getSkillMpCost(activeUnit, entry)}` : entry.cpCost ? `투지 ${entry.cpCost}` : '');
@@ -34924,6 +35020,7 @@ class BattleUI {
   }
 }
 
+__exports.itemUsesLabel = itemUsesLabel;
 __exports.BattleUI = BattleUI;
 
   });
