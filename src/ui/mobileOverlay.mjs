@@ -567,8 +567,14 @@ export class MobileOverlayController {
     }
   }
 
-  syncState(scene, battlePhase = null, menuUI = null) {
+  syncState(scene, battlePhase = null, menuUI = null, { cinematic = false } = {}) {
     if (!this.attached) return;
+    // 오의 컷인이 나오는 동안에는 패드를 감춰 이름판을 가리지 않는다(화면 어디를 눌러도 넘어간다)
+    const showCinematic = scene === SCENES.BATTLE && Boolean(cinematic);
+    if (this._shownCinematic !== showCinematic) {
+      this._shownCinematic = showCinematic;
+      document.body?.classList?.toggle?.('battle-cinematic', showCinematic);
+    }
     if (this._shownScene !== scene) {
       this._shownScene = scene;
       // 전투·메뉴처럼 위쪽 줄에 정보가 있는 화면에서는 상단 버튼 자리를 CSS가 왼쪽으로 옮긴다
@@ -576,6 +582,8 @@ export class MobileOverlayController {
       document.body?.classList?.toggle?.('scene-panel', hasTopRow);
       document.body?.classList?.toggle?.('pad-compact', scene !== SCENES.FIELD);
       document.body?.classList?.toggle?.('scene-battle', scene === SCENES.BATTLE);
+      // 아래 띠가 없는 화면(상점·길드)은 B를 왼쪽 아래로 보낸다
+      document.body?.classList?.toggle?.('scene-store', scene === SCENES.SHOP || scene === SCENES.GUILD);
       if (this.els.btnSprint) this.els.btnSprint.textContent = scene === SCENES.BATTLE ? '빠르게' : '달리기';
       this._syncInstallUi();
     }

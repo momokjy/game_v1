@@ -179,7 +179,7 @@ test('index.html exposes mobile viewport, touch gamepad DOM controls, and respon
   const swPath = path.join(ROOT_DIR, 'sw.js');
   assert.ok(fs.existsSync(swPath), 'sw.js service worker must exist for PWA install & offline cache');
   const swSrc = fs.readFileSync(swPath, 'utf8');
-  for (const cached of ['./index.html', './manifest.webmanifest', './dist/assets.bundle.js', './dist/game.bundle.js']) {
+  for (const cached of ['./index.html', './manifest.webmanifest', './dist/assets.bundle.js', './dist/game.bundle.js', './dist/fonts.bundle.js']) {
     assert.ok(swSrc.includes(cached), `sw.js should precache ${cached}`);
   }
 });
@@ -401,6 +401,14 @@ test('MobileOverlayController handles Android auto-fullscreen/install prompt and
     assert.equal(ids.get('pwa-install-banner').hidden, true);
     iosCtrl.syncState(SCENES.BATTLE);
     assert.equal(ids.get('pwa-install-banner').hidden, true);
+    // 오의 컷인 동안에는 패드를 감춰 이름판을 가리지 않는다. 전투가 아니면 감추지 않는다
+    const body = globalThis.document.body;
+    iosCtrl.syncState(SCENES.BATTLE, 'ANIMATING', null, { cinematic: true });
+    assert.equal(body.classList.contains('battle-cinematic'), true);
+    iosCtrl.syncState(SCENES.BATTLE, 'PLAYER_COMMAND', null, { cinematic: false });
+    assert.equal(body.classList.contains('battle-cinematic'), false);
+    iosCtrl.syncState(SCENES.FIELD, null, null, { cinematic: true });
+    assert.equal(body.classList.contains('battle-cinematic'), false);
     iosCtrl.syncState(SCENES.TITLE);
     assert.equal(ids.get('pwa-install-banner').hidden, false);
     const resIos = await iosCtrl.triggerInstall();

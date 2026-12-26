@@ -2234,6 +2234,17 @@ export class Renderer {
       ctx.scale(camera.scale, camera.scale);
       ctx.translate(-camera.x, -camera.y);
     }
+    const punch = camera ? null : battleEngine?.impactPunch;
+    if (punch && punch.dur > 0 && typeof ctx.scale === 'function') {
+      // 무거운 타격: 맞은 자리 쪽으로 화면을 잠깐 당겼다 놓는다
+      const k = Math.max(0, 1 - safeNum(punch.t, 0) / punch.dur);
+      const s = 1 + safeNum(punch.strength, 0) * k * k;
+      const px = BATTLE_ORIGIN_X + (safeNum(punch.col, 0) + 0.5) * BATTLE_CELL_W;
+      const py = BATTLE_ORIGIN_Y + (safeNum(punch.row, 0) + 0.5) * BATTLE_CELL_H;
+      ctx.translate(px, py);
+      ctx.scale(s, s);
+      ctx.translate(-px, -py);
+    }
 
     let units = [];
     if (typeof battleEngine?.getUnits === 'function') {

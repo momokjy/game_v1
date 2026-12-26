@@ -40,6 +40,9 @@ val webFiles = listOf(
     "dist/game.bundle.js",
     "dist/assets.bundle.js",
     "dist/art.bundle.js",
+    "dist/fonts.bundle.js",
+    "fonts/OFL-Pretendard.txt",
+    "fonts/OFL-NotoSerifKR.txt",
     "assets/pwa_icon.png",
     "assets/pwa_icon_512.png",
 )

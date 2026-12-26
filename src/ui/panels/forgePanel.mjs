@@ -11,7 +11,8 @@ export const FORGE_MODES = Object.freeze(['enhance', 'craft', 'melt']);
 const ROWS = 9;
 const SCROLL = Object.freeze({ x: 652, y: 112, w: 34, h: 500 });
 const ACTION = Object.freeze({ x: 734, y: 626, w: 506, h: 50 });
-const ALL_BTN = Object.freeze({ x: 40, y: 636, w: 300, h: 40 });
+// 왼쪽 아래 귀퉁이는 작은 휴대폰에서 B 단추가 앉는 자리라, 목록 창의 오른쪽 끝에 둔다
+const ALL_BTN = Object.freeze({ x: 380, y: 636, w: 300, h: 40 });
 const rowRect = (row) => ({ x: 40, y: 112 + row * 56, w: 604, h: 50 });
 
 const listFor = (ui, state) => (ui.shopMode === 'enhance' ? getForgeGear(state) : ui.shopMode === 'craft' ? getRecipeEntries(state) : getMeltGear(state));
@@ -148,7 +149,7 @@ export const forgePanel = {
     });
     ui._drawListScroll(ctx, 'shop', SCROLL, list.length, ROWS);
     if (ui.shopMode === 'melt') drawBevelButton(ctx, ALL_BTN.x, ALL_BTN.y, ALL_BTN.w, ALL_BTN.h, ui.meltConfirm ? '정말 풀까요? (한 번 더)' : withKey('일반·고급 모두 풀기', 'F'), { accent: ui.meltConfirm ? '#7a2230' : null, fontSize: 15 });
-    else drawHint(ctx, ui.shopMode === 'enhance' ? '강화는 실패하지 않습니다. 걸친 장비도 그대로 맡길 수 있습니다.' : '강적에게서 얻은 재료로 특별한 장비를 만듭니다.', 44, 656);
+    else drawHint(ctx, ui.shopMode === 'enhance' ? '강화는 실패하지 않고, 걸친 장비도 맡길 수 있습니다.' : '강적에게서 얻은 재료로 특별한 장비를 만듭니다.', 360, 656, 'center');
 
     if (!entry) return;
     const hidden = ui.shopMode === 'craft' && !entry.known;

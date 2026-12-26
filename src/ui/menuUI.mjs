@@ -20,6 +20,7 @@ import { MAPS } from '../data/maps.mjs';
 import { getFieldObjective, getGuidePoint, guideLive, setTrackedQuest } from '../world/objective.mjs';
 import {
   FONT_FAMILY,
+  DISPLAY_FONT_FAMILY,
   THEME_COLORS,
   ButtonRegistry,
   drawWindow,
@@ -35,7 +36,7 @@ import {
   byInput,
   withKey,
 } from './uiTheme.mjs';
-import { DIFFICULTIES, DIFFICULTY_ORDER } from '../data/difficulty.mjs';
+import { DIFFICULTIES, DIFFICULTY_ORDER, itemLimitLabel } from '../data/difficulty.mjs';
 import { syncCodex } from '../core/loot.mjs';
 import { getCodexCounts } from '../core/codex.mjs';
 import { getBondLevel } from '../core/partyOps.mjs';
@@ -830,7 +831,7 @@ export class MenuUI {
     ctx.font = `bold 15px ${FONT_FAMILY}`;
     drawTextShadow(ctx, GAME_SUBTITLE.toUpperCase(), lcx, lp.y + 44, THEME_COLORS.goldBright);
 
-    ctx.font = `bold 40px ${FONT_FAMILY}`;
+    ctx.font = `bold 40px ${DISPLAY_FONT_FAMILY}`;
     drawTextShadow(ctx, `《${GAME_TITLE}》`, lcx, lp.y + 96, '#fff5d4', 'rgba(28, 6, 8, 0.96)');
 
     ctx.font = `16px ${FONT_FAMILY}`;
@@ -867,6 +868,10 @@ export class MenuUI {
         ctx.textBaseline = 'middle';
         ctx.font = `bold 20px ${FONT_FAMILY}`;
         drawTextShadow(ctx, d.name, 344, y + 24, ['#9ff2c4', '#ffe394', '#ffb070', '#ff7f90'][idx]);
+        ctx.textAlign = 'right';
+        ctx.font = `13px ${FONT_FAMILY}`;
+        drawTextShadow(ctx, itemLimitLabel(d), 936, y + 24, THEME_COLORS.textMuted);
+        ctx.textAlign = 'left';
         ctx.font = `14px ${FONT_FAMILY}`;
         drawTextShadow(ctx, d.desc, 344, y + 50, '#eef3ff');
       });
@@ -2588,7 +2593,7 @@ export class MenuUI {
     drawCrestRibbon(ctx, DISPLAY_WIDTH / 2, 40, 360, 'EPILOGUE · DAWN OF ESTELLIA');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.font = `bold 34px ${FONT_FAMILY}`;
+    ctx.font = `bold 34px ${DISPLAY_FONT_FAMILY}`;
     drawTextShadow(ctx, '에필로그 · 홍연의 여명', DISPLAY_WIDTH / 2, 68, THEME_COLORS.goldHighlight);
     ctx.font = `17px ${FONT_FAMILY}`;
     const epilogue = '대사교 발렌이 쓰러지고, 홍연의 성흔은 다시 평온한 빛을 되찾았다. 엘름하트 성당 위로 해가 떠오른다. 오랫동안 아무도 똑바로 바라보지 못했던, 붉지 않은 아침이었다.';
@@ -2632,7 +2637,7 @@ export class MenuUI {
     ctx.textAlign = 'center';
     ctx.font = `bold 17px ${FONT_FAMILY}`;
     drawTextShadow(ctx, '최종 평가', 262, 482, THEME_COLORS.textGold);
-    ctx.font = `bold 56px ${FONT_FAMILY}`;
+    ctx.font = `bold 56px ${DISPLAY_FONT_FAMILY}`;
     drawTextShadow(ctx, rank, 262, 508, '#ffe678');
     ctx.textAlign = 'left';
     ctx.font = `17px ${FONT_FAMILY}`;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'estellia-pwa-v9-2';
+const CACHE_NAME = 'estellia-pwa-v9-3';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const PRECACHE_URLS = [
   './assets/pwa_icon_512.png',
   './dist/assets.bundle.js',
   './dist/art.bundle.js',
+  './dist/fonts.bundle.js',
   './dist/game.bundle.js',
 ];
 

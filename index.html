@@ -27,7 +27,7 @@
       height: var(--app-h, 100dvh);
       background: #0d0705;
       color: #f7eedc;
-      font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      font-family: "Estellia Sans", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
       overflow: hidden;
       overscroll-behavior: none;
       touch-action: manipulation;
@@ -289,6 +289,14 @@
       height: clamp(114px, 28vw, 144px);
       flex-shrink: 0;
       touch-action: none;
+      transition: opacity 0.12s ease;
+    }
+
+    /* 오의 컷인: 이름판과 그림을 가리지 않게 패드를 잠깐 감춘다. 화면 어디를 눌러도 넘어간다 */
+    body.scene-battle.battle-cinematic .ab-cluster,
+    body.scene-battle.battle-cinematic .vpad-stick {
+      opacity: 0 !important;
+      pointer-events: none;
     }
 
     .ab-btn {
@@ -671,21 +679,65 @@
         opacity: 0.7;
       }
 
-      body.pad-compact .vpad-stick {
-        width: 56px;
-        height: 56px;
-        opacity: 0.42;
+    }
+
+    /* 16:9 전화기(태블릿은 위아래 띠에 패드를 따로 둔다) */
+    @media ((pointer: coarse) or (max-height: 560px)) and (min-aspect-ratio: 11/10) and (max-aspect-ratio: 39/20) and (max-height: 639px) {
+      /* 걷는 화면이 아니면 메뉴와 전투 칸을 손가락으로 바로 고를 수 있다.
+         그래서 십자 패드와 A를 감추고, B(취소·닫기)만 그림이 비는 자리에 작게 둔다 */
+      body.pad-compact .vpad-stick,
+      body.pad-compact .ab-btn-a {
+        display: none;
       }
 
+      /* 메뉴·상점·대화·타이틀: 창 아래로 남는 띠의 오른쪽 끝 */
       body.pad-compact .ab-cluster {
-        width: 48px;
-        height: 100px;
-        opacity: 0.5;
+        right: max(4px, env(safe-area-inset-right));
+        bottom: max(3px, env(safe-area-inset-bottom));
+        width: 76px;
+        height: 34px;
+        opacity: 0.82;
       }
 
-      body.pad-compact .ab-btn {
-        width: 46px;
-        height: 46px;
+      body.pad-compact .ab-btn-b {
+        top: 0;
+        left: 0;
+        right: auto;
+        bottom: auto;
+        width: 76px;
+        height: 34px;
+        border-radius: 17px;
+        flex-direction: row;
+        gap: 6px;
+      }
+
+      body.pad-compact .ab-btn-b .ab-key {
+        font-size: 15px;
+      }
+
+      body.pad-compact .ab-btn-b .ab-sub {
+        font-size: 11px;
+      }
+
+      /* 상점·길드: 오른쪽 아래는 [구매하기] 같은 단추라, 왼쪽 목록 창의 빈 아래 귀퉁이에 둔다 */
+      body.scene-store.pad-compact .ab-cluster {
+        right: auto;
+        left: max(4px, env(safe-area-inset-left));
+      }
+
+      /* 전투: 아래 띠는 동료 상태창이라 격자 오른쪽의 빈 띠로 올린다 */
+      body.scene-battle.pad-compact .ab-cluster {
+        bottom: 17vh;
+        width: 48px;
+        height: 48px;
+      }
+
+      body.scene-battle.pad-compact .ab-btn-b {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        flex-direction: column;
+        gap: 2px;
       }
     }
 
@@ -1123,6 +1175,7 @@
   </script>
   <script src="./dist/assets.bundle.js"></script>
   <script src="./dist/art.bundle.js"></script>
+  <script src="./dist/fonts.bundle.js"></script>
   <script src="./dist/game.bundle.js"></script>
 </body>
 </html>

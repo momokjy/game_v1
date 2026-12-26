@@ -1,8 +1,11 @@
 // Classic 32-bit JRPG UI Theme & Primitives
 
 import { RARITIES } from '../data/equipment.mjs';
+import { DISPLAY_FONT_STACK, SANS_FONT_STACK } from '../core/fonts.mjs';
 
-export const FONT_FAMILY = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+export const FONT_FAMILY = SANS_FONT_STACK;
+/** 제목·보스 이름·오의 이름·피해 숫자처럼 힘을 주는 글자. */
+export const DISPLAY_FONT_FAMILY = DISPLAY_FONT_STACK;
 
 export const THEME_COLORS = Object.freeze({
   // Mahogany-obsidian interiors (preserve navyTop/navyBottom/navyDeep keys for callers)
@@ -714,12 +717,12 @@ export function drawBevelButton(ctx, x, y, w, h, label, options = {}) {
   }
   if (align === 'left') {
     ctx.textAlign = 'left';
-    const prefix = selected && !disabled ? '▶ ' : '';
+    const prefix = selected && !disabled && label ? '▶ ' : '';
     const offset = hasIcon ? iconSize + 18 : (selected && !disabled ? 12 : 14);
     drawTextShadow(ctx, `${prefix}${label ?? ''}`, x + offset, centerY, labelColor && !disabled ? labelColor : textCol);
   } else {
     ctx.textAlign = 'center';
-    const prefix = selected && !disabled ? '▶ ' : '';
+    const prefix = selected && !disabled && label ? '▶ ' : '';
     drawTextShadow(ctx, `${prefix}${label ?? ''}`, x + w / 2, centerY, textCol);
   }
 
