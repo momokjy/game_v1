@@ -347,7 +347,8 @@ export class BattleEngine {
     }
 
     const boss = this.units.find((u) => u.isBoss && u.script);
-    if (boss && !this.options.instant) {
+    // 멈춘 전투를 이어 갈 때는 보스 소개를 다시 띄우지 않는다
+    if (boss && !this.options.instant && !this.options.resume) {
       this.introTimer = 2.6;
       this.banner = null;
       this.bossIntro = { unit: boss, kicker: boss.script.title, title: boss.name, text: boss.script.tagline, subtext: '', duration: 2.6 };

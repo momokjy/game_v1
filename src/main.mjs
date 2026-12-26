@@ -27,6 +27,7 @@ import { Renderer } from './gfx/renderer.mjs';
 import { SOUND_OPTION_KEYS, SoundEngine, applySoundOptions } from './audio/soundEngine.mjs';
 import { WorldEngine } from './world/worldEngine.mjs';
 import { BattleEngine, inferBackdrop } from './combat/battleEngine.mjs';
+import { captureBattle, isBattleSuspendPoint, restoreBattle, summarizeBattle } from './combat/battleSuspend.mjs';
 import { getHeroDef } from './data/roster.mjs';
 import { ENEMIES, getEnemyGroup } from './data/enemies.mjs';
 import { DialogueUI } from './ui/dialogueUI.mjs';
@@ -67,6 +68,9 @@ export class GameApp {
     this.gameState = createInitialGameState(getStarterParty());
     this.battleEngine = null;
     this.battleContext = null;
+    // 전투 중간 저장을 마지막으로 남긴 엔진과 그 차례. 같은 차례를 두 번 쓰지 않는다
+    this._suspendEngine = null;
+    this._suspendMark = null;
     this.dialogueContext = null;
     this.activeShopType = 'weapon';
     this.returnSceneAfterDialogue = SCENES.FIELD;
@@ -284,7 +288,8 @@ export class GameApp {
 
   /**
    * 앱을 내리거나 닫을 때. 들판과 그 위의 창(메뉴·상점·길드)에서만 저장한다.
-   * 전투와 대화 도중에는 저장하지 않는다: 전투 직전에 남긴 자동 저장으로 돌아간다.
+   * 전투 도중에는 아군 차례마다 따로 남기는 전투 중간 저장이 그 몫을 한다(_maybeSuspendBattle).
+   * 대화 도중에는 저장하지 않는다: 그 직전의 자동 저장으로 돌아간다.
    */
   saveOnLeave() {
     const scene = this.gameState?.scene;
@@ -298,6 +303,8 @@ export class GameApp {
       this.showNotice('저장 데이터를 불러올 수 없습니다.');
       return false;
     }
+    // 다른 저장을 골랐다. 멈춘 전투는 그 저장과 이어지지 않는다
+    this.saveManager.clearSuspend();
     this.gameState = normalizeLoadedState(loaded.state);
     this.gameState.scene = SCENES.FIELD;
     this._lootQueue = [];
@@ -492,8 +499,15 @@ export class GameApp {
     const { ally } = getEnemyGroup(groupId) || {};
     if (ally && !findHero(this.gameState, ally.heroId)) this._addHero(ally.heroId, ally).guest = true;
 
+    this.battleEngine = this._createBattleEngine(groupId, mode, context);
+    this.soundEngine.playBgm(this.battleEngine.bgm || 'battle');
+    this._preloadGroups([this.battleEngine.groupId]);
+  }
+
+  _createBattleEngine(groupId, mode, context = {}, extra = {}) {
     const particles = this.renderer.getParticleSystem();
-    this.battleEngine = new BattleEngine(this.gameState, groupId, {
+    return new BattleEngine(this.gameState, groupId, {
+      ...extra,
       mode,
       battleSpeed: this.gameState.options?.battleSpeed,
       shortCinematics: Boolean(this.gameState.options?.shortCinematics),
@@ -515,8 +529,92 @@ export class GameApp {
         this.startDialogue('dlg_valen_phase2', { bossPhase2: true }, SCENES.BATTLE);
       },
     });
-    this.soundEngine.playBgm(this.battleEngine.bgm || 'battle');
-    this._preloadGroups([this.battleEngine.groupId]);
+  }
+
+  /**
+   * 아군 차례가 막 시작되면 전장을 따로 남긴다. 앱이 꺼져도 타이틀의 [이어하기]에서 그 차례부터 다시 한다.
+   * 진 싸움은 남기지 않는다: 다시 도전하면 처음부터, 그만두면 전투 직전의 자동 저장으로 돌아간다.
+   */
+  _maybeSuspendBattle() {
+    const engine = this.battleEngine;
+    if (!engine || this.gameState.scene !== SCENES.BATTLE) return false;
+    if (engine.phase === 'DEFEAT') {
+      if (this._suspendEngine !== engine || this._suspendMark !== 'defeat') {
+        this._suspendEngine = engine;
+        this._suspendMark = 'defeat';
+        this.saveManager.clearSuspend();
+      }
+      return false;
+    }
+    if (!isBattleSuspendPoint(engine)) return false;
+    const mark = `${engine.retryCount || 0}:${engine.turnsTaken}`;
+    if (this._suspendEngine === engine && this._suspendMark === mark) return false;
+    this._suspendEngine = engine;
+    this._suspendMark = mark;
+    try {
+      this.saveManager.saveSuspend({
+        state: this.gameState,
+        context: { ...this.battleContext, guideResume: Boolean(this._guideResume) },
+        battle: captureBattle(engine),
+        summary: summarizeBattle(engine),
+        mapTitle: getMap(this.gameState.world?.mapId)?.name || '',
+      });
+      return true;
+    } catch {
+      // 기기 저장 공간이 모자라도 싸움은 계속된다. 전투 직전의 자동 저장은 남아 있다
+      return false;
+    }
+  }
+
+  /** 타이틀의 [이어하기]에서 멈춘 전투를 골랐을 때. 이을 수 없으면 전투 직전의 자동 저장을 불러온다. */
+  resumeSuspendedBattle() {
+    const data = this.saveManager.loadSuspend();
+    const ctx = data?.context || {};
+    if (!data || !getEnemyGroup(ctx.groupId)) return this._resumeFallback();
+    try {
+      this.gameState = normalizeLoadedState(data.state);
+      this._lootQueue = [];
+      this._pendingAutoSave = false;
+      this._queuedEvent = null;
+      this.guideWalk = null;
+      this._guideResume = Boolean(ctx.guideResume);
+      this._applyOptions();
+      this.worldEngine.resetForState(this.gameState);
+      this.renderer.getParticleSystem().clear();
+      this.battleContext = {
+        groupId: ctx.groupId,
+        mode: ctx.mode || 'normal',
+        symbolId: ctx.symbolId || null,
+        trigger: ctx.trigger || null,
+        afterEvent: ctx.afterEvent || null,
+      };
+      this.gameState.scene = SCENES.BATTLE;
+      const engine = this._createBattleEngine(ctx.groupId, this.battleContext.mode, this.battleContext, { resume: true });
+      restoreBattle(engine, data.battle);
+      this.battleEngine = engine;
+      this.battleUI.resetForBattle?.();
+      this._suspendEngine = engine;
+      this._suspendMark = `${engine.retryCount || 0}:${engine.turnsTaken}`;
+      this.soundEngine.playBgm(engine.bgm || 'battle');
+      this._preloadGroups([engine.groupId]);
+      return true;
+    } catch {
+      return this._resumeFallback();
+    }
+  }
+
+  _resumeFallback() {
+    this.saveManager.clearSuspend();
+    this.battleEngine = null;
+    this.battleContext = null;
+    if (this.saveManager.getSlotSummary(SAVE_SLOTS.AUTO) && this.loadFromSlot(SAVE_SLOTS.AUTO)) {
+      this.showNotice('멈춘 전투를 이을 수 없어 전투 직전의 자동 저장을 불러왔습니다', 3.6);
+      return true;
+    }
+    this.gameState.scene = SCENES.TITLE;
+    this.menuUI.resetTitleCursor?.();
+    this.showNotice('멈춘 전투를 이을 수 없습니다', 3);
+    return false;
   }
 
   /** 승리 화면이 뜨는 순간: 도감·인연·쉬는 동료의 몫을 정리한다. */
@@ -540,6 +638,7 @@ export class GameApp {
     const ctx = this.battleContext || {};
     this.battleEngine = null;
     this.battleContext = null;
+    this.saveManager.clearSuspend();
     if (ctx.symbolId) this.worldEngine.retreatFrom(ctx.symbolId);
     this.gameState.scene = SCENES.FIELD;
     this._playMapBgm();
@@ -570,8 +669,10 @@ export class GameApp {
     }
 
     // 이긴 뒤 들판으로 돌아오면 자동 저장한다. 싸움 뒤 대화나 사건이 있으면 그것이 끝난 뒤에 한다.
+    // 그 자동 저장이 전투 중간 저장을 지운다. 그 전에 앱이 꺼지면 마지막 차례부터 다시 이긴다.
     // 마지막 결전 뒤에는 엔딩이 저장을 맡는다
     if (ctx.groupId !== 'grp_sanctum_valen') this._pendingAutoSave = true;
+    else this.saveManager.clearSuspend();
 
     const afterDlg = ctx.trigger?.afterDialogueId || (
       ctx.groupId === 'grp_road_ambush'
@@ -639,7 +740,7 @@ export class GameApp {
         this.startDialogue(steps, ctx, SCENES.FIELD);
       },
       onTrigger: (trg) => {
-        // 강적 앞: 싸움 도중에 앱을 꺼도 이 자리부터 다시 할 수 있게 남긴다
+        // 강적 앞: 대화나 첫 아군 차례(전투 중간 저장) 전에 앱이 꺼져도 이 자리부터 다시 할 수 있게 남긴다
         if (trg.battleGroupId) this._autoSave();
         if (trg.eventId) {
           this.startEvent(trg.eventId, { trigger: trg });
@@ -890,6 +991,7 @@ export class GameApp {
       this.menuUI.updateTitle(dt, this.input, this.gameState, this.saveManager, {
         onNewGame: (opts) => this.startNewGame(opts),
         onLoadGame: (slotId) => this.loadFromSlot(slotId),
+        onResumeBattle: () => this.resumeSuspendedBattle(),
         onBackup: () => this.openBackup(true),
       });
     } else if (scene === SCENES.FIELD) {
@@ -964,6 +1066,7 @@ export class GameApp {
     } else if (scene === SCENES.BATTLE) {
       if (this.battleEngine) {
         this.battleEngine.update(dt);
+        this._maybeSuspendBattle();
         this.battleUI.update(dt, this.input, this.battleEngine, {
           onVictoryConfirm: () => this._finalizeBattleVictory(),
           onRetry: (opts) => {

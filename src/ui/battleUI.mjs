@@ -312,6 +312,24 @@ export class BattleUI {
     this.soundEngine = soundEngine;
   }
 
+  /** 멈춘 전투를 이어 갈 때. 앞 싸움의 고르던 자리를 버리고, 첫 프레임에 새 차례로 맞춘다. */
+  resetForBattle() {
+    this.commandIndex = 0;
+    this.subMenu = null;
+    this.subIndex = 0;
+    this.subScroll = 0;
+    this._fleeArmed = false;
+    this._cutInSeen = null;
+    this.defeatIndex = 0;
+    this.hoverCol = null;
+    this.hoverRow = null;
+    this._touchPreviewCol = null;
+    this._touchPreviewRow = null;
+    this.previewTiles = [];
+    this.lastPhase = null;
+    this.lastActiveUnitId = null;
+  }
+
   _playSfx(id) {
     if (this.soundEngine && typeof this.soundEngine.playSfx === 'function') {
       this.soundEngine.playSfx(id);

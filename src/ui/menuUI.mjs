@@ -202,6 +202,38 @@ export function formatSavedAt(iso, now = new Date()) {
   return sameDay ? `오늘 ${hm}` : `${d.getMonth() + 1}월 ${d.getDate()}일 ${hm}`;
 }
 
+/** 이어 할 것이 있는가: 저장 4칸 중 하나, 또는 멈춘 전투. */
+function hasContinue(saveManager) {
+  return Boolean(saveManager && (saveManager.hasAnySave() || saveManager.hasSuspend?.()));
+}
+
+/** 이어하기 창의 줄. 멈춘 전투가 있으면 맨 위에 놓는다. */
+export function getContinueRows(saveManager) {
+  if (!saveManager) return [];
+  const rows = [];
+  const suspend = saveManager.getSuspendSummary?.() || null;
+  if (suspend) rows.push({ kind: 'suspend', slotId: 'battle_suspend', meta: suspend });
+  for (const slot of saveManager.listSlots()) rows.push({ kind: 'slot', slotId: slot.slotId, meta: slot.meta });
+  return rows;
+}
+
+/** 줄이 다섯이면 조금 좁혀 같은 창에 담는다. */
+function continueRowLayout(count) {
+  return count > 4 ? { top: 200, gap: 64, h: 56 } : { top: 214, gap: 74, h: 62 };
+}
+
+/** 멈춘 전투 줄의 아래 글: 어디서, 누가 남았고, 언제 멈췄나. */
+export function describeSuspend(meta, now = new Date()) {
+  if (!meta) return '';
+  const when = formatSavedAt(meta.savedAt, now);
+  const parts = [];
+  if (meta.mapTitle) parts.push(meta.mapTitle);
+  if (Number.isFinite(meta.heroesTotal)) parts.push(`아군 ${meta.heroesUp ?? 0}/${meta.heroesTotal}`);
+  if (Number.isFinite(meta.enemiesLeft)) parts.push(`적 ${meta.enemiesLeft} 남음`);
+  if (when) parts.push(`${when} 멈춤`);
+  return parts.join(' · ');
+}
+
 function getQuestDef(questId) {
   if (!QUESTS) return null;
   if (Array.isArray(QUESTS)) return QUESTS.find((q) => q.id === questId) || null;
@@ -499,7 +531,7 @@ export class MenuUI {
 
   _syncTitleButtons(saveManager, callbacks) {
     this.buttons.clear();
-    const hasSave = Boolean(saveManager && saveManager.hasAnySave());
+    const hasSave = hasContinue(saveManager);
 
     if (this.titleModal === 'controls') {
       this.buttons.register({
@@ -543,23 +575,18 @@ export class MenuUI {
     }
 
     if (this.titleModal === 'continue') {
-      const slots = saveManager ? saveManager.listSlots() : [];
-      slots.forEach((slot, idx) => {
-        const sy = 214 + idx * 74;
+      const rows = getContinueRows(saveManager);
+      const lay = continueRowLayout(rows.length);
+      rows.forEach((row, idx) => {
         this.buttons.register({
-          id: `title_slot_${slot.slotId}`,
+          id: `title_slot_${row.slotId}`,
           x: 340,
-          y: sy,
+          y: lay.top + idx * lay.gap,
           w: 600,
-          h: 62,
-          disabled: !slot.meta,
-          data: { type: 'continue_slot', idx, slotId: slot.slotId },
-          onClick: () => {
-            if (!slot.meta) return;
-            this._playSfx('confirm');
-            this.titleModal = null;
-            callbacks?.onLoadGame?.(slot.slotId);
-          },
+          h: lay.h,
+          disabled: !row.meta,
+          data: { type: 'continue_slot', idx, slotId: row.slotId },
+          onClick: () => this._chooseContinueRow(row, callbacks),
         });
       });
       this.buttons.register({
@@ -605,13 +632,14 @@ export class MenuUI {
       this.difficultyIndex = 1;
       this.titleModal = 'difficulty';
     } else if (actionId === 'continue') {
-      if (!saveManager || !saveManager.hasAnySave()) {
+      if (!hasContinue(saveManager)) {
         this._playSfx('cancel');
         return;
       }
       this._playSfx('confirm');
-      const slots = saveManager.listSlots();
-      const firstPopulated = slots.findIndex((s) => s.meta !== null);
+      // 멈춘 전투가 있으면 그 줄이 맨 위다. 커서도 거기서 시작한다
+      const rows = getContinueRows(saveManager);
+      const firstPopulated = rows.findIndex((r) => r.meta !== null);
       this.continueIndex = firstPopulated >= 0 ? firstPopulated : 0;
       this.titleModal = 'continue';
     } else if (actionId === 'controls') {
@@ -624,6 +652,17 @@ export class MenuUI {
     }
   }
 
+  _chooseContinueRow(row, callbacks) {
+    if (!row || !row.meta) {
+      this._playSfx('cancel');
+      return;
+    }
+    this._playSfx('confirm');
+    this.titleModal = null;
+    if (row.kind === 'suspend') callbacks?.onResumeBattle?.();
+    else callbacks?.onLoadGame?.(row.slotId);
+  }
+
   /**
    * 타이틀에 들어설 때 한 번: 저장이 있으면 커서를 [이어하기]에 둔다.
    * 다시 켠 사람이 무심코 결정을 눌러 새 게임으로 들어가지 않게 한다.
@@ -631,7 +670,7 @@ export class MenuUI {
   _initTitleCursor(saveManager) {
     if (this._titleCursorReady) return;
     this._titleCursorReady = true;
-    const hasSave = Boolean(saveManager && saveManager.hasAnySave());
+    const hasSave = hasContinue(saveManager);
     const idx = TITLE_ENTRIES.findIndex((e) => e.id === (hasSave ? 'continue' : 'new_game'));
     this.titleIndex = Math.max(0, idx);
   }
@@ -685,23 +724,16 @@ export class MenuUI {
     }
 
     if (this.titleModal === 'continue') {
-      const slots = saveManager ? saveManager.listSlots() : [];
+      const rows = getContinueRows(saveManager);
       const dir = input.getDirPressed?.();
-      if (dir === 'up' && slots.length > 0) {
-        this.continueIndex = (this.continueIndex - 1 + slots.length) % slots.length;
+      if (dir === 'up' && rows.length > 0) {
+        this.continueIndex = (this.continueIndex - 1 + rows.length) % rows.length;
         this._playSfx('cursor');
-      } else if (dir === 'down' && slots.length > 0) {
-        this.continueIndex = (this.continueIndex + 1) % slots.length;
+      } else if (dir === 'down' && rows.length > 0) {
+        this.continueIndex = (this.continueIndex + 1) % rows.length;
         this._playSfx('cursor');
       } else if (input.isConfirmPressed?.()) {
-        const chosen = slots[this.continueIndex];
-        if (chosen && chosen.meta) {
-          this._playSfx('confirm');
-          this.titleModal = null;
-          callbacks?.onLoadGame?.(chosen.slotId);
-        } else {
-          this._playSfx('cancel');
-        }
+        this._chooseContinueRow(rows[this.continueIndex], callbacks);
       } else if (input.isCancelPressed?.()) {
         this._playSfx('cancel');
         this.titleModal = null;
@@ -805,7 +837,7 @@ export class MenuUI {
     drawTextShadow(ctx, '성흔을 지닌 이들의 여정 · 전술 스토리 RPG', lcx, lp.y + 144, '#e6d4b8');
 
     // Menu buttons
-    const hasSave = Boolean(saveManager && saveManager.hasAnySave());
+    const hasSave = hasContinue(saveManager);
     TITLE_ENTRIES.forEach((entry, idx) => {
       drawBevelButton(ctx, 490, TITLE_ROW_Y + idx * TITLE_ROW_GAP, 300, 48, entry.label, {
         selected: !this.titleModal && idx === this.titleIndex,
@@ -844,14 +876,29 @@ export class MenuUI {
       drawBevelButton(ctx, 520, 540, 240, 44, withKey('뒤로', 'Esc'), { fontSize: 16 });
     } else if (this.titleModal === 'continue') {
       drawWindow(ctx, 300, 146, 680, 444, { alpha: 0.96, title: '저장 데이터 불러오기' });
-      const slots = saveManager ? saveManager.listSlots() : [];
-      slots.forEach((slot, idx) => {
-        const sy = 214 + idx * 74;
-        const meta = slot.meta;
+      const rows = getContinueRows(saveManager);
+      const lay = continueRowLayout(rows.length);
+      rows.forEach((row, idx) => {
+        const sy = lay.top + idx * lay.gap;
+        const meta = row.meta;
         const selected = idx === this.continueIndex;
-        const label = SLOT_LABELS[slot.slotId] || slot.slotId;
+        if (row.kind === 'suspend') {
+          // 두 줄로 쓴다: 위는 어떤 싸움인지, 아래는 남은 사람과 멈춘 때
+          drawBevelButton(ctx, 340, sy, 600, lay.h, '', { selected, accent: '#235940', frameOnly: true });
+          ctx.save();
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          const tx = 340 + (selected ? 12 : 14);
+          ctx.font = `bold 17px ${FONT_FAMILY}`;
+          drawTextShadow(ctx, `${selected ? '▶ ' : ''}전투 이어하기 · ${meta.groupName || '전투'}`, tx, sy + lay.h * 0.34, '#ffe394');
+          ctx.font = `13px ${FONT_FAMILY}`;
+          drawTextShadow(ctx, describeSuspend(meta), tx + (selected ? 22 : 0), sy + lay.h * 0.72, '#eef3ff');
+          ctx.restore();
+          return;
+        }
+        const label = SLOT_LABELS[row.slotId] || row.slotId;
         if (!meta) {
-          drawBevelButton(ctx, 340, sy, 600, 62, `${label}  —  빈 슬롯`, {
+          drawBevelButton(ctx, 340, sy, 600, lay.h, `${label}  —  빈 슬롯`, {
             selected,
             disabled: true,
             align: 'left',
@@ -862,7 +909,7 @@ export class MenuUI {
           const titleLine = `${label} · ${meta.mapTitle || '에스텔리아'}${clearedTag}`;
           const when = formatSavedAt(meta.savedAt);
           const sub = `${meta.leaderName || '카이엔'} Lv.${meta.leaderLevel || 1} · 플레이 ${formatDuration(meta.playTimeSec)}${when ? ` · ${when} 저장` : ''}`;
-          drawBevelButton(ctx, 340, sy, 600, 62, titleLine, {
+          drawBevelButton(ctx, 340, sy, 600, lay.h, titleLine, {
             selected,
             align: 'left',
             fontSize: 17,
