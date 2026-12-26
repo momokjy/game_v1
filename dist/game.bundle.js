@@ -10176,27 +10176,37 @@ function getVariantBase(spriteId) {
   return SPRITE_VARIANTS[spriteId]?.base || spriteId;
 }
 
-/** 투명하지 않은 부분의 테두리. 읽을 수 없으면 그림 전체를 돌려준다. */
+/**
+ * 투명하지 않은 부분의 테두리. 읽을 수 없으면 그림 전체를 돌려준다.
+ * bodyH는 머리 위로 가늘게 솟은 것(창끝, 지팡이 끝, 왕관 뾰족이)을 제외한 몸의 키다:
+ * 가장 넓은 줄의 15%보다 좁은 줄은 위에서부터 건너뛴다.
+ */
 function findFigure(src) {
   const w = Math.max(1, Math.round(src.naturalWidth || src.width || 1));
   const h = Math.max(1, Math.round(src.naturalHeight || src.height || 1));
-  const whole = { x: 0, y: 0, w, h, srcH: h };
+  const whole = { x: 0, y: 0, w, h, srcH: h, bodyH: h };
   const ctx = createSurface(w, h)?.getContext?.('2d');
   if (typeof ctx?.getImageData !== 'function') return whole;
   try {
     ctx.drawImage(src, 0, 0, w, h);
     const { data } = ctx.getImageData(0, 0, w, h);
     let [x0, y0, x1, y1] = [w, h, -1, -1];
+    const rows = new Array(h).fill(0);
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
         if (data[(y * w + x) * 4 + 3] < 24) continue;
+        rows[y] += 1;
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
         if (y < y0) y0 = y;
         if (y > y1) y1 = y;
       }
     }
-    return x1 < x0 ? whole : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, srcH: h };
+    if (x1 < x0) return whole;
+    const wide = Math.max(...rows) * 0.15;
+    let top = y0;
+    while (top < y1 && rows[top] < wide) top += 1;
+    return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, srcH: h, bodyH: y1 - top + 1 };
   } catch {
     return whole;
   }
@@ -10211,13 +10221,15 @@ function figureOf(src) {
 /**
  * 새로 그린 큰 몬스터 그림을 지금 모습(look)과 같은 키와 발 위치로 줄인다.
  * 자세 그림(pose)은 선 그림(stand)과 같은 비율로 줄여, 자세가 바뀌어도 몸집이 변하지 않는다.
+ * byBody면 머리 위로 든 창·지팡이를 빼고 몸의 키끼리 맞춘다(전투 영웅 그림).
  */
-function fitMonsterArt(pose, stand, look, density, flip = false) {
+function fitMonsterArt(pose, stand, look, density, flip = false, byBody = false) {
   const now = figureOf(look.drawSrc);
   const base = figureOf(stand);
   const fig = figureOf(pose);
   const unit = look.height / now.srcH; // 지금 그림 1픽셀의 화면 크기
-  const scale = ((now.h * unit) / base.h) * (base.srcH / fig.srcH);
+  const [nowH, baseH] = byBody ? [now.bodyH, base.bodyH] : [now.h, base.h];
+  const scale = ((nowH * unit) / baseH) * (base.srcH / fig.srcH);
   const foot = (now.srcH - now.y - now.h) * unit;
   const width = Math.max(1, Math.round(fig.w * scale));
   const tall = Math.max(1, Math.round(fig.h * scale));
@@ -19535,6 +19547,9 @@ const FLYING_SPRITES = new Set([
   'boss_valen_p2',
 ]);
 
+/** 칠한 영웅 그림을 자세 그림 없이 기울이는 각도(라디안, 오른쪽을 볼 때 시계 방향이 앞). */
+const PAINTED_LEAN = Object.freeze({ attack: 0.1, cast: 0.04, hit: -0.09 });
+
 const SLIME_SPRITES = new Set([
   'slime_azure',
   'slime_king',
@@ -20036,6 +20051,31 @@ class Renderer {
     const fitted = fitMonsterArt(pose, stand, look, HD_SCALE, flip);
     const art = fitted && { ...fitted, sheet: { ...look.sheet, battleFacing: 'left' } };
     this._monsterArt.set(key, { look: look.drawSrc, pose, art });
+    return art;
+  }
+
+  /**
+   * art_extra/battlers 의 전투 영웅 그림. 오른쪽을 보고 선 그림 한 장이면 되고, 자세 그림(_attack·_cast·_hit)은 있을 때만 쓴다.
+   * 겉모습 번호(npc_guard 등)는 마을 사람·적과 같이 쓰므로 영웅 번호로 찾는다. 키와 발 높이는 지금의 도트 영웅에 맞춘다.
+   * 그림이 없거나 아직 불러오지 못했으면 null.
+   */
+  _getBattlerArt(heroId, spriteId, poseKey) {
+    const group = globalThis.__GAME_ART__?.battlers;
+    if (!heroId || !group?.[heroId]) return null;
+    const ready = (img) => (img?.complete && img.naturalWidth > 0 ? img : null);
+    const stand = ready(this._getExtraArt('battlers', heroId));
+    if (!stand) return null;
+    const want = poseKey === 'attack' || poseKey === 'cast' || poseKey === 'hit' ? poseKey : 'idle';
+    const own = want !== 'idle' && group[`${heroId}_${want}`] ? ready(this._getExtraArt('battlers', `${heroId}_${want}`)) : null;
+    const pose = own || stand;
+    const look = this._resolveSpriteBattleDrawable(spriteId, 'idle');
+    const key = `${heroId}:${own ? want : 'idle'}`;
+    this._battlerArt ||= new Map();
+    const kept = this._battlerArt.get(key);
+    if (kept && kept.look === look.drawSrc && kept.pose === pose) return kept.art;
+    const fitted = fitMonsterArt(pose, stand, look, HD_SCALE, false, true);
+    const art = fitted && { ...fitted, sheet: { ...look.sheet, battleFacing: 'right' }, painted: true, posed: Boolean(own) };
+    this._battlerArt.set(key, { look: look.drawSrc, pose, art });
     return art;
   }
 
@@ -21777,12 +21817,21 @@ class Renderer {
       const walkDir = facing === 'up' || facing === 'down' || facing === 'left' || facing === 'right'
         ? facing
         : (isEnemy ? 'left' : 'right');
-      const useDirectionalFrame =
+      // 칠한 영웅 그림이 있으면 걸을 때도 위·아래를 볼 때도 그 한 장을 쓴다(좌우만 뒤집는다)
+      const battlerId = !isEnemy && unit.team === 'hero' ? unit.id : null;
+      const painted = battlerId ? this._getBattlerArt(battlerId, spriteId, poseKey) : null;
+      const useDirectionalFrame = !painted && (
         poseKey === 'walk' ||
-        (poseKey === 'idle' && visibleHp > 0 && (walkDir === 'up' || (!isEnemy && walkDir === 'down')));
-      const resolved = useDirectionalFrame
+        (poseKey === 'idle' && visibleHp > 0 && (walkDir === 'up' || (!isEnemy && walkDir === 'down'))));
+      const resolved = painted || (useDirectionalFrame
         ? this._resolveSpriteFieldDrawable(spriteId, walkDir, poseKey === 'walk' ? safeInt(unit.walkFrame, 1) : 1)
-        : this._resolveSpriteBattleDrawable(spriteId, poseKey);
+        : this._resolveSpriteBattleDrawable(spriteId, poseKey));
+      // 위나 아래를 보는 칠한 영웅은 마지막으로 본 좌우 쪽을 그대로 본다
+      this._paintedSide ||= new WeakMap();
+      if (painted && (walkDir === 'left' || walkDir === 'right')) this._paintedSide.set(unit, walkDir);
+      const drawFacing = painted && (walkDir === 'up' || walkDir === 'down')
+        ? (this._paintedSide.get(unit) || 'right')
+        : walkDir;
 
       renderItems.push({
         kind: 'unit',
@@ -21796,7 +21845,11 @@ class Renderer {
         drawSrc: resolved.drawSrc,
         width: resolved.width,
         height: resolved.height,
+        battlerId: painted ? battlerId : null,
+        painted: Boolean(painted),
+        posed: Boolean(painted?.posed),
         facing: walkDir,
+        drawFacing,
         gx,
         gy,
         sortY: gy * BATTLE_CELL_H + (visibleHp <= 0 ? 5 : 20),
@@ -21946,14 +21999,15 @@ class Renderer {
         for (const ghost of unit.afterimages) {
           const gPose = ghost.poseKey || 'attack';
           const gDir = ghost.facing || facing;
-          const gRes = gPose === 'walk'
+          const gPainted = item.battlerId ? this._getBattlerArt(item.battlerId, spriteId, gPose) : null;
+          const gRes = gPainted || (gPose === 'walk'
             ? this._resolveSpriteFieldDrawable(spriteId, gDir, safeInt(ghost.walkFrame, 1))
-            : this._resolveSpriteBattleDrawable(spriteId, gPose);
+            : this._resolveSpriteBattleDrawable(spriteId, gPose));
           if (!gRes?.drawSrc) continue;
           const gcx = BATTLE_ORIGIN_X + (safeNum(ghost.gx, item.gx) + 0.5) * BATTLE_CELL_W;
           const gfy = BATTLE_ORIGIN_Y + (safeNum(ghost.gy, item.gy) + 0.88) * BATTLE_CELL_H;
           const gdy = safeInt(gfy - gRes.height + 4 + safeNum(ghost.offsetY, 0), 0);
-          const gFlip = gPose !== 'walk' && (
+          const gFlip = (gPose !== 'walk' || gPainted) && (
             (gDir === 'left' && gRes.sheet.battleFacing === 'right') ||
             (gDir === 'right' && gRes.sheet.battleFacing === 'left')
           );
@@ -21985,6 +22039,10 @@ class Renderer {
           idleBob = Math.sin(safeTime * 3.8 + idHash) > 0.55 ? -0.75 : 0;
         }
       }
+      if (item.painted && poseKey === 'walk') {
+        // 칠한 영웅은 걷는 그림이 없으므로 발을 떼듯 가볍게 튀며 미끄러진다
+        idleBob = -Math.abs(Math.sin(safeTime * 15 + idHash)) * 2.2;
+      }
       const shakeJitter = unit.shakeTimer > 0 && unit.flashTimer > 0
         ? (Math.sin(safeTime * 95) >= 0 ? 1 : -1)
         : 0;
@@ -21995,13 +22053,32 @@ class Renderer {
       const drawY = snapHd(footY - drawH + 4 + yOffset);
 
       // Field directional frames already match left/right/up/down facing; battle poses mirror via battleFacing
+      const sideFacing = item.drawFacing || facing;
       const shouldFlip = !useDirectionalFrame && (
-        (facing === 'left' && sheet.battleFacing === 'right') ||
-        (facing === 'right' && sheet.battleFacing === 'left')
+        (sideFacing === 'left' && sheet.battleFacing === 'right') ||
+        (sideFacing === 'right' && sheet.battleFacing === 'left')
       );
+      // 칠한 영웅 그림 한 장으로 자세를 보여 준다: 쓰러지면 뒤로 눕고, 공격은 앞으로, 맞으면 뒤로 기운다
+      const fallen = item.painted && poseKey === 'down';
+      const lean = item.painted && !item.posed && !fallen ? PAINTED_LEAN[poseKey] || 0 : 0;
 
       const paintSprite = (src) => {
         if (!src || typeof ctx.drawImage !== 'function') return;
+        if ((fallen || lean) && typeof ctx.save === 'function' && typeof ctx.rotate === 'function') {
+          const side = shouldFlip ? -1 : 1;
+          ctx.save();
+          if (fallen) {
+            // 발을 축으로 뒤로 누워, 누운 몸이 제 칸 가운데, 땅 위에 오게 옮긴다(눕힌 몸의 두께는 그림의 폭이다)
+            ctx.translate(snapHd(centerX + side * (drawH - 4) * 0.42), snapHd(footY - drawW * 0.38));
+          } else {
+            ctx.translate(snapHd(centerX + shakeJitter), snapHd(footY + 4 + yOffset));
+          }
+          if (shouldFlip) ctx.scale(-1, 1);
+          ctx.rotate(fallen ? -1.38 : lean);
+          ctx.drawImage(src, snapHd(-drawW * 0.5), snapHd(fallen ? -drawH + 4 : -drawH), drawW, drawH);
+          ctx.restore();
+          return;
+        }
         if (shouldFlip && typeof ctx.save === 'function' && typeof ctx.scale === 'function') {
           ctx.save();
           ctx.translate(snapHd(centerX + shakeJitter), 0);
@@ -22027,6 +22104,10 @@ class Renderer {
       if (tintA > 0.02) {
         ctx.globalAlpha = tintA * defeatAlpha;
         paintSprite(getTintedSprite(drawSrc, width, height, fadeA > flashA ? '#ffe6b8' : '#ffffff'));
+      } else if (fallen) {
+        // 쓰러진 영웅은 어둡게 가라앉힌다(일으키면 돌아온다)
+        ctx.globalAlpha = 0.42;
+        paintSprite(getTintedSprite(drawSrc, width, height, '#231a2e'));
       }
       ctx.globalAlpha = 1;
 
