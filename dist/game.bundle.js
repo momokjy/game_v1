@@ -16886,32 +16886,91 @@ const TERRAIN_PIECES = Object.freeze(['high', 'cover', 'water', 'grass']);
 /** 모든 장소가 같이 쓰는 조각. */
 const HAZARD_ART_IDS = Object.freeze(['ember', 'thorn']);
 const OBSTACLE_ART_IDS = Object.freeze(['rock', 'bush', 'pillar_base', 'tree_trunk', 'crate', 'barrel']);
+
+const freezePlace = ({ base, pieces, obstacles = {} }) => Object.freeze({
+  base,
+  pieces: Object.freeze(Object.fromEntries(Object.entries(pieces).map(([k, ids]) => [k, Object.freeze([...ids])]))),
+  obstacles: Object.freeze({ ...obstacles }),
+});
+
+/**
+ * 한 장소만 쓰는 조각 (docs/ART_ORDER_TERRAIN2.md). 있는 조각만 그 장소의 그림을 쓰고,
+ * 없는 조각은 base 묶음의 것을 빌려 쓴다 (폐광의 물웅덩이는 유적 조각).
+ *  pieces     조각 이름이 둘이면 칸 자리에 따라 번갈아 놓는다 (pickVariant)
+ *  obstacles  장애물 이름 → 그 장소의 그림. 막힘은 그대로이고 모습만 바뀐다
+ */
+const PLACE_SETS = Object.freeze({
+  lake: freezePlace({
+    base: 'ruins',
+    pieces: { high: ['lake_high'], water: ['lake_water', 'lake_water2'], grass: ['lake_grass'] },
+  }),
+  mine: freezePlace({
+    base: 'ruins',
+    pieces: { high: ['mine_high'], cover: ['mine_cover'] },
+    obstacles: { rock: 'mine_rock', crate: 'mine_cart' },
+  }),
+  swamp: freezePlace({
+    base: 'woods',
+    pieces: { high: ['swamp_high'], water: ['swamp_water', 'swamp_water2'], grass: ['swamp_grass'] },
+  }),
+  tower: freezePlace({
+    base: 'ruins',
+    pieces: {
+      high: ['tower_high', 'tower_high2'],
+      cover: ['tower_cover', 'tower_cover2'],
+      water: ['tower_water'],
+      grass: ['tower_grass'],
+      ember: ['tower_ember'],
+      thorn: ['tower_thorn'],
+    },
+  }),
+});
+const PLACE_ART_IDS = Object.freeze([...new Set(Object.values(PLACE_SETS).flatMap((place) => [
+  ...Object.values(place.pieces).flat(),
+  ...Object.values(place.obstacles),
+]))]);
+
 const TERRAIN_ART_IDS = Object.freeze([
   ...TERRAIN_SETS.flatMap((set) => TERRAIN_PIECES.map((piece) => `${set}_${piece}`)),
   ...HAZARD_ART_IDS,
   ...OBSTACLE_ART_IDS,
+  ...PLACE_ART_IDS,
 ]);
 
 /**
  * 전투 장소(battleEngine.backdrop)마다 쓰는 지형 묶음.
- * 은월 호수의 바닥은 회색 돌이라 풀밭인 가도보다 유적 조각이 어울린다.
- * 시련의 탑은 바닥이 밝은 대리석이라, 검은 돌로 된 성소 조각보다 밝은 회색 돌인 유적 조각이 어울린다.
+ * 호수·폐광(수정 공동 포함)·늪·탑은 그 장소의 조각을 쓰고, 지하 묘지는 유적 조각을 빌려 쓴다.
  */
 const TERRAIN_SET_BY_BACKDROP = Object.freeze({
   field: 'road',
   road: 'road',
-  lake: 'ruins',
+  lake: 'lake',
   woods: 'woods',
-  swamp: 'woods',
+  swamp: 'swamp',
   ruins: 'ruins',
-  mine: 'ruins',
+  mine: 'mine',
   crypt: 'ruins',
   sanctum: 'sanctum',
-  tower: 'ruins',
+  tower: 'tower',
 });
 
 function getTerrainSet(backdrop, theme) {
   return TERRAIN_SET_BY_BACKDROP[backdrop] || (TERRAIN_SETS.includes(theme) ? theme : 'road');
+}
+
+/** 장소 묶음이 빌려 쓰는 기본 묶음. 기본 묶음이면 그대로. */
+function getBaseSet(set) {
+  return PLACE_SETS[set]?.base || (TERRAIN_SETS.includes(set) ? set : 'road');
+}
+
+/**
+ * 모양이 n가지인 조각 가운데 이 칸에 놓을 것. 바둑판처럼 번갈아 놓아 이웃한 칸끼리는 모양이 다르고,
+ * 같은 칸에는 언제나 같은 모양이 놓인다.
+ */
+function pickVariant(n, col = 0, row = 0) {
+  if (!(n > 1)) return 0;
+  const k = (Math.trunc(col) || 0) + (Math.trunc(row) || 0);
+  return ((k % n) + n) % n;
 }
 
 /** 지형 종류(grid.terrain 의 type) → 그림 조각. 마법진(sigil)은 빛나는 선이라 코드로 그린다. */
@@ -16952,12 +17011,32 @@ const OBSTACLE_FIT = Object.freeze({
   barrel: Object.freeze({ h: 36 }),
 });
 
+/** 장소 그림으로 바꾼 장애물의 크기. 없으면 원래 장애물(OBSTACLE_FIT)의 크기. */
+const PLACE_OBSTACLE_FIT = Object.freeze({
+  mine_cart: Object.freeze({ w: 40 }),
+});
+
+/** 얹을 때의 불투명도. 테두리 없는 물막은 밑의 바닥이 조금 비치게 한다. 없으면 1. */
+const PIECE_ALPHA = Object.freeze({
+  lake_water: 0.86,
+  lake_water2: 0.86,
+  tower_water: 0.82,
+});
+
+/** 불타는 땅 조각 위에 코드가 더하는 불의 빛깔. 없으면 주황 불. 탑의 불은 보랏빛 마법의 불이다. */
+const PIECE_FLAME = Object.freeze({
+  tower_ember: 'arcane',
+});
+
 /**
  * 조각 위에 덮는 색. 가도의 수풀은 풀밭 바닥과 색이 비슷해 조금 어둡고 진한 풀색을 덮는다.
  * (canvas 의 filter 는 오래된 사파리에 없어서, 어디서나 되는 source-atop 칠하기를 쓴다)
  */
 const PIECE_TONE = Object.freeze({
   road_grass: 'rgba(18, 52, 14, 0.30)',
+  // 호수의 물막은 은빛이라 어두운 돌바닥 위에서 안개처럼 보인다. 짙은 물빛을 덮어 물로 읽히게 한다
+  lake_water: 'rgba(20, 50, 86, 0.40)',
+  lake_water2: 'rgba(20, 50, 86, 0.40)',
 });
 
 /** 수풀 밑에 까는 그늘. 바닥과 구별되게 한다. */
@@ -17044,7 +17123,7 @@ function getScaledPiece(img, id, fit, assetScale = 2) {
     octx.fillRect(0, 0, pw, ph);
     octx.globalCompositeOperation = 'source-over';
   }
-  const piece = { src: out, w: size.w, h: size.h, fit };
+  const piece = { src: out, w: size.w, h: size.h, fit, alpha: PIECE_ALPHA[id] ?? 1, flame: PIECE_FLAME[id] || 'fire' };
   byKey.set(key, piece);
   return piece;
 }
@@ -17055,6 +17134,8 @@ function getScaledPiece(img, id, fit, assetScale = 2) {
  */
 function createTerrainArt(loadImage, backdrop, theme, assetScale = 2) {
   const set = getTerrainSet(backdrop, theme);
+  const place = PLACE_SETS[set] || null;
+  const base = getBaseSet(set);
   const get = (id, fit) => {
     if (!fit) return null;
     const img = loadImage(id);
@@ -17062,16 +17143,28 @@ function createTerrainArt(loadImage, backdrop, theme, assetScale = 2) {
   };
   return {
     set,
-    /** 지형 칸의 조각. 그림이 없으면 null (코드로 그린다) */
-    piece(type) {
+    base,
+    /**
+     * 지형 칸의 조각. col·row 는 모양이 둘인 조각을 번갈아 놓는 데 쓴다.
+     * 장소 그림이 없으면 기본 묶음의 그림, 그것도 없으면 null (코드로 그린다)
+     */
+    piece(type, col = 0, row = 0) {
       const key = PIECE_FOR_TYPE[type];
       if (!key) return null;
-      const id = HAZARD_ART_IDS.includes(key) ? key : `${set}_${key}`;
-      return get(id, PIECE_FIT[key]);
+      const fit = PIECE_FIT[key];
+      const own = place?.pieces[key];
+      if (own?.length) {
+        const pic = get(own[pickVariant(own.length, col, row)], fit) || (own.length > 1 ? get(own[0], fit) : null);
+        if (pic) return pic;
+      }
+      return get(HAZARD_ART_IDS.includes(key) ? key : `${base}_${key}`, fit);
     },
     /** 장애물 그림. 그림이 없으면 null (지금 그림을 쓴다) */
     obstacle(decorId) {
-      return OBSTACLE_ART_IDS.includes(decorId) ? get(decorId, OBSTACLE_FIT[decorId]) : null;
+      if (!OBSTACLE_ART_IDS.includes(decorId)) return null;
+      const own = place?.obstacles[decorId];
+      const pic = own ? get(own, PLACE_OBSTACLE_FIT[own] || OBSTACLE_FIT[decorId]) : null;
+      return pic || get(decorId, OBSTACLE_FIT[decorId]);
     },
   };
 }
@@ -17080,12 +17173,19 @@ __exports.TERRAIN_SETS = TERRAIN_SETS;
 __exports.TERRAIN_PIECES = TERRAIN_PIECES;
 __exports.HAZARD_ART_IDS = HAZARD_ART_IDS;
 __exports.OBSTACLE_ART_IDS = OBSTACLE_ART_IDS;
+__exports.PLACE_SETS = PLACE_SETS;
+__exports.PLACE_ART_IDS = PLACE_ART_IDS;
 __exports.TERRAIN_ART_IDS = TERRAIN_ART_IDS;
 __exports.TERRAIN_SET_BY_BACKDROP = TERRAIN_SET_BY_BACKDROP;
 __exports.getTerrainSet = getTerrainSet;
+__exports.getBaseSet = getBaseSet;
+__exports.pickVariant = pickVariant;
 __exports.PIECE_FOR_TYPE = PIECE_FOR_TYPE;
 __exports.PIECE_FIT = PIECE_FIT;
 __exports.OBSTACLE_FIT = OBSTACLE_FIT;
+__exports.PLACE_OBSTACLE_FIT = PLACE_OBSTACLE_FIT;
+__exports.PIECE_ALPHA = PIECE_ALPHA;
+__exports.PIECE_FLAME = PIECE_FLAME;
 __exports.PIECE_TONE = PIECE_TONE;
 __exports.GRASS_SHADE = GRASS_SHADE;
 __exports.fitPieceSize = fitPieceSize;
@@ -17312,8 +17412,15 @@ function drawEmber(ctx, rect, time, col, row) {
   }
 }
 
-function drawFlames(ctx, rect, time, col, row, { count = 7, alpha = 1 } = {}) {
+/** 움직이는 불의 빛깔. arcane 은 시련의 탑의 보랏빛 마법의 불 (속은 그림처럼 노랗다). */
+const FLAME_PALETTES = Object.freeze({
+  fire: Object.freeze({ tip: 'rgba(226, 58, 24, 0.78)', body: 'rgba(255, 112, 32, 0.88)', core: '#fff3bc', inner: '#ffcf52', glow: '255, 110, 36' }),
+  arcane: Object.freeze({ tip: 'rgba(150, 82, 226, 0.78)', body: 'rgba(196, 134, 255, 0.86)', core: '#fff3bc', inner: '#ffc768', glow: '176, 108, 255' }),
+});
+
+function drawFlames(ctx, rect, time, col, row, { count = 7, alpha = 1, palette = 'fire' } = {}) {
   const { x, y, w, h } = rect;
+  const pal = FLAME_PALETTES[palette] || FLAME_PALETTES.fire;
   const prevAlpha = ctx.globalAlpha;
   if (alpha < 1) ctx.globalAlpha = (prevAlpha ?? 1) * alpha;
   for (let i = 0; i < count; i += 1) {
@@ -17326,10 +17433,10 @@ function drawFlames(ctx, rect, time, col, row, { count = 7, alpha = 1 } = {}) {
       const sway = Math.sin(t + s * 0.7) * k * 2.2;
       const wide = 5 * (1 - k) + 0.5;
       const ly = base - height * (k + 1 / 6);
-      ctx.fillStyle = k > 0.66 ? 'rgba(226, 58, 24, 0.78)' : 'rgba(255, 112, 32, 0.88)';
+      ctx.fillStyle = k > 0.66 ? pal.tip : pal.body;
       ctx.fillRect(fx + sway - wide * 0.5, ly, wide, height / 6 + 0.5);
       if (k < 0.6) {
-        ctx.fillStyle = k < 0.3 ? '#fff3bc' : '#ffcf52';
+        ctx.fillStyle = k < 0.3 ? pal.core : pal.inner;
         ctx.fillRect(fx + sway - wide * 0.24, ly, wide * 0.48, height / 6 + 0.5);
       }
     }
@@ -17443,7 +17550,12 @@ function pieceBox(rect, pic, center = false) {
 }
 
 function drawPiece(ctx, pic, box) {
-  if (typeof ctx.drawImage === 'function') ctx.drawImage(pic.src, box.x, box.y, box.w, box.h);
+  if (typeof ctx.drawImage !== 'function') return;
+  const alpha = pic.alpha ?? 1;
+  const prev = ctx.globalAlpha;
+  if (alpha < 1) ctx.globalAlpha = (prev ?? 1) * alpha;
+  ctx.drawImage(pic.src, box.x, box.y, box.w, box.h);
+  if (alpha < 1) ctx.globalAlpha = prev ?? 1;
 }
 
 /** 조각의 아랫부분만 다시 그려 인물의 발을 가린다. */
@@ -17484,12 +17596,13 @@ function drawWaterGlints(ctx, box, time, col, row) {
 }
 
 /** 불타는 땅의 금이 숨 쉬듯 밝아졌다 어두워진다. */
-function drawEmberPulse(ctx, box, time, col, row) {
+function drawEmberPulse(ctx, box, time, col, row, palette = 'fire') {
   if (typeof ctx.ellipse !== 'function' || typeof ctx.beginPath !== 'function') return;
   const glow = 0.12 + Math.sin(time * 5 + col + row * 2) * 0.07;
+  const rgb = (FLAME_PALETTES[palette] || FLAME_PALETTES.fire).glow;
   const prev = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = `rgba(255, 110, 36, ${glow.toFixed(3)})`;
+  ctx.fillStyle = `rgba(${rgb}, ${glow.toFixed(3)})`;
   ctx.beginPath();
   ctx.ellipse(box.x + box.w / 2, box.y + box.h * 0.55, box.w * 0.4, box.h * 0.36, 0, 0, TAU);
   ctx.fill();
@@ -17520,7 +17633,7 @@ function drawArtBase(ctx, cell, rect, pic, time) {
     case 'ember': {
       const box = pieceBox(rect, pic, true);
       drawPiece(ctx, pic, box);
-      drawEmberPulse(ctx, box, time, cell.col, cell.row);
+      drawEmberPulse(ctx, box, time, cell.col, cell.row, pic.flame);
       break;
     }
     case 'thorn':
@@ -17537,7 +17650,7 @@ function drawArtFront(ctx, cell, rect, pic, time) {
     case 'thicket':
     case 'thorn': drawPieceLower(ctx, pic, pieceBox(rect, pic)); break;
     // 그림에 불길이 있으므로 움직이는 불꽃은 작게 몇 개만 더한다
-    case 'ember': drawFlames(ctx, rect, time, cell.col, cell.row, { count: 3, alpha: 0.5 }); break;
+    case 'ember': drawFlames(ctx, rect, time, cell.col, cell.row, { count: 3, alpha: 0.5, palette: pic.flame }); break;
     default: break;
   }
 }
@@ -17549,7 +17662,7 @@ function drawArtFront(ctx, cell, rect, pic, time) {
 function drawTerrainBase(ctx, cell, theme, time, art = null) {
   if (!cell) return;
   const rect = cellRect(cell.col, cell.row);
-  const pic = art?.piece?.(cell.type);
+  const pic = art?.piece?.(cell.type, cell.col, cell.row);
   if (pic) {
     ctx.save();
     drawArtBase(ctx, cell, rect, pic, time);
@@ -17578,7 +17691,7 @@ function drawTerrainBase(ctx, cell, theme, time, art = null) {
 function drawTerrainFront(ctx, cell, theme, time, art = null) {
   if (!cell) return;
   const rect = cellRect(cell.col, cell.row);
-  const pic = art?.piece?.(cell.type);
+  const pic = art?.piece?.(cell.type, cell.col, cell.row);
   if (pic) {
     ctx.save();
     drawArtFront(ctx, cell, rect, pic, time);
