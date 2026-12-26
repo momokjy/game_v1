@@ -240,27 +240,37 @@ export function getVariantBase(spriteId) {
   return SPRITE_VARIANTS[spriteId]?.base || spriteId;
 }
 
-/** 투명하지 않은 부분의 테두리. 읽을 수 없으면 그림 전체를 돌려준다. */
+/**
+ * 투명하지 않은 부분의 테두리. 읽을 수 없으면 그림 전체를 돌려준다.
+ * bodyH는 머리 위로 가늘게 솟은 것(창끝, 지팡이 끝, 왕관 뾰족이)을 제외한 몸의 키다:
+ * 가장 넓은 줄의 15%보다 좁은 줄은 위에서부터 건너뛴다.
+ */
 function findFigure(src) {
   const w = Math.max(1, Math.round(src.naturalWidth || src.width || 1));
   const h = Math.max(1, Math.round(src.naturalHeight || src.height || 1));
-  const whole = { x: 0, y: 0, w, h, srcH: h };
+  const whole = { x: 0, y: 0, w, h, srcH: h, bodyH: h };
   const ctx = createSurface(w, h)?.getContext?.('2d');
   if (typeof ctx?.getImageData !== 'function') return whole;
   try {
     ctx.drawImage(src, 0, 0, w, h);
     const { data } = ctx.getImageData(0, 0, w, h);
     let [x0, y0, x1, y1] = [w, h, -1, -1];
+    const rows = new Array(h).fill(0);
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
         if (data[(y * w + x) * 4 + 3] < 24) continue;
+        rows[y] += 1;
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
         if (y < y0) y0 = y;
         if (y > y1) y1 = y;
       }
     }
-    return x1 < x0 ? whole : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, srcH: h };
+    if (x1 < x0) return whole;
+    const wide = Math.max(...rows) * 0.15;
+    let top = y0;
+    while (top < y1 && rows[top] < wide) top += 1;
+    return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, srcH: h, bodyH: y1 - top + 1 };
   } catch {
     return whole;
   }
@@ -275,13 +285,15 @@ function figureOf(src) {
 /**
  * 새로 그린 큰 몬스터 그림을 지금 모습(look)과 같은 키와 발 위치로 줄인다.
  * 자세 그림(pose)은 선 그림(stand)과 같은 비율로 줄여, 자세가 바뀌어도 몸집이 변하지 않는다.
+ * byBody면 머리 위로 든 창·지팡이를 빼고 몸의 키끼리 맞춘다(전투 영웅 그림).
  */
-export function fitMonsterArt(pose, stand, look, density, flip = false) {
+export function fitMonsterArt(pose, stand, look, density, flip = false, byBody = false) {
   const now = figureOf(look.drawSrc);
   const base = figureOf(stand);
   const fig = figureOf(pose);
   const unit = look.height / now.srcH; // 지금 그림 1픽셀의 화면 크기
-  const scale = ((now.h * unit) / base.h) * (base.srcH / fig.srcH);
+  const [nowH, baseH] = byBody ? [now.bodyH, base.bodyH] : [now.h, base.h];
+  const scale = ((nowH * unit) / baseH) * (base.srcH / fig.srcH);
   const foot = (now.srcH - now.y - now.h) * unit;
   const width = Math.max(1, Math.round(fig.w * scale));
   const tall = Math.max(1, Math.round(fig.h * scale));

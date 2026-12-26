@@ -13,6 +13,8 @@
  *   art_extra/monsters/<적>.png      왼쪽을 보고 선 전신, 배경 투명 (512×512)
  *                     <적>_attack.png  공격·영창(_cast)·피격(_hit) 자세. 없으면 선 그림을 쓴다
  *   art_extra/terrain/<조각>.png     전투 지형·장애물 조각, 배경 투명 (긴 쪽 240px). 이름은 src/gfx/terrainArt.mjs
+ *   art_extra/battlers/<영웅>.png    전투 영웅의 오른쪽을 보고 선 전신, 배경 투명 (512×512). 이름은 영웅 번호(kaien, marco…)
+ *                     <영웅>_attack.png  공격·영창(_cast)·피격(_hit) 자세. 없으면 선 그림을 움직여 보여 준다
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,6 +42,10 @@ const people = new Set([
 // 원화를 다시 칠해 쓰는 적만 새 그림으로 바꿀 수 있다. 원화가 따로 있는 적은 그대로 둔다
 const recolored = Object.values(ENEMIES).map((e) => e.spriteId || e.id).filter((id) => SPRITE_VARIANTS[id]);
 
+/** 전투 영웅 그림의 이름. 겉모습 번호(npc_guard 등)는 마을 사람·적과 같이 쓰므로 영웅 번호로 찾는다 */
+export const BATTLER_IDS = Object.freeze([...Object.keys(HERO_DEFS), ...Object.keys(COMPANION_DEFS)].filter((id) => id !== 'valen'));
+export const BATTLER_POSES = Object.freeze(['attack', 'cast', 'hit']);
+
 export const ART_SLOTS = Object.freeze({
   portraits: { ids: people, min: [224, 224], square: true },
   cutins: { ids: people, min: [600, 480], clear: true },
@@ -47,6 +53,7 @@ export const ART_SLOTS = Object.freeze({
   monsters: { ids: new Set(recolored.flatMap((id) => [id, `${id}_attack`, `${id}_cast`, `${id}_hit`])), min: [256, 256], clear: true },
   title: { ids: new Set(['title']), min: [960, 540], ratio: 16 / 9 },
   terrain: { ids: new Set(TERRAIN_ART_IDS), min: [96, 48], clear: true },
+  battlers: { ids: new Set(BATTLER_IDS.flatMap((id) => [id, ...BATTLER_POSES.map((pose) => `${id}_${pose}`)])), min: [256, 256], clear: true },
 });
 
 /** PNG 머리글에서 크기와 투명 여부를 읽는다. 다른 형식은 크기를 확인하지 않는다. */
