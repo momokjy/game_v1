@@ -7,6 +7,7 @@
     "art": "python tools/generate_pixel_assets.py",
     "build": "node tools/bundle.mjs",
     "art:extra": "node tools/pack_extra_art.mjs",
+    "fonts": "node tools/pack_fonts.mjs",
     "test": "node --test",
     "verify-http": "node tools/verify_http.mjs",
     "start": "node server.mjs"

@@ -105,3 +105,12 @@
 | `assets/sheets/props.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_SHEETS.md`의 10번 프롬프트를 그대로 씀. 참고 그림 없음 |
 | `assets/sheets/courtyard_props.png` | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음) + 헤드리스 Chrome으로 512×512 축소 | 2026-12-23 | `docs/ART_ORDER_SHEETS.md`의 11번 프롬프트를 그대로 씀. 참고 그림 없음 |
 | `assets/sheets/bosses.png`의 왼쪽 위 256×256 칸(슬라임 우두머리) | Google AI Studio의 Nano Banana 3로 사용자가 직접 생성(원본은 흰 바탕의 2048×2048 JPEG이고 C2PA 출처 정보가 들어 있음, 같은 적의 네 가지 모습) + 헤드리스 Chrome으로 사용자가 고른 오른쪽 위 칸을 256×256으로 축소 | 2026-12-25 | `docs/ART_ORDER_TERRAIN.md`의 7번 프롬프트를 그대로 씀. 참고 그림 없음. 네 모서리에 별(✦) 표시 없음. 나머지 세 칸은 한 픽셀도 바꾸지 않음. 바꾸기 전 시트는 `art_inbox/provenance/originals_replaced/sheets__bosses__2026-12-23.png` |
+
+## 글꼴
+
+글꼴은 그림이 아니라서 따로 적었습니다. 출처, 원본 파일의 sha256, 이름을 바꾼 까닭, 다시 만드는 법은 [fonts/README.md](../fonts/README.md)에 있습니다.
+
+| 파일 | 원본 | 라이선스 |
+| :--- | :--- | :--- |
+| `fonts/EstelliaSans-Regular.woff2`, `fonts/EstelliaSans-Bold.woff2` | Pretendard v1.3.9 (Kil Hyung-jin, github.com/orioncactus/pretendard)에서 게임에 쓰는 글자만 남기고 이름을 바꿈 | SIL 오픈 폰트 라이선스 1.1, `fonts/OFL-Pretendard.txt` |
+| `fonts/EstelliaDisplay.woff2` | Noto Serif KR (Google, github.com/google/fonts)을 굵기 700으로 고정하고 게임에 쓰는 글자만 남긴 뒤 이름을 바꿈 | SIL 오픈 폰트 라이선스 1.1, `fonts/OFL-NotoSerifKR.txt` |

@@ -1,5 +1,5 @@
 /** 설정: 난이도, 연출, 소리. 값은 저장 데이터의 options에 함께 남는다. */
-import { DIFFICULTIES, DIFFICULTY_ORDER, getDifficulty } from '../../data/difficulty.mjs';
+import { DIFFICULTIES, DIFFICULTY_ORDER, getDifficulty, itemLimitLabel } from '../../data/difficulty.mjs';
 import { THEME_COLORS, FONT_FAMILY, drawBevelButton, drawTextShadow, drawWindow } from '../uiTheme.mjs';
 import { PANEL_H, PANEL_Y, drawHint } from './panelKit.mjs';
 
@@ -103,6 +103,10 @@ export const settingsPanel = {
       ctx.textAlign = 'left';
       ctx.font = `bold 19px ${FONT_FAMILY}`;
       drawTextShadow(ctx, `${now === id ? '● ' : '○ '}${d.name}`, r.x + 18, r.y + 23, TONES[id]);
+      ctx.textAlign = 'right';
+      ctx.font = `13px ${FONT_FAMILY}`;
+      drawTextShadow(ctx, itemLimitLabel(d), r.x + r.w - 18, r.y + 23, THEME_COLORS.textMuted);
+      ctx.textAlign = 'left';
       ctx.font = `14px ${FONT_FAMILY}`;
       drawTextShadow(ctx, d.desc, r.x + 40, r.y + 48, THEME_COLORS.textPrimary);
     });

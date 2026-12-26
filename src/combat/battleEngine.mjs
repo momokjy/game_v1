@@ -65,6 +65,28 @@ export function statusChanceOn(se, target) {
   return target?.isBoss && se?.id === 'stun' ? chance * BOSS_SKILL_STUN : chance;
 }
 
+/**
+ * 타격의 무게. 멈춤(초)·흔들림(세기, 초)·화면 당김(배율, 초)을 단계마다 또렷이 다르게 둔다.
+ * 평타 < 기술·약점 < 치명타 < 처치 < 영창 저지 < 보스 마무리.
+ */
+export const IMPACT_WEIGHTS = Object.freeze({
+  light: { stop: 0.035, shake: 1.6, shakeDur: 0.1, punch: 0, punchDur: 0 },
+  heavy: { stop: 0.06, shake: 3, shakeDur: 0.16, punch: 0, punchDur: 0 },
+  crit: { stop: 0.1, shake: 6, shakeDur: 0.26, punch: 0.022, punchDur: 0.3 },
+  kill: { stop: 0.12, shake: 4.5, shakeDur: 0.26, punch: 0.012, punchDur: 0.26 },
+  break: { stop: 0.16, shake: 7, shakeDur: 0.3, punch: 0.032, punchDur: 0.36 },
+  bossKill: { stop: 0.22, shake: 10, shakeDur: 0.55, punch: 0.05, punchDur: 0.6 },
+});
+
+/** 한 번의 타격이 어느 무게인지 고른다. */
+export function impactWeightOf(imp) {
+  if (!imp) return 'light';
+  if (imp.hpAfter <= 0) return imp.target?.isBoss ? 'bossKill' : 'kill';
+  if (imp.isCrit) return 'crit';
+  if (imp.weak || imp.heavy) return 'heavy';
+  return 'light';
+}
+
 const NEGATIVE_STATUSES = new Set(['poison', 'burn', 'slow', 'stun', 'blind', 'armor_break', 'mark']);
 const TURN_END_BUFFS = new Set(['atk_up', 'def_up', 'mag_up', 'shield', 'regen', 'taunt']);
 
@@ -222,6 +244,7 @@ export class BattleEngine {
     this.crystalSpawnCount = 0;
     this.tactics = { breaks: 0, pincers: 0, backs: 0, counters: 0, hazards: 0, drives: 0, heroKos: 0 };
     this.hitStopTimer = 0;
+    this.impactPunch = null;
     this._moveOrigin = null;
     this._deferredMoments = [];
     this._deferredFollowups = [];
@@ -579,6 +602,7 @@ export class BattleEngine {
       isCrit,
       yOffset: safeNum(extra?.yOffset, 0),
       subTag: Boolean(extra?.subTag),
+      part: Boolean(extra?.part),
       timer: isCrit ? 1.15 : 0.9,
       maxTimer: isCrit ? 1.15 : 0.9,
     };
@@ -661,6 +685,20 @@ export class BattleEngine {
     if (this.phase === 'ANIMATING') this.animTimer += extra;
   }
 
+  /** 정해 둔 무게대로 멈추고, 때린 쪽에서 맞은 쪽으로 흔들고, 맞은 자리로 화면을 잠깐 당긴다. */
+  _applyImpactWeight(weightId, col, row, dirX = 0, dirY = 0) {
+    const w = IMPACT_WEIGHTS[weightId] || IMPACT_WEIGHTS.light;
+    this._addHitStop(w.stop);
+    const dir = dirX || dirY ? { x: dirX, y: dirY } : null;
+    this.particles?.triggerShake?.(w.shake, w.shakeDur, dir);
+    if (w.punch > 0 && !this.options.instant && !this.ultimate) {
+      const cur = this.impactPunch;
+      if (!cur || w.punch >= cur.strength * Math.max(0, 1 - cur.t / cur.dur)) {
+        this.impactPunch = { col, row, strength: w.punch, dur: w.punchDur, t: 0 };
+      }
+    }
+  }
+
   /**
    * 연타 기술은 한 방씩 끊어 보여주고, 협공·반격은 본 타격 뒤에 이어 붙인다.
    * @returns {number} 기본 연출보다 더 필요한 시간(초)
@@ -687,7 +725,7 @@ export class BattleEngine {
             `-${dmg}`,
             '#ffd9a0',
             false,
-            { yOffset: -4 - h * 5 },
+            { yOffset: -4 - h * 5, part: true },
           );
         }
         if (struck) {
@@ -788,7 +826,7 @@ export class BattleEngine {
           target.shakeTimer = 0.2;
           target.animPose = 'hit';
           ult.total = Math.min(total, ult.total + part);
-          this._addFloatingText(col + (i % 2 ? 0.24 : -0.24), row, `-${part}`, '#ffd9a0', false, { yOffset: -6 - i * 6 });
+          this._addFloatingText(col + (i % 2 ? 0.24 : -0.24), row, `-${part}`, '#ffd9a0', false, { yOffset: -6 - i * 6, part: true });
         }
         if (struck.length === 0) return;
         ult.hits += 1;
@@ -861,10 +899,9 @@ export class BattleEngine {
     const recoilMag = imp.isCrit ? 0.34 : 0.22;
     if (Math.abs(kx) < 0.01 && Math.abs(ky) < 0.01) kx = target.team === 'enemy' ? 1 : -1;
     const isKill = imp.hpAfter <= 0;
-    this._addHitStop(isKill ? 0.11 : imp.isCrit ? 0.08 : 0.04);
+    this._applyImpactWeight(impactWeightOf(imp), target.col, target.row, kx / len, ky / len);
     if (isKill) {
       this.particles?.spawnBattleVfx?.('defeat_burst', target.col, target.row, { isBoss: target.isBoss });
-      this.particles?.triggerShake?.(target.isBoss ? 8 : 4, target.isBoss ? 0.5 : 0.24);
     } else {
       this.particles?.spawnBattleVfx?.(imp.isCrit ? 'impact_crit' : 'impact', target.col, target.row, {
         dirX: kx / len,
@@ -880,7 +917,6 @@ export class BattleEngine {
         fromY: slideFrom.row,
       };
       this.particles?.spawnBattleVfx?.('walk_dust', slideFrom.col, slideFrom.row);
-      if (imp.isCrit) this.particles?.triggerShake?.(5, 0.24);
       return;
     }
     target.motionTrack = {
@@ -892,9 +928,6 @@ export class BattleEngine {
       offsetX: (kx / len) * recoilMag,
       offsetY: (ky / len) * recoilMag,
     };
-    if (!isKill) {
-      this.particles?.triggerShake?.(imp.isCrit ? 5 : 1.6, imp.isCrit ? 0.24 : 0.1);
-    }
   }
 
   _scheduleAt(delaySec, fn) {
@@ -1199,6 +1232,7 @@ export class BattleEngine {
     this._deferredFollowups = [];
     this._deferredSplits = [];
     this.hitStopTimer = 0;
+    this.impactPunch = null;
     for (const u of this.units) {
       u.motionTrack = null;
       u.visualHold = null;
@@ -1532,6 +1566,10 @@ export class BattleEngine {
   }
 
   _stepVisualTimers(delta) {
+    if (this.impactPunch) {
+      this.impactPunch.t += delta;
+      if (this.impactPunch.t >= this.impactPunch.dur) this.impactPunch = null;
+    }
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
       this.floatingTexts[i].timer -= delta;
       if (this.floatingTexts[i].timer <= 0) {
@@ -2211,6 +2249,10 @@ export class BattleEngine {
       attacker.cp = Math.min(attacker.maxCp || 200, (attacker.cp || 0) + 20);
     }
     this._addFloatingText(unit.col, unit.row, '영창 저지!', '#7df9ff', true, { yOffset: -24 });
+    const bx = attacker ? unit.col - attacker.col : 0;
+    const by = attacker ? unit.row - attacker.row : 0;
+    const blen = Math.hypot(bx, by) || 1;
+    this._atImpact(() => this._applyImpactWeight('break', unit.col, unit.row, bx / blen, by / blen));
     this._emitVfx('break_shatter', unit.col, unit.row);
     this._playImpactSfx('break');
     this.banner = {
@@ -3191,7 +3233,7 @@ export class BattleEngine {
     return true;
   }
 
-  _queueDeferredImpact(kind, attacker, target, isCrit = false) {
+  _queueDeferredImpact(kind, attacker, target, isCrit = false, extra = {}) {
     if (!target) return;
     if (!this._deferVisuals) {
       target.displayHp = target.hp;
@@ -3203,6 +3245,8 @@ export class BattleEngine {
       existing.attacker = attacker || existing.attacker;
       existing.hpAfter = target.hp;
       existing.isCrit = existing.isCrit || isCrit;
+      existing.weak = existing.weak || Boolean(extra.weak);
+      existing.heavy = existing.heavy || Boolean(extra.heavy);
     } else {
       this._deferredImpacts.push({
         kind,
@@ -3210,6 +3254,8 @@ export class BattleEngine {
         target,
         hpAfter: target.hp,
         isCrit: Boolean(isCrit),
+        weak: Boolean(extra.weak),
+        heavy: Boolean(extra.heavy),
       });
     }
   }
@@ -3583,6 +3629,7 @@ export class BattleEngine {
         elemMult,
         flank: flank.flank,
         suppressFloatingText: hits > 1,
+        heavy: Boolean(skill) && !isUlt,
       });
       hitLog.push(dealt);
       totalDamage += dealt;
@@ -3848,7 +3895,10 @@ export class BattleEngine {
       target.flashTimer = 0.25;
       target.shakeTimer = 0.25;
     } else {
-      this._queueDeferredImpact('hit', attacker, target, Boolean(opts.isCrit));
+      this._queueDeferredImpact('hit', attacker, target, Boolean(opts.isCrit), {
+        weak: safeNum(opts.elemMult, 1) > 1.1,
+        heavy: Boolean(opts.heavy),
+      });
     }
 
     if (attacker?.team === 'hero' && dmg > 0) {

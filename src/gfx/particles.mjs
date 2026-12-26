@@ -9,6 +9,7 @@ import {
 } from '../core/constants.mjs';
 import { PALETTE } from './palette.mjs';
 import { safeNum, safeInt } from './surface.mjs';
+import { SANS_FONT_STACK } from '../core/fonts.mjs';
 
 const MAX_AMBIENT = 48;
 const MAX_PARTICLES = 900;
@@ -52,6 +53,7 @@ export class ParticleSystem {
     this.shakeTime = 0;
     this.shakeDuration = 0;
     this.shakeIntensity = 0;
+    this.shakeDir = null;
     this._seed = 1337;
   }
 
@@ -73,6 +75,7 @@ export class ParticleSystem {
     this.shakeTime = 0;
     this.shakeDuration = 0;
     this.shakeIntensity = 0;
+    this.shakeDir = null;
   }
 
   /**
@@ -638,13 +641,16 @@ export class ParticleSystem {
   /**
    * Triggers decaying screen shake.
    */
-  triggerShake(intensity = 4, duration = 0.25) {
+  /** dir({x, y})를 주면 맞은 방향으로 크게, 옆으로는 작게 흔든다. */
+  triggerShake(intensity = 4, duration = 0.25, dir = null) {
     const mag = Math.max(0, safeNum(intensity, 0));
     const dur = Math.max(0.01, safeNum(duration, 0.2));
     if (mag >= this.shakeIntensity || this.shakeTime >= this.shakeDuration) {
       this.shakeIntensity = mag;
       this.shakeDuration = dur;
       this.shakeTime = 0;
+      const len = dir ? Math.hypot(safeNum(dir.x, 0), safeNum(dir.y, 0)) : 0;
+      this.shakeDir = len > 0.01 ? { x: dir.x / len, y: dir.y / len } : null;
     }
   }
 
@@ -657,6 +663,14 @@ export class ParticleSystem {
     }
     const ratio = 1 - this.shakeTime / this.shakeDuration;
     const amp = this.shakeIntensity * ratio;
+    if (this.shakeDir) {
+      // 맞은 방향으로 밀렸다 돌아오는 흔들림: 첫 흔들림이 가장 크고 빠르게 잦아든다
+      const along = Math.cos(this.shakeTime * 58) * amp * 0.85;
+      const side = (this._rand() - 0.5) * amp * 0.3;
+      const ox = Math.round(this.shakeDir.x * along - this.shakeDir.y * side);
+      const oy = Math.round(this.shakeDir.y * along + this.shakeDir.x * side);
+      return { x: safeInt(ox, 0), y: safeInt(oy, 0) };
+    }
     const ox = Math.round((Math.sin(this.shakeTime * 75) + (this._rand() - 0.5)) * amp * 0.7);
     const oy = Math.round((Math.cos(this.shakeTime * 63) + (this._rand() - 0.5)) * amp * 0.7);
     return { x: safeInt(ox, 0), y: safeInt(oy, 0) };
@@ -1009,7 +1023,7 @@ export class ParticleSystem {
       ctx.fillRect(0, barY + barH - 2 * scale, width, 2 * scale);
 
       if (typeof ctx.fillText === 'function') {
-        ctx.font = `bold ${14 * scale}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
+        ctx.font = `bold ${14 * scale}px ${SANS_FONT_STACK}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const tx = safeInt(width * 0.5 + slideX, width * 0.5);

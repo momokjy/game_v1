@@ -21,8 +21,11 @@ import { getSkillMpCost } from '../combat/gearCombat.mjs';
 import { getEasierDifficulty } from '../data/difficulty.mjs';
 import { RARITIES, describeFx, describeStats } from '../data/equipment.mjs';
 import { drawGearIcon } from './gearView.mjs';
+import { drawFloatingText, floatingRise } from './damageText.mjs';
+import { getOpaqueRightProfile } from '../gfx/imageExtent.mjs';
 import {
   FONT_FAMILY,
+  DISPLAY_FONT_FAMILY,
   THEME_COLORS,
   ButtonRegistry,
   drawWindow,
@@ -51,6 +54,39 @@ export function itemUsesLabel(engine) {
   const limit = engine?.getItemLimit?.();
   if (limit == null) return null;
   return `${itemUsesLeft(engine)}/${limit}`;
+}
+
+/**
+ * 오의 컷인 이름판에 글자를 놓을 수 있는 폭. 이름판은 그림 쪽 끝이 비스듬하므로(위는 덜, 아래는 더 나온다)
+ * 이름판 높이의 줄마다 그림이 칠해진 끝과 견줘, 손이나 무기 끝을 덮지 않는 만큼만 준다.
+ */
+export function cutInPlateRoom(figure, isFoe, nameY) {
+  const profile = getOpaqueRightProfile(figure);
+  if (!profile || !(figure?.naturalWidth > 0) || !(figure?.naturalHeight > 0)) return 660;
+  const ratio = figure.naturalWidth / figure.naturalHeight;
+  const hEnd = Math.min(690, 960 / ratio) + 30;
+  const wEnd = hEnd * ratio;
+  const xEnd = isFoe ? DISPLAY_WIDTH - wEnd + 30 - 22 : -30 + 22;
+  const imgTop = DISPLAY_HEIGHT - hEnd;
+  const top = nameY - 90;
+  const bottom = nameY + 136;
+  const bands = profile.length;
+  let need = isFoe ? Infinity : 560;
+  for (let b = 0; b < bands; b += 1) {
+    const y0 = imgTop + (b / bands) * hEnd;
+    const y1 = imgTop + ((b + 1) / bands) * hEnd;
+    if (y1 < top || y0 > bottom || profile[b] <= 0) continue;
+    const k = (Math.max(top, Math.min(bottom, (y0 + y1) / 2)) - top) / (bottom - top);
+    if (isFoe) {
+      const lean = 110 - 92 * k;
+      need = Math.min(need, xEnd + wEnd * (1 - profile[b]) - lean - 14);
+    } else {
+      const lean = 18 + 92 * k;
+      need = Math.max(need, xEnd + wEnd * profile[b] + lean + 14);
+    }
+  }
+  const room = isFoe ? (Number.isFinite(need) ? need - 56 : 660) : DISPLAY_WIDTH - 56 - need;
+  return Math.max(300, Math.min(660, room));
 }
 
 const COMMAND_DEFS = [
@@ -2139,10 +2175,10 @@ export class BattleUI {
     ctx.font = `bold 20px ${FONT_FAMILY}`;
     drawTextShadow(ctx, kicker, 92 + slide, cy - 74, '#ffc98a');
     let fs = 56;
-    ctx.font = `bold ${fs}px ${FONT_FAMILY}`;
+    ctx.font = `bold ${fs}px ${DISPLAY_FONT_FAMILY}`;
     while (fs > 34 && ctx.measureText(title).width > 700) {
       fs -= 4;
-      ctx.font = `bold ${fs}px ${FONT_FAMILY}`;
+      ctx.font = `bold ${fs}px ${DISPLAY_FONT_FAMILY}`;
     }
     drawTextShadow(ctx, title, 94 + slide, cy - 20, 'rgba(0, 0, 0, 0.7)');
     drawTextShadow(ctx, title, 90 + slide, cy - 24, '#ffffff', '#4a0410');
@@ -2193,7 +2229,8 @@ export class BattleUI {
     }[getUltimate(skill.id)?.tone || skill.element] || ['#4f0c1e', '#b0243c', '#ffd875'];
 
     ctx.save();
-    ctx.fillStyle = `rgba(6, 3, 12, ${(0.84 * Math.min(1, open * 1.4)).toFixed(3)})`;
+    // 뒤의 전장과 상태창 숫자가 비치지 않을 만큼 어둡게 덮는다
+    ctx.fillStyle = `rgba(6, 3, 12, ${(0.94 * Math.min(1, open * 1.4)).toFixed(3)})`;
     ctx.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
 
     const traceBand = (dy0, dy1) => {
@@ -2282,29 +2319,40 @@ export class BattleUI {
     }
 
     // 기술 이름은 한 글자씩 내리꽂힌다
-    let size = 76;
-    ctx.font = `bold ${size}px ${FONT_FAMILY}`;
-    while (size > 40 && ctx.measureText(skillName).width > 610) {
-      size -= 4;
-      ctx.font = `bold ${size}px ${FONT_FAMILY}`;
-    }
-    // 상반신 그림이 있으면 얼굴과 손을 가리지 않게, 이름을 그림 반대쪽 아래의 이름판에 새긴다
     const nameY = midY + (figure ? 192 : 4);
+    const line = cutIn.shout ? `“${cutIn.shout}”` : skill.desc || skill.description || '';
     let tx = isFoe ? 96 : 560;
+    let room = 660;
     if (figure) {
+      // 상반신 그림이 있으면 그림 반대쪽 아래의 이름판에 새긴다.
+      // 이름판이 손과 무기 끝을 덮지 않게, 이름판 높이에서 그림이 실제로 칠해진 끝을 재고 그 바깥에만 둔다
+      room = cutInPlateRoom(figure, isFoe, nameY);
+      if (isFoe) tx = 56;
+    }
+    let size = 76;
+    ctx.font = `bold ${size}px ${DISPLAY_FONT_FAMILY}`;
+    while (size > 34 && ctx.measureText(skillName).width > Math.min(610, room)) {
+      size -= 4;
+      ctx.font = `bold ${size}px ${DISPLAY_FONT_FAMILY}`;
+    }
+    ctx.font = `bold 23px ${FONT_FAMILY}`;
+    const lines = wrapKoreanText(ctx, line, room).slice(0, 2);
+    if (figure) {
+      ctx.font = `bold ${size}px ${DISPLAY_FONT_FAMILY}`;
+      const nameW = ctx.measureText(skillName).width;
       ctx.font = `bold 23px ${FONT_FAMILY}`;
-      const shoutW = cutIn.shout ? ctx.measureText(`“${cutIn.shout}”`).width : 0;
-      ctx.font = `bold ${size}px ${FONT_FAMILY}`;
-      const plateW = Math.max(ctx.measureText(skillName).width, shoutW, 360);
-      tx = isFoe ? 56 : DISPLAY_WIDTH - 56 - plateW;
-      this._renderCutInPlate(ctx, { isFoe, edge: isFoe ? tx + plateW + 60 : tx - 60, top: nameY - 86, bottom: nameY + 104, shown: nameIn * Math.min(1, open * 1.5), hue });
+      const lineW = Math.max(0, ...lines.map((l) => ctx.measureText(l).width));
+      const plateW = Math.min(room, Math.max(nameW, lineW, 300));
+      if (!isFoe) tx = DISPLAY_WIDTH - 56 - plateW;
+      const extra = lines.length > 1 ? 28 : 0;
+      this._renderCutInPlate(ctx, { isFoe, edge: isFoe ? tx + plateW + 60 : tx - 60, top: nameY - 86, bottom: nameY + 104 + extra, shown: nameIn * Math.min(1, open * 1.5), hue });
     }
     ctx.globalAlpha = nameIn * Math.min(1, open * 1.5);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = `bold 22px ${FONT_FAMILY}`;
+    ctx.font = `bold 22px ${DISPLAY_FONT_FAMILY}`;
     drawTextShadow(ctx, title ? `${heroName} · ${title}` : heroName, tx + (1 - nameIn) * 120, nameY - (figure ? 60 : 82), hue[2]);
-    ctx.font = `bold ${size}px ${FONT_FAMILY}`;
+    ctx.font = `bold ${size}px ${DISPLAY_FONT_FAMILY}`;
     let cx = tx;
     [...skillName].forEach((ch, i) => {
       const drop = ease((age - 0.16 - i * 0.028) / 0.12);
@@ -2321,8 +2369,7 @@ export class BattleUI {
     ctx.fillStyle = hue[2];
     ctx.fillRect(tx, nameY + size * 0.5 + 6, Math.max(0, cx - tx) * nameIn, 3);
     ctx.font = `bold 23px ${FONT_FAMILY}`;
-    const line = cutIn.shout ? `“${cutIn.shout}”` : skill.desc || skill.description || '';
-    drawTextShadow(ctx, wrapKoreanText(ctx, line, 660)[0] || '', tx + 2, nameY + size * 0.5 + 34, '#fff0d2');
+    lines.forEach((l, k) => drawTextShadow(ctx, l, tx + 2, nameY + size * 0.5 + 34 + k * 28, '#fff0d2'));
     if (cutIn.overcharge >= 0.05) {
       ctx.font = `bold 26px ${FONT_FAMILY}`;
       ctx.textAlign = 'right';
@@ -2382,7 +2429,7 @@ export class BattleUI {
     ctx.globalAlpha = show;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.font = `bold 24px ${FONT_FAMILY}`;
+    ctx.font = `bold 24px ${DISPLAY_FONT_FAMILY}`;
     drawTextShadow(ctx, ult.name, 40, DISPLAY_HEIGHT - 31, '#ffe9b8');
     ctx.textAlign = 'right';
     ctx.font = `bold 16px ${FONT_FAMILY}`;
@@ -2393,7 +2440,7 @@ export class BattleUI {
       const right = DISPLAY_WIDTH - 44;
       ctx.font = `bold ${Math.round(26 * (final ? 1 : pop))}px ${FONT_FAMILY}`;
       drawTextShadow(ctx, `${ult.hits} HIT`, right, 96, '#ffd166');
-      ctx.font = `bold ${Math.round((final ? 64 : 44) * pop)}px ${FONT_FAMILY}`;
+      ctx.font = `bold ${Math.round((final ? 64 : 44) * pop)}px ${DISPLAY_FONT_FAMILY}`;
       drawTextShadow(ctx, String(ult.total), right + 3, 151, 'rgba(0, 0, 0, 0.7)');
       drawTextShadow(ctx, String(ult.total), right, 148, final ? '#ffffff' : '#ffe9c8', final ? '#8c1420' : '#3a1410');
     }
@@ -2413,7 +2460,7 @@ export class BattleUI {
 
     drawWindow(ctx, mx, my, mw, mh, { alpha: 0.97, filigree: true, title: '전투 승리 · VICTORY' });
 
-    ctx.font = `bold 28px ${FONT_FAMILY}`;
+    ctx.font = `bold 28px ${DISPLAY_FONT_FAMILY}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     drawTextShadow(ctx, '전투에서 승리했습니다!', mx + mw / 2, my + 40, THEME_COLORS.goldHighlight);
@@ -2498,7 +2545,7 @@ export class BattleUI {
       const gradeColor = { S: '#ffe066', A: '#7dffb8', B: '#7cd8ff', C: '#d8c8b0' }[ev.grade] || '#ffffff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `bold 46px ${FONT_FAMILY}`;
+      ctx.font = `bold 46px ${DISPLAY_FONT_FAMILY}`;
       drawTextShadow(ctx, ev.grade, mx + mw - 74, my + 50, gradeColor);
       ctx.font = `bold 11px ${FONT_FAMILY}`;
       drawTextShadow(ctx, '전술 평가', mx + mw - 74, my + 80, THEME_COLORS.textMuted);
@@ -2539,7 +2586,7 @@ export class BattleUI {
       title: '전멸',
     });
 
-    ctx.font = `bold 26px ${FONT_FAMILY}`;
+    ctx.font = `bold 26px ${DISPLAY_FONT_FAMILY}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     drawTextShadow(ctx, '파티가 전멸했습니다...', mx + mw / 2, my + 48, '#ff9aa8');
@@ -2577,26 +2624,12 @@ export class BattleUI {
       const maxT = Math.max(0.1, ft.maxTimer || 0.9);
       const prog = Math.max(0, Math.min(1, 1 - (ft.timer || 0) / maxT));
       const alpha = prog > 0.72 ? Math.max(0, (1 - prog) / 0.28) : 1;
-      const rise = prog * 44;
-      const pop = ft.isCrit && prog < 0.16 ? 1 + (0.16 - prog) * 2.2 : 1;
       const tx = Math.round((BATTLE_ORIGIN_X + (ft.col + 0.5) * BATTLE_CELL_W) * PIXEL_SCALE);
-      const ty = Math.round((BATTLE_ORIGIN_Y + (ft.row + 0.25) * BATTLE_CELL_H) * PIXEL_SCALE + (ft.yOffset || 0) * 1.35 - rise);
+      const ty = Math.round((BATTLE_ORIGIN_Y + (ft.row + 0.25) * BATTLE_CELL_H) * PIXEL_SCALE + (ft.yOffset || 0) * 1.35 - floatingRise(prog));
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      if (pop !== 1 && typeof ctx.translate === 'function' && typeof ctx.scale === 'function') {
-        ctx.translate(tx, ty);
-        ctx.scale(pop, pop);
-        ctx.font = `bold ${ft.isCrit ? 24 : 20}px ${FONT_FAMILY}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        drawTextShadow(ctx, ft.text, 0, 0, ft.color || '#ffffff', '#090304');
-      } else {
-        ctx.font = `bold ${ft.isCrit ? 24 : 20}px ${FONT_FAMILY}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        drawTextShadow(ctx, ft.text, tx, ty, ft.color || '#ffffff', '#090304');
-      }
+      drawFloatingText(ctx, ft, tx, ty, prog);
       ctx.restore();
     }
     ctx.restore();

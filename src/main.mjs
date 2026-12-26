@@ -35,7 +35,8 @@ import { BattleUI } from './ui/battleUI.mjs';
 import { MenuUI } from './ui/menuUI.mjs';
 import { MobileOverlayController } from './ui/mobileOverlay.mjs';
 import { SaveBackupPanel } from './ui/backupPanel.mjs';
-import { byInput, drawBadgePill, FONT_FAMILY, setTouchUi, THEME_COLORS } from './ui/uiTheme.mjs';
+import { byInput, drawBadgePill, FONT_FAMILY, DISPLAY_FONT_FAMILY, setTouchUi, THEME_COLORS } from './ui/uiTheme.mjs';
+import { hasGameFonts, loadGameFonts } from './core/fonts.mjs';
 
 /** 자동 이동이 한 번에 지나가는 지도 수와, 돌아다니는 적을 다시 겨누는 횟수의 한도 */
 const GUIDE_MAX_LEGS = 12;
@@ -979,7 +980,7 @@ export class GameApp {
     const particles = this.renderer.getParticleSystem();
     particles.update(dt);
     this.input.updateVirtualControls?.(dt);
-    this.mobileOverlay?.syncState?.(this.gameState.scene, this.battleEngine?.phase, this.menuUI);
+    this.mobileOverlay?.syncState?.(this.gameState.scene, this.battleEngine?.phase, this.menuUI, { cinematic: Boolean(this.battleEngine?.ultCutIn) });
     setTouchUi(this.mobileOverlay?.isVisible?.() || this.input.mouse?.isTouch);
 
     const scene = this.gameState.scene;
@@ -1234,7 +1235,7 @@ export class GameApp {
       ctx.fillRect(cx - half, y + 50, half * 2, 1.5);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `bold 36px ${FONT_FAMILY}`;
+      ctx.font = `bold 36px ${DISPLAY_FONT_FAMILY}`;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
       ctx.fillText(card.name, cx + 2, y + 2);
       ctx.fillStyle = '#fff3cf';
@@ -1470,6 +1471,16 @@ function bootInBrowser() {
   if (typeof document === 'undefined') return;
   const canvas = document.getElementById('game-canvas');
   if (!canvas) return;
+  // 넣어 둔 글꼴을 먼저 읽는다. 오래 걸리면 기다리지 않고 기본 글꼴로 시작한다(다 읽히면 다음 장면부터 바뀐다).
+  // 읽을 글꼴이 없으면(글꼴 묶음이 없거나 FontFace 를 못 쓰는 곳) 기다리지 않고 바로 시작한다.
+  if (hasGameFonts()) {
+    loadGameFonts({ timeoutMs: 1500 }).then(() => startGame(canvas), () => startGame(canvas));
+  } else {
+    startGame(canvas);
+  }
+}
+
+function startGame(canvas) {
   const app = new GameApp(canvas);
   app.attachBrowser();
   if (typeof window !== 'undefined' && window.location?.search) {

@@ -93,7 +93,7 @@ export const skillPanel = {
       drawTextShadow(ctx, ELEMENT_NAME[sk.element] || '', 470, y + 16, ELEMENT_TONE[sk.element] || '#ffffff');
       drawTextShadow(ctx, sk.shape === 'self' || String(sk.shape).startsWith('all_') ? SHAPE_NAME[sk.shape] : `${SHAPE_NAME[sk.shape] || ''} · 거리 ${sk.range}`, 470, y + 35, THEME_COLORS.textMuted);
       ctx.font = `14px ${FONT_FAMILY}`;
-      const lines = wrapKoreanText(ctx, `${sk.desc || ''}${ult ? ' 투지를 200까지 모으면 위력이 최대 50% 오른다.' : ''}`, 650).slice(0, 2);
+      const lines = wrapKoreanText(ctx, `${sk.desc || ''}${ult ? ' 투지를 200까지 모으면 위력이 최대 50% 오른다.' : ''}`, 634).slice(0, 2);
       lines.forEach((line, k) => drawTextShadow(ctx, line, 596, y + (lines.length === 1 ? 25 : 16 + k * 19), '#e6dac2'));
       ctx.restore();
     });

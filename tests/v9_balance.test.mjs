@@ -10,7 +10,7 @@ import { captureBattle, isBattleSuspendPoint, restoreBattle } from '../src/comba
 import { createBattleGrid } from '../src/combat/grid.mjs';
 import { createHeroInstance, createInitialGameState } from '../src/core/contracts.mjs';
 import { createRNG } from '../src/core/rng.mjs';
-import { DIFFICULTIES } from '../src/data/difficulty.mjs';
+import { DIFFICULTIES, itemLimitLabel } from '../src/data/difficulty.mjs';
 import { ENEMIES, ENEMY_GROUPS } from '../src/data/enemies.mjs';
 import { ALL_HERO_DEFS } from '../src/data/roster.mjs';
 import { SKILLS } from '../src/data/skills.mjs';
@@ -58,9 +58,12 @@ test('balance: each difficulty sets how many items the party may use in one batt
   assert.equal(DIFFICULTIES.normal.itemLimit, 8);
   assert.equal(DIFFICULTIES.hard.itemLimit, 6);
   assert.equal(DIFFICULTIES.nightmare.itemLimit, 4);
+  // 한도는 설명 줄이 아니라 이름 줄 오른쪽에 따로 적는다(설명이 칸을 넘지 않게)
   for (const id of ['normal', 'hard', 'nightmare']) {
-    assert.match(DIFFICULTIES[id].desc, new RegExp(`${DIFFICULTIES[id].itemLimit}번까지`), `${id} says the limit`);
+    assert.equal(itemLimitLabel(DIFFICULTIES[id]), `아이템 전투당 ${DIFFICULTIES[id].itemLimit}번`, id);
+    assert.doesNotMatch(DIFFICULTIES[id].desc, /아이템/, `${id} keeps the limit out of the one-line description`);
   }
+  assert.equal(itemLimitLabel(DIFFICULTIES.story), '아이템 제한 없음');
   const story = startBattle('grp_road_slimes', { difficulty: 'story' }).engine;
   assert.equal(story.getItemLimit(), null);
   assert.equal(story.getItemUsesLeft(), Infinity);
