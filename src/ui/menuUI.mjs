@@ -48,7 +48,7 @@ import { questPanel, getQuestList, renderQuestList, syncQuestList, QUEST_ACTION 
 import { codexPanel } from './panels/codexPanel.mjs';
 import { settingsPanel } from './panels/settingsPanel.mjs';
 import { FORGE_MODES, forgePanel } from './panels/forgePanel.mjs';
-import { drawGearCard, scoreGear } from './gearView.mjs';
+import { drawGearCard, loadoutGain } from './gearView.mjs';
 
 const PAUSE_TABS = [
   { id: 'status', label: '장비', panel: gearPanel },
@@ -191,6 +191,15 @@ function formatDuration(sec) {
     return `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
   }
   return `${String(mm).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+/** 저장한 때를 짧게: 오늘이면 '오늘 15:40', 아니면 '12월 26일 15:40'. 읽을 수 없으면 빈 글. */
+export function formatSavedAt(iso, now = new Date()) {
+  const d = typeof iso === 'string' ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return sameDay ? `오늘 ${hm}` : `${d.getMonth() + 1}월 ${d.getDate()}일 ${hm}`;
 }
 
 function getQuestDef(questId) {
@@ -615,8 +624,27 @@ export class MenuUI {
     }
   }
 
+  /**
+   * 타이틀에 들어설 때 한 번: 저장이 있으면 커서를 [이어하기]에 둔다.
+   * 다시 켠 사람이 무심코 결정을 눌러 새 게임으로 들어가지 않게 한다.
+   */
+  _initTitleCursor(saveManager) {
+    if (this._titleCursorReady) return;
+    this._titleCursorReady = true;
+    const hasSave = Boolean(saveManager && saveManager.hasAnySave());
+    const idx = TITLE_ENTRIES.findIndex((e) => e.id === (hasSave ? 'continue' : 'new_game'));
+    this.titleIndex = Math.max(0, idx);
+  }
+
+  /** 타이틀로 돌아갈 때 부른다. 다음에 그릴 때 커서를 다시 정한다. */
+  resetTitleCursor() {
+    this._titleCursorReady = false;
+    this.titleModal = null;
+  }
+
   updateTitle(dt, input, gameState, saveManager, callbacks = {}) {
     this.elapsed += dt || 0;
+    this._initTitleCursor(saveManager);
     this._syncTitleButtons(saveManager, callbacks);
     if (!input) return;
 
@@ -696,6 +724,7 @@ export class MenuUI {
 
   renderTitle(ctx, gameState, renderer, saveManager, time = 0) {
     if (!ctx) return;
+    this._initTitleCursor(saveManager);
     this._syncTitleButtons(saveManager, {});
     const t = time || this.elapsed;
 
@@ -740,6 +769,23 @@ export class MenuUI {
       ctx.fillRect(ex, ey, r * 2, r * 2);
     }
 
+    // 창이 열리면 제목 상자와 단추는 그리지 않고 그림을 어둡게 덮는다.
+    // 창이 제목 상자와 겹쳐 글자가 반쯤 잘려 보이지 않게 한다
+    if (this.titleModal) {
+      ctx.fillStyle = 'rgba(8, 4, 5, 0.55)';
+      ctx.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+    } else {
+      this._drawTitleFront(ctx, saveManager);
+    }
+
+    // Modals
+    this._drawTitleModal(ctx, saveManager);
+
+    ctx.restore();
+  }
+
+  /** 제목 상자, 단추, 아래 조작 줄. 창이 없을 때만 그린다. */
+  _drawTitleFront(ctx, saveManager) {
     // Ornate game logo plaque. It sits in the empty sky on the left so the
     // red crystal and the cathedral spires of the title art stay in view.
     const lp = TITLE_LOGO_BOX;
@@ -776,8 +822,9 @@ export class MenuUI {
       676,
       '#dfd0b8',
     );
+  }
 
-    // Modals
+  _drawTitleModal(ctx, saveManager) {
     if (this.titleModal === 'difficulty') {
       drawWindow(ctx, 280, 130, 720, 476, { alpha: 0.97, title: '난이도를 골라 주세요' });
       DIFFICULTY_ORDER.forEach((id, idx) => {
@@ -813,7 +860,8 @@ export class MenuUI {
         } else {
           const clearedTag = meta.cleared ? ' ★CLEAR' : '';
           const titleLine = `${label} · ${meta.mapTitle || '에스텔리아'}${clearedTag}`;
-          const sub = `${meta.leaderName || '카이엔'} Lv.${meta.leaderLevel || 1} · ${formatDuration(meta.playTimeSec)}`;
+          const when = formatSavedAt(meta.savedAt);
+          const sub = `${meta.leaderName || '카이엔'} Lv.${meta.leaderLevel || 1} · 플레이 ${formatDuration(meta.playTimeSec)}${when ? ` · ${when} 저장` : ''}`;
           drawBevelButton(ctx, 340, sy, 600, 62, titleLine, {
             selected,
             align: 'left',
@@ -844,8 +892,6 @@ export class MenuUI {
       });
       drawBevelButton(ctx, 520, 540, 240, 46, withKey('닫기', 'Esc / 클릭'), { selected: true, fontSize: 17 });
     }
-
-    ctx.restore();
   }
 
   // ==================== FIELD HUD & MINIMAP ====================
@@ -2009,7 +2055,7 @@ export class MenuUI {
         });
       } else {
         const deltas = computeEquipStatDeltas(hero, slot, focused);
-        const gain = scoreGear(hero, focused) - scoreGear(hero, currentDef);
+        const gain = loadoutGain(hero, slot, focused.id);
         if (Math.abs(gain) > 0.5) {
           ctx.font = `bold 13px ${FONT_FAMILY}`;
           ctx.textAlign = 'right';

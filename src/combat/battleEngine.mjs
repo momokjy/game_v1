@@ -3319,9 +3319,27 @@ export class BattleEngine {
       dmg = Math.max(1, Math.round(dmg * 0.60));
     }
     const armored = isValenUnit(target) && this.valenPhase2 && this.hasAliveCrystal();
-    if (armored) {
-      dmg = Math.max(1, Math.round(dmg * 0.5));
-    }
+
+    // 실제로 깎일 체력은 보호막, 심연 갑옷, 국면의 문턱, 마지막 버티기를 거친다. 같은 순서로 셈한다
+    const hits = Math.max(1, safeInt(skill?.hits, 1));
+    const shieldSt = (target.statuses || []).find((st) => st.id === 'shield' && (st.shieldHp || 0) > 0);
+    const freshSim = () => ({
+      hp: safeNum(target.hp, 0),
+      shield: shieldSt ? shieldSt.shieldHp : 0,
+      phaseIndex: target.phaseIndex || 0,
+      phaseGuard: Boolean(target.phaseGuard),
+      lastStand: Boolean(target.gear?.lastStand),
+      lastStandUsed: Boolean(target.lastStandUsed),
+      armored,
+    });
+    const strike = (sim, total) => {
+      const per = Math.max(1, Math.round(total / hits));
+      let dealt = 0;
+      for (let h = 0; h < hits && sim.hp > 0; h += 1) dealt += this._simulateDamage(target, sim, per);
+      return dealt;
+    };
+    const expSim = freshSim();
+    const expected = strike(expSim, dmg);
 
     const isUlt = skill?.category === 'ultimate';
     const sureHit = isMagic || isUlt || flank.flank === 'BACK';
@@ -3329,24 +3347,39 @@ export class BattleEngine {
       * (!isMagic && !isUlt && isBlinded(attacker) ? 1 - BLIND_MISS : 1);
     const critChance = attacker.turnBonus === 'crit' ? 1 : Math.min(0.95, safeNum(attacker.crit, 0.08) + flank.critBonus);
 
-    // 밀치기는 본 타격 뒤에 대상을 옮긴다. 옮겨진 대상에게는 협공도 반격도 이어지지 않는다
-    const sureKill = Math.floor(dmg * 0.95) >= safeNum(target.hp, 0);
+    // 밀치기는 본 타격 뒤에 대상을 옮긴다. 옮겨진 대상에게는 협공도 반격도 이어지지 않는다.
+    // 뒤가 막혀 부딪히면 충돌 피해가 더해진다. 가장 약하게 맞아도 쓰러지면 확실한 처치로 본다
     let knockInto = null;
-    let knockMoves = false;
+    let canMove = false;
+    let kb = null;
     if ((skill?.knockback || 0) > 0) {
-      const canMove = target.mov > 0 && !target.isBoss;
-      const kb = canMove ? getKnockbackDestination(this.grid, attacker, target, this.units) : { blocked: true };
+      canMove = target.mov > 0 && !target.isBoss;
+      kb = canMove ? getKnockbackDestination(this.grid, attacker, target, this.units) : { blocked: true };
       knockInto = kb.blocked ? 'crash' : (getTerrainAt(this.grid, kb.col, kb.row)?.type || 'move');
-      knockMoves = canMove && !kb.blocked && !sureKill;
     }
+    const minSim = freshSim();
+    const minDealt = strike(minSim, Math.floor(dmg * 0.95));
+    if (knockInto === 'crash' && minSim.hp > 0 && minDealt > 0 && target.trait?.id !== 'squishy') {
+      this._simulateDamage(target, minSim, Math.max(1, Math.round(minDealt * 0.25)));
+    }
+    const sureKill = minSim.hp <= 0;
+    const knockMoves = canMove && kb && !kb.blocked && !sureKill;
+
+    // 본 타격의 상태 이상(갑옷 깨기, 기절)은 협공과 반격보다 먼저 걸린다.
+    // 협공 피해는 걸릴 가능성이 높으면(75% 이상) 걸린 것으로 보고, 반격을 막는 기절은 틀림없을 때만 믿는다
+    const se = skill?.statusEffect;
+    const seOk = se && expSim.hp > 0 && STATUS_IDS.includes(se.id) && !target.gear?.immune?.includes(se.id) && !target.immune?.includes(se.id);
+    const withStatus = () => ({ ...target, statuses: [...(target.statuses || []).filter((st) => st.id !== se.id), { id: se.id, duration: Math.max(1, safeInt(se.duration, 2)) }] });
+    const likely = seOk && (se.chance ?? 1) >= 0.75 ? withStatus() : target;
+    const after = seOk && (se.chance ?? 1) >= 1 ? withStatus() : target;
 
     const singleTarget = !skill || (skill.shape || 'single') === 'single';
-    const follow = !isMagic && singleTarget && !knockMoves ? this._findFollowupPartner(attacker, target) : null;
+    const follow = !isMagic && singleTarget && !knockMoves && !sureKill && expSim.hp > 0 ? this._findFollowupPartner(attacker, target) : null;
     const pincer = follow
       ? {
         unit: follow.unit,
         surround: follow.surround,
-        amount: Math.max(1, Math.round(this._getPincerDamage(follow.unit, target, attacker, follow.surround) * (armored ? 0.5 : 1))),
+        amount: this._simulateDamage(target, expSim, this._getPincerDamage(follow.unit, likely, attacker, follow.surround)),
       }
       : null;
 
@@ -3357,8 +3390,8 @@ export class BattleEngine {
       willBreak = poise >= target.casting.poise;
     }
 
-    // 방어 자세면 반드시, 반격 장비만 있으면 그 확률로 되받아친다
-    const canCounter = !sureKill && !knockMoves && this._canCounter(target, attacker, skill, flank.flank, { gear: true });
+    // 방어 자세면 반드시, 반격 장비만 있으면 그 확률로 되받아친다. 기절하면 되받아치지 못한다
+    const canCounter = !sureKill && !knockMoves && this._canCounter(after, attacker, skill, flank.flank, { gear: true });
     const counterChance = canCounter ? (target.defending ? 1 : Math.min(1, safeNum(target.gear?.counter, 0))) : 0;
 
     let delay = 0;
@@ -3370,7 +3403,7 @@ export class BattleEngine {
     if (willBreak) delay += 45;
 
     return {
-      amount: dmg,
+      amount: expected,
       flank,
       elemMult,
       isMagic,
@@ -3386,6 +3419,40 @@ export class BattleEngine {
       counter: counterChance > 0,
       counterChance,
     };
+  }
+
+  /**
+   * _applyDamage가 체력에서 실제로 깎을 양을 미리 셈한다. 대상은 그대로 두고 sim만 바꾼다.
+   * sim: { hp, shield, phaseIndex, phaseGuard, lastStand, lastStandUsed, armored }
+   */
+  _simulateDamage(target, sim, rawDmg) {
+    if (sim.hp <= 0) return 0;
+    let dmg = Math.max(0, safeInt(rawDmg, 0));
+    if (dmg > 0 && sim.shield > 0) {
+      const absorbed = Math.min(dmg, sim.shield);
+      dmg -= absorbed;
+      sim.shield -= absorbed;
+    }
+    if (sim.armored && dmg > 0) dmg = Math.max(1, Math.round(dmg * 0.5));
+    const phases = target.script?.phases;
+    const gate = dmg > 0 ? phases?.[sim.phaseIndex + 1] || null : null;
+    if (gate || sim.phaseGuard) {
+      const floor = gate ? Math.ceil(target.maxHp * gate.at) : 1;
+      if (sim.phaseGuard) dmg = Math.max(1, Math.round(dmg * 0.35));
+      if (sim.hp > floor) dmg = Math.min(dmg, sim.hp - floor);
+      if (gate && sim.phaseGuard && sim.hp - dmg <= floor) dmg = Math.max(0, sim.hp - floor - 1);
+    }
+    if (sim.lastStand && !sim.lastStandUsed && sim.hp > 1 && dmg >= sim.hp) {
+      sim.lastStandUsed = true;
+      dmg = sim.hp - 1;
+    }
+    sim.hp = Math.max(0, sim.hp - dmg);
+    const reached = phases?.[sim.phaseIndex + 1];
+    if (reached && (sim.hp > 0 || reached.unique) && sim.hp <= Math.ceil(target.maxHp * reached.at)) {
+      sim.phaseIndex += 1;
+      sim.phaseGuard = true;
+    }
+    return dmg;
   }
 
   _computeSupportHeal(caster, ally, skill, overchargeMult = 1.0) {

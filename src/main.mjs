@@ -99,7 +99,15 @@ export class GameApp {
     if (!this._visibilityBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       // 앱을 내리거나 탭을 바꾸면 소리도 멈춘다(안드로이드 앱은 화면이 가려져도 소리를 계속 낸다)
       this._visibilityBound = true;
-      document.addEventListener('visibilitychange', () => this.soundEngine.setPaused?.(document.visibilityState === 'hidden'));
+      document.addEventListener('visibilitychange', () => {
+        const hidden = document.visibilityState === 'hidden';
+        this.soundEngine.setPaused?.(hidden);
+        // 휴대폰에서 앱을 내리면 그대로 꺼질 수 있다. 그 자리를 자동 저장에 남긴다
+        if (hidden) this.saveOnLeave();
+      });
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('pagehide', () => this.saveOnLeave());
+      }
     }
     if (typeof globalThis !== 'undefined') {
       globalThis.__GAME__ = this.getDebugApi();
@@ -248,6 +256,8 @@ export class GameApp {
       if (prevOptions[key] !== undefined) this.gameState.options[key] = prevOptions[key];
     }
     this._lootQueue = [];
+    this._pendingAutoSave = false;
+    this._guideResume = false;
     syncCodex(this.gameState);
     for (const hero of this.gameState.party) fillHeroVitals(hero);
     this.gameState.scene = SCENES.FIELD;
@@ -261,6 +271,27 @@ export class GameApp {
     }
   }
 
+  /** 지금 있는 곳을 자동 저장 칸에 남긴다. */
+  _autoSave() {
+    const mapName = getMap(this.gameState?.world?.mapId)?.name || '';
+    try {
+      this.saveManager.save(SAVE_SLOTS.AUTO, this.gameState, mapName);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * 앱을 내리거나 닫을 때. 들판과 그 위의 창(메뉴·상점·길드)에서만 저장한다.
+   * 전투와 대화 도중에는 저장하지 않는다: 전투 직전에 남긴 자동 저장으로 돌아간다.
+   */
+  saveOnLeave() {
+    const scene = this.gameState?.scene;
+    if (![SCENES.FIELD, SCENES.MENU, SCENES.SHOP, SCENES.GUILD].includes(scene)) return false;
+    return this._autoSave();
+  }
+
   loadFromSlot(slotId) {
     const loaded = this.saveManager.load(slotId);
     if (!loaded || !loaded.state) {
@@ -270,6 +301,8 @@ export class GameApp {
     this.gameState = normalizeLoadedState(loaded.state);
     this.gameState.scene = SCENES.FIELD;
     this._lootQueue = [];
+    this._pendingAutoSave = false;
+    this._guideResume = false;
     this._applyOptions();
     this.battleEngine = null;
     this.battleContext = null;
@@ -444,6 +477,8 @@ export class GameApp {
   }
 
   startBattle(groupId, mode = 'normal', context = {}) {
+    // 길 안내를 따라 걷다 들판의 적과 부딪혔으면, 이긴 뒤에 이어서 걷는다
+    this._guideResume = Boolean(this.guideWalk && context.symbolId);
     this.battleContext = {
       groupId,
       mode,
@@ -510,6 +545,7 @@ export class GameApp {
     this._playMapBgm();
     for (const itemId of stolen) this.giveItem(itemId, 1, '훔친 물건');
     this.showNotice('무사히 달아났다. 적이 잠시 추격을 멈췄다.', 2.6);
+    this._resumeGuideWalk();
   }
 
   _finalizeBattleVictory() {
@@ -533,10 +569,9 @@ export class GameApp {
       this.gameState.flags.valenDefeated = true;
     }
 
-    if (ctx.groupId === 'grp_woods_treant' || ctx.groupId === 'grp_sanctum_captain') {
-      const mapName = getMap(this.gameState.world.mapId)?.name || '';
-      this.saveManager.save(SAVE_SLOTS.AUTO, this.gameState, mapName);
-    }
+    // 이긴 뒤 들판으로 돌아오면 자동 저장한다. 싸움 뒤 대화나 사건이 있으면 그것이 끝난 뒤에 한다.
+    // 마지막 결전 뒤에는 엔딩이 저장을 맡는다
+    if (ctx.groupId !== 'grp_sanctum_valen') this._pendingAutoSave = true;
 
     const afterDlg = ctx.trigger?.afterDialogueId || (
       ctx.groupId === 'grp_road_ambush'
@@ -552,13 +587,30 @@ export class GameApp {
     this.battleContext = null;
     this.worldEngine.grantPostBattleGrace?.(2.2);
 
-    if (ctx.afterEvent && this.startEvent(ctx.afterEvent)) return;
+    if (ctx.afterEvent && this.startEvent(ctx.afterEvent)) {
+      this._guideResume = false;
+      return;
+    }
     if (afterDlg) {
+      this._guideResume = false;
       this.startDialogue(afterDlg, { afterBattle: true }, SCENES.FIELD);
     } else {
       this.gameState.scene = SCENES.FIELD;
       this._playMapBgm();
+      this._resumeGuideWalk();
     }
+  }
+
+  /** 길을 따라 걷다 들판의 적과 싸웠으면, 싸움이 끝난 뒤 이어서 걷는다. */
+  _resumeGuideWalk() {
+    const resume = this._guideResume;
+    this._guideResume = false;
+    if (!resume || this.guideWalk || this.gameState.scene !== SCENES.FIELD) return false;
+    if (!getGuidePoint(this.gameState, guideLive(this.worldEngine, this.gameState))) return false;
+    this.guideWalk = { mapId: null, legs: 0, retries: 0, retarget: 0, kind: null, zone: false };
+    if (!this._guideWalkLeg()) return false;
+    if (this.guideWalk) this.showNotice('자동 이동을 이어 갑니다', 1.6);
+    return true;
   }
 
   _buildWorldCallbacks() {
@@ -587,6 +639,8 @@ export class GameApp {
         this.startDialogue(steps, ctx, SCENES.FIELD);
       },
       onTrigger: (trg) => {
+        // 강적 앞: 싸움 도중에 앱을 꺼도 이 자리부터 다시 할 수 있게 남긴다
+        if (trg.battleGroupId) this._autoSave();
         if (trg.eventId) {
           this.startEvent(trg.eventId, { trigger: trg });
         } else if (trg.dialogueId) {
@@ -601,6 +655,7 @@ export class GameApp {
       },
       onEncounter: (enc) => {
         this.soundEngine.playSfx('confirm');
+        this._autoSave();
         this.startBattle(enc.groupId, enc.advantage || 'normal', { symbolId: enc.symbolId });
       },
       onEvent: (eventId, ctx) => this.startEvent(eventId, ctx),
@@ -799,6 +854,10 @@ export class GameApp {
   step(dt = 1 / 60) {
     this.elapsedTime += dt;
     if (this.guideWalk && this.gameState.scene !== SCENES.FIELD) this.guideWalk = null;
+    if (this._pendingAutoSave && this.gameState.scene === SCENES.FIELD && !this._queuedEvent) {
+      this._pendingAutoSave = false;
+      this._autoSave();
+    }
     if (this.noticeTimer > 0) {
       this.noticeTimer = Math.max(0, this.noticeTimer - dt);
     }
@@ -883,6 +942,7 @@ export class GameApp {
         onBackup: () => this.openBackup(false),
         onTitle: () => {
           this.gameState.scene = SCENES.TITLE;
+          this.menuUI.resetTitleCursor?.();
           this.soundEngine.playBgm('title');
         },
       });
@@ -915,6 +975,7 @@ export class GameApp {
             this.battleEngine = null;
             this.battleContext = null;
             this.gameState.scene = SCENES.TITLE;
+            this.menuUI.resetTitleCursor?.();
             this.soundEngine.playBgm('title');
           },
         });
@@ -927,6 +988,7 @@ export class GameApp {
         onContinue: () => this._continueAfterEnding(),
         onTitle: () => {
           this.gameState.scene = SCENES.TITLE;
+          this.menuUI.resetTitleCursor?.();
           this.soundEngine.playBgm('title');
         },
       });

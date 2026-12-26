@@ -5,7 +5,8 @@
 //   hunt     그 적이 든 무리(지도 위 몬스터)   nodes  조사 지점(다 쓴 곳은 건너뛴다)
 //   trigger  보스가 기다리는 자리. 자동 이동은 그 앞에서 멈춘다
 //   rest     다시 쓸 수 있는 지점이 쉬어야 하는 싸움 수   waitText  모두 쉬는 중일 때 문구
-//   keep     한 번 읽어도 계속 가리킨다(퍼즐의 실마리가 적힌 비석)
+//   keep     한 번 조사해도 계속 가리킨다
+//   untilRead 그 비석을 읽으면 이 단계를 건너뛴다(퍼즐의 실마리). 다음 단계는 아직 켜지 않은 장치를 가리킨다
 
 export const QUESTS = Object.freeze({
   q_slime_hunt: {
@@ -135,7 +136,8 @@ export const QUESTS = Object.freeze({
     type: 'flag', flag: 'hagDefeated', requiredCount: 1,
     rewardGold: 680, rewardXp: 340, rewardItems: [{ itemId: 'eq_relic_mirror', qty: 1 }],
     where: [
-      { until: 'swampLanternsLit', keep: true, maps: ['mist_swamp'], nodes: ['node_swamp_grave'], text: '안개 늪의 묘비를 읽고 세 등불을 밝히자' },
+      { until: 'swampLanternsLit', untilRead: 'node_swamp_grave', maps: ['mist_swamp'], nodes: ['node_swamp_grave'], text: '안개 늪의 길잡이 묘비를 읽어 등불의 차례를 알아내자' },
+      { until: 'swampLanternsLit', maps: ['mist_swamp'], nodes: ['sw_lantern_1', 'sw_lantern_2', 'sw_lantern_3'], text: '묘비의 실마리대로 세 등불을 차례로 밝히자' },
       { maps: ['mist_swamp'], trigger: 'trg_swamp_hag', text: '안개 늪 북서쪽, 마녀의 집으로 가자' },
     ],
     desc: '안개 늪을 지난 이들은 꼭 하나씩 물건을 잃어버린다. 등불 셋을 바른 차례로 켜면 마녀의 오두막으로 가는 길이 열린다고 한다.',
@@ -152,7 +154,8 @@ export const QUESTS = Object.freeze({
     type: 'flag', flag: 'cryptKingDefeated', requiredCount: 1,
     rewardGold: 1200, rewardXp: 620, rewardItems: [{ itemId: 'eq_sage_mitre', qty: 1 }],
     where: [
-      { until: 'cryptRunesSolved', keep: true, maps: ['ashen_crypt'], nodes: ['node_crypt_poem'], text: '묘역에서 왕의 시를 읽고 네 룬을 깨우자' },
+      { until: 'cryptRunesSolved', untilRead: 'node_crypt_poem', maps: ['ashen_crypt'], nodes: ['node_crypt_poem'], text: '묘역에서 왕의 시를 읽어 룬의 차례를 알아내자' },
+      { until: 'cryptRunesSolved', maps: ['ashen_crypt'], nodes: ['sw_rune_spring', 'sw_rune_summer', 'sw_rune_autumn', 'sw_rune_winter'], text: '왕의 시대로 네 룬을 계절 차례로 깨우자' },
       { maps: ['ashen_crypt'], trigger: 'trg_crypt_king', text: '묘역 가장 깊은 곳, 잠들지 못한 왕에게 가자' },
     ],
     desc: '“폐하, 저희는 모두 무사히 강을 건넜습니다. 이제 주무십시오.” 삼백 년 전의 편지가 이제야 도착했다. 잿빛 유적 아래 묘역의 왕에게 전하자.',

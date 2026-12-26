@@ -297,7 +297,7 @@ const LIB_ROOMS = {
   lib_warehouse: make('lib_warehouse', '부두 창고', 'Dockside Warehouse', 'dungeon', ware.done(), {
     ...indoor(9, 13), theme: 'ruins', portals: out('liberne_harbor', 'from_ware', 9, 13, '밖으로'),
     npcs: [
-      folk('npc_ware_garret', '외눈의 가렛', 'bandit_scout', 9, 4, null, { eventId: 'garret_ware', requireFlag: 'garretMet', hideFlag: 'garretJoined' }),
+      folk('npc_ware_garret', '외눈의 사내', 'bandit_scout', 9, 4, null, { eventId: 'garret_ware', requireFlag: 'garretMet', hideFlag: 'garretJoined' }),
       folk('npc_ware_kid1', '담요 두른 아이', 'folk_girl_green', 5, 6, ['외눈 아저씨가 여기 있으라고 했어. 따뜻하고 쥐도 안 나와.', '아저씨는 나쁜 사람 아니야. 자기 저녁도 우리 주는걸.'], { requireFlag: 'garretMet' }),
       folk('npc_ware_kid2', '기침하는 아이', 'folk_girl_red', 13, 6, ['콜록… 약 덕분에 많이 나았어.', S('잠깐 이마 좀 짚어 볼게요. …열은 내렸네요. 다행이다.')], { requireFlag: 'garretMet' }),
     ],

@@ -24,7 +24,7 @@ export const DIALOGUES = Object.freeze({
     {
       speaker: '세리아',
       portraitId: 'seria',
-      text: '먼저 길드장 그레그 씨에게 들러 의뢰를 확인하거나, 대장간과 도구점에서 장비를 정비하는 편이 좋겠어요!',
+      text: '먼저 그레그 길드장님께 들러 의뢰를 확인하거나, 대장간과 도구점에서 장비를 정비하는 편이 좋겠어요!',
     },
     {
       speaker: '카이엔',
@@ -224,7 +224,7 @@ export const DIALOGUES = Object.freeze({
     {
       speaker: '레이븐',
       portraitId: 'raven',
-      text: '말이 길군. 악당 연설은 활시위로 끊어주는 게 예의지!',
+      text: '말이 길군. 긴 설교는 활시위로 끊어 주는 게 예의지!',
     },
     {
       speaker: '카이엔',

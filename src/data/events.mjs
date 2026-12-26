@@ -342,7 +342,8 @@ export const EVENTS = Object.freeze({
 
   garret_ware(state) {
     const f = state.flags;
-    const G = 'garret';
+    // 결투 뒤에야 "나는 가렛"이라고 밝힌다. 그 전에는 거리에서처럼 '외눈의 사내'다
+    const G = f.garretBeaten ? 'garret' : ['외눈의 사내', 'bandit_scout'];
     const debt = Number(f.garretDebt) || 0;
     if (!f.garretBeaten) {
       return [
